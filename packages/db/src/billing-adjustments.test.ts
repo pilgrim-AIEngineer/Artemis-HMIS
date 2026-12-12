@@ -11,6 +11,7 @@ import { randomBytes } from 'node:crypto';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
+  accessLog,
   appUser,
   approval,
   bill,
@@ -577,6 +578,52 @@ describe('supervisor PIN (docs/03 §4)', () => {
       expect(await errorKey(verify(null, target.username, '1111'))).toBe('approval.invalid');
     }
     await verify(target, target.username, PIN);
+  });
+
+  it('caps wrong PINs for one approver across all requesters, and escalates (#117)', async () => {
+    const target = await mkUser('admin');
+    const requesters = await Promise.all(Array.from({ length: 3 }, () => mkUser('cashier')));
+    const at = (minutes: number) => new Date(AT.getTime() + minutes * 60_000);
+    const tryPin = (who: TestUser, pin: string, when: Date) =>
+      verifyApproverPin(
+        fx.t.app,
+        { facilityId: fx.f.facilityId, requesterId: who.id, username: target.username, pin },
+        when,
+      );
+    // Two counter accounts, 5 wrong PINs each: each pair is locked, and the 10th also locks
+    // the approver for everybody.
+    for (const r of requesters.slice(0, 2)) {
+      for (let i = 0; i < 5; i++) {
+        expect(await errorKey(tryPin(r, '1111', at(0)))).toBe('approval.invalid');
+      }
+    }
+    const third = requesters[2]!;
+    expect(await errorKey(tryPin(third, PIN, at(1)))).toBe('approval.locked');
+    const [log] = await fx.t.owner
+      .select({ purpose: accessLog.purpose })
+      .from(accessLog)
+      .where(and(eq(accessLog.userId, target.id), eq(accessLog.entity, 'login_throttle')))
+      .orderBy(desc(accessLog.at), desc(accessLog.id))
+      .limit(1);
+    expect(log?.purpose).toBe('approval_pin_approver_lock:60min');
+    // After an hour the third cashier gets through with the right PIN...
+    await expect(tryPin(third, PIN, at(61))).resolves.toBe(target.id);
+    // ...but ten more wrong PINs within the day lock the approver for twice as long.
+    const more = await Promise.all(Array.from({ length: 2 }, () => mkUser('cashier')));
+    for (const r of more) {
+      for (let i = 0; i < 5; i++) await errorKey(tryPin(r, '1111', at(62)));
+    }
+    const locked = await tryPin(third, PIN, at(63)).catch((e: unknown) => e as ApprovalError);
+    expect(locked).toMatchObject({ key: 'approval.locked', params: { minutes: 119 } });
+  });
+
+  it('answers "not an approver" and "that is you" without testing the PIN (#117)', async () => {
+    expect(await errorKey(verify(null, cashier.username, '0000', reception))).toBe(
+      'approval.notAuthorised',
+    );
+    expect(await errorKey(verify(null, admin.username, '0000', admin))).toBe(
+      'approval.selfNotAllowed',
+    );
   });
 
   it('refuses a user without a PIN or a deactivated one', async () => {

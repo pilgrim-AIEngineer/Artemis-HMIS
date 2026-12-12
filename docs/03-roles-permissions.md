@@ -85,6 +85,8 @@ Setting `billing.discountLimits` (defaults):
 
 Approval flow: cashier requests → approver enters their PIN on the same screen (in-person approval). The approver's user id is stored on the discount line. Reason required (pick list + text).
 
+Approver PIN limits: wrong PINs lock each (approver, requester) pair after `auth.maxPinFailures` for `auth.pinLockoutMinutes`. Across all requesters, 10 wrong PINs for one approver within an hour block every approval by that approver for 60 min, doubling for repeats within a day up to 24 h, and the lock is written to `access_log` (#117). "Not an approver" and "you cannot approve your own request" are answered before the PIN is checked, so they reveal nothing about the PIN.
+
 ## 5. Restricted data rules
 
 - MTP records live in schema `restricted`. Only users with `mtp.register.view` can query; the DB role for the app uses row-level security keyed on `app.user_permissions` session variable as a second line of defence.
