@@ -19,6 +19,18 @@ export const ACCOUNT_WINDOW_MINUTES = 60;
 export const MAX_PAIR_LOCK_MINUTES = 240;
 /** Earlier locks of a pair only escalate the next one for this long. */
 const ESCALATION_WINDOW_HOURS = 24;
+/**
+ * Supervisor PIN, approver-wide (#117): wrong PINs for one approver from *all* requesters
+ * together. Reaching the limit blocks every approval by that approver; repeats double the block
+ * (60, 120, 240 min ...) up to a day, so spreading guesses over many counter accounts no longer
+ * multiplies the guess rate.
+ */
+export const APPROVER_FAILURE_LIMIT = 10;
+export const APPROVER_WINDOW_MINUTES = 60;
+export const APPROVER_LOCK_MINUTES = 60;
+export const MAX_APPROVER_LOCK_MINUTES = 1440;
+/** `client_ip` marker on the approval_pin event that set an approver-wide lock. */
+const APPROVER_LOCK_MARK = 'approval:all';
 
 const MIN = 60_000;
 export const normaliseIp = (ip: string | null | undefined) => ip || 'unknown';
@@ -257,26 +269,33 @@ export async function clearAllThrottles(tx: Tx, userId: string, now: Date) {
     .where(eq(appUser.id, userId));
 }
 
-/** Supervisor approval PIN: its own counter per (approver, requester). */
+/**
+ * Supervisor approval PIN: its own counter per (approver, requester), plus an approver-wide
+ * lock across all requesters (#117). Returns the later of the two, or null.
+ */
 export async function approvalPinBlockedUntil(
   db: Executor,
   approverId: string,
   requesterId: string,
   now: Date,
 ): Promise<Date | null> {
+  const approverRows = and(
+    eq(loginFailure.userId, approverId),
+    eq(loginFailure.kind, 'approval_pin'),
+    isNull(loginFailure.clearedAt),
+  );
   const [row] = await db
-    .select({ until: sql<Date | null>`max(${loginFailure.lockUntil})` })
+    .select({
+      pair: sql<Date | null>`max(${loginFailure.lockUntil}) filter (where ${loginFailure.actorUserId} = ${requesterId})`,
+      all: sql<Date | null>`max(${loginFailure.lockUntil}) filter (where ${loginFailure.clientIp} = ${APPROVER_LOCK_MARK})`,
+    })
     .from(loginFailure)
-    .where(
-      and(
-        eq(loginFailure.userId, approverId),
-        eq(loginFailure.actorUserId, requesterId),
-        eq(loginFailure.kind, 'approval_pin'),
-        isNull(loginFailure.clearedAt),
-      ),
-    );
-  const until = row?.until ? new Date(row.until) : null;
-  return until && until.getTime() > now.getTime() ? until : null;
+    .where(approverRows);
+  const active = [row?.pair, row?.all]
+    .filter((d): d is Date => d != null)
+    .map((d) => new Date(d))
+    .filter((d) => d.getTime() > now.getTime());
+  return active.length ? new Date(Math.max(...active.map((d) => d.getTime()))) : null;
 }
 
 export async function recordApprovalPinFailure(
@@ -355,6 +374,53 @@ async function insertApprovalPinFailure(
     lockUntil = new Date(now.getTime() + limits.lockoutMinutes * MIN);
     await tx.update(loginFailure).set({ lockUntil }).where(eq(loginFailure.id, eventId));
     await audit(tx, approver, 'approval_pin_lock', now);
+  }
+
+  // Approver-wide cap across all requesters (#117).
+  const approverRows = and(
+    eq(loginFailure.userId, approver.id),
+    eq(loginFailure.kind, 'approval_pin'),
+    isNull(loginFailure.clearedAt),
+  );
+  const [lastAll] = await tx
+    .select({ at: loginFailure.at })
+    .from(loginFailure)
+    .where(and(approverRows, eq(loginFailure.clientIp, APPROVER_LOCK_MARK)))
+    .orderBy(desc(loginFailure.at))
+    .limit(1);
+  const windowStart = new Date(now.getTime() - APPROVER_WINDOW_MINUTES * MIN);
+  const [recent] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(loginFailure)
+    .where(
+      and(
+        approverRows,
+        gt(loginFailure.at, windowStart),
+        lastAll ? gt(loginFailure.at, lastAll.at) : undefined,
+      ),
+    );
+  if ((recent?.n ?? 0) >= APPROVER_FAILURE_LIMIT) {
+    const [prior] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(loginFailure)
+      .where(
+        and(
+          approverRows,
+          eq(loginFailure.clientIp, APPROVER_LOCK_MARK),
+          gt(loginFailure.at, new Date(now.getTime() - ESCALATION_WINDOW_HOURS * 60 * MIN)),
+        ),
+      );
+    const minutes = Math.min(
+      APPROVER_LOCK_MINUTES * 2 ** Math.min(prior?.n ?? 0, 10),
+      MAX_APPROVER_LOCK_MINUTES,
+    );
+    const until = new Date(now.getTime() + minutes * MIN);
+    lockUntil = lockUntil && lockUntil.getTime() > until.getTime() ? lockUntil : until;
+    await tx
+      .update(loginFailure)
+      .set({ clientIp: APPROVER_LOCK_MARK, lockUntil })
+      .where(eq(loginFailure.id, eventId));
+    await audit(tx, approver, `approval_pin_approver_lock:${minutes}min`, now);
   }
   return { eventId, lockUntil };
 }

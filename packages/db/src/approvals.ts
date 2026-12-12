@@ -2,7 +2,8 @@
  * Supervisor approval by PIN (docs/03 §4, BIL-03, BIL-04). The approver types their username and
  * PIN on the requester's screen; this checks them *before* the money transaction and in a
  * transaction of its own, so a wrong PIN still counts when the money transaction is rolled back.
- * The counter is per (approver, requester) (`auth.maxPinFailures`, `auth.pinLockoutMinutes`, D-17):
+ * The counter is per (approver, requester) (`auth.maxPinFailures`, `auth.pinLockoutMinutes`, D-17),
+ * plus an approver-wide cap across all requesters (#117, `login-throttle`):
  * it never locks the approver's password sign-in or PIN unlock. Neither the PIN nor the username reach an
  * idempotency payload, a log line or an error message (AGENTS.md rule 15).
  */
@@ -60,6 +61,17 @@ export async function verifyApproverPin(
     await burnHash(input.pin);
     throw new ApprovalError('approval.invalid');
   }
+  // Self and permission are checked before the PIN, so these answers say nothing about whether
+  // the PIN was right (#117).
+  if (user.id === input.requesterId) {
+    await burnHash(input.pin);
+    throw new ApprovalError('approval.selfNotAllowed');
+  }
+  const access = await loadUserAccess(db, user.id);
+  if (!access.permissions.includes(APPROVER_PERMISSION)) {
+    await burnHash(input.pin);
+    throw new ApprovalError('approval.notAuthorised');
+  }
   // Check the lock and count this guess under the approver's row lock *before* the hash check,
   // so concurrent guesses cannot get past `auth.maxPinFailures` (#97).
   const cfg = await readSettings(db, input.facilityId, [
@@ -86,10 +98,5 @@ export async function verifyApproverPin(
     throw new ApprovalError('approval.invalid');
   }
   await withTx(actor, (tx) => clearApprovalPinFailures(tx, user.id, input.requesterId, now));
-  if (user.id === input.requesterId) throw new ApprovalError('approval.selfNotAllowed');
-  const access = await loadUserAccess(db, user.id);
-  if (!access.permissions.includes(APPROVER_PERMISSION)) {
-    throw new ApprovalError('approval.notAuthorised');
-  }
   return user.id;
 }
