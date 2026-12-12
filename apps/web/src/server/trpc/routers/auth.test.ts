@@ -108,6 +108,25 @@ describe('login (FND-02)', () => {
     expect((await br.login(user)).next).toBe('home');
   });
 
+  it('a burst of concurrent wrong passwords gets at most 5 password checks (#97)', async () => {
+    const clock = createClock();
+    const br = f.browser(clock);
+    br.clientIp = '192.168.1.71';
+    const user = f.users.noRoles.username;
+    const errs = await Promise.all(
+      Array.from({ length: 30 }, (_, i) => trpcError(br.login(user, `burst-${i}`))),
+    );
+    const invalid = errs.filter((e) => e.message === 'errors.auth.invalidCredentials');
+    const locked = errs.filter((e) => e.message === 'errors.auth.lockedOut');
+    // Four plain failures, the fifth earns the lock, the other 25 are refused before hashing.
+    expect(invalid).toHaveLength(4);
+    expect(locked).toHaveLength(26);
+    expect((await trpcError(br.login(user))).message).toBe('errors.auth.lockedOut');
+    await withTx({ db: f.db, userId: null }, (tx) =>
+      clearAllThrottles(tx, f.users.noRoles.id, clock.now),
+    );
+  });
+
   it('D-17: an attacker locking a user from one IP does not block that user elsewhere', async () => {
     const clock = createClock();
     const attacker = f.browser(clock);
@@ -308,9 +327,14 @@ describe('session lifetime: idle lock → PIN, absolute expiry', () => {
     const br = f.browser(clock);
     await br.login(f.users.reception.username);
     await br.call((c) => c.auth.lock());
-    await Promise.allSettled(
-      Array.from({ length: 10 }, () => br.call((c) => c.auth.unlockWithPin({ pin: '9753' }))),
+    const errs = await Promise.all(
+      Array.from({ length: 30 }, () =>
+        trpcError(br.call((c) => c.auth.unlockWithPin({ pin: '9753' }))),
+      ),
     );
+    // At most 5 guesses reach the PIN check: 4 "wrong PIN", then the lock (#12).
+    expect(errs.filter((e) => e.message === 'errors.auth.wrongPin')).toHaveLength(4);
+    expect(errs.filter((e) => e.message === 'errors.auth.pinLockedOut').length).toBeGreaterThan(0);
     const [u] = await f.db.select().from(appUser).where(eq(appUser.id, f.users.reception.id));
     expect(u?.pinLockedUntil).not.toBeNull();
     // The correct PIN is now refused.

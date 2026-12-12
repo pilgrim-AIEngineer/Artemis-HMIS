@@ -104,9 +104,20 @@ export async function recordSignInFailure(
   limits: FailureLimits,
   now: Date,
 ): Promise<Date | null> {
-  const ipKey = normaliseIp(input.ip);
   // Row lock: concurrent guesses are counted one after another.
   await tx.select({ id: appUser.id }).from(appUser).where(eq(appUser.id, user.id)).for('update');
+  return (await insertSignInFailure(tx, user, input, limits, now)).lockUntil;
+}
+
+/** Inserts one failure event (caller holds the user row lock) and applies any lock it earns. */
+async function insertSignInFailure(
+  tx: Tx,
+  user: ThrottleUser,
+  input: { ip: string | null; kind: 'password' | 'totp'; isOwner: boolean },
+  limits: FailureLimits,
+  now: Date,
+): Promise<{ eventId: string; lockUntil: Date | null }> {
+  const ipKey = normaliseIp(input.ip);
   const eventId = uuidv7();
   await tx.insert(loginFailure).values({
     id: eventId,
@@ -178,7 +189,45 @@ export async function recordSignInFailure(
       result = result && result.getTime() > until.getTime() ? result : until;
     }
   }
-  return result;
+  return { eventId, lockUntil: result };
+}
+
+/**
+ * Outcome of reserving a guess *before* the slow hash check (#12, #97). Checking the lock and
+ * counting the guess happen under one row lock, so N concurrent guesses can never get more
+ * than `maxFailures` hash verifications per lock window. A correct answer then clears its
+ * reservation (`clearPairFailures`, `clearApprovalPinFailures` or `releaseAttempt`).
+ */
+export type AttemptReservation =
+  | { kind: 'blocked'; until: Date }
+  | { kind: 'reserved'; attemptId: string; lockUntil: Date | null };
+
+/** Locks the user row, refuses if throttled, else counts this sign-in guess as a failure. */
+export async function reserveSignInAttempt(
+  tx: Tx,
+  user: ThrottleUser,
+  input: { ip: string | null; kind: 'password' | 'totp'; isOwner: boolean },
+  limits: FailureLimits,
+  now: Date,
+): Promise<AttemptReservation> {
+  const [row] = await tx
+    .select({ lockedUntil: appUser.lockedUntil })
+    .from(appUser)
+    .where(eq(appUser.id, user.id))
+    .for('update');
+  const fresh: ThrottleUser = { ...user, lockedUntil: row?.lockedUntil ?? null };
+  const until = await signInBlockedUntil(tx, fresh, input.ip, input.isOwner, now);
+  if (until) return { kind: 'blocked', until };
+  const { eventId, lockUntil } = await insertSignInFailure(tx, fresh, input, limits, now);
+  return { kind: 'reserved', attemptId: eventId, lockUntil };
+}
+
+/** A reserved guess turned out correct: it no longer counts and any lock it set is lifted. */
+export async function releaseAttempt(tx: Tx, attemptId: string, now: Date) {
+  await tx
+    .update(loginFailure)
+    .set({ clearedAt: now, lockUntil: null })
+    .where(eq(loginFailure.id, attemptId));
 }
 
 /** A correct password for this source: its pair history no longer counts. */
@@ -237,11 +286,44 @@ export async function recordApprovalPinFailure(
   limits: FailureLimits,
   now: Date,
 ): Promise<void> {
-  await tx
-    .select({ id: appUser.id })
-    .from(appUser)
-    .where(eq(appUser.id, approver.id))
-    .for('update');
+  await lockUserRow(tx, approver.id);
+  await insertApprovalPinFailure(tx, approver, requesterId, limits, now);
+}
+
+const lockUserRow = (tx: Tx, userId: string) =>
+  tx.select({ id: appUser.id }).from(appUser).where(eq(appUser.id, userId)).for('update');
+
+/**
+ * Supervisor PIN: locks the approver row, refuses while locked, else counts this guess before
+ * the hash check (#97). A correct PIN clears it via `clearApprovalPinFailures`.
+ */
+export async function reserveApprovalPinAttempt(
+  tx: Tx,
+  approver: ThrottleUser,
+  requesterId: string,
+  limits: FailureLimits,
+  now: Date,
+): Promise<AttemptReservation> {
+  await lockUserRow(tx, approver.id);
+  const until = await approvalPinBlockedUntil(tx, approver.id, requesterId, now);
+  if (until) return { kind: 'blocked', until };
+  const { eventId, lockUntil } = await insertApprovalPinFailure(
+    tx,
+    approver,
+    requesterId,
+    limits,
+    now,
+  );
+  return { kind: 'reserved', attemptId: eventId, lockUntil };
+}
+
+async function insertApprovalPinFailure(
+  tx: Tx,
+  approver: ThrottleUser,
+  requesterId: string,
+  limits: FailureLimits,
+  now: Date,
+): Promise<{ eventId: string; lockUntil: Date | null }> {
   const eventId = uuidv7();
   await tx.insert(loginFailure).values({
     id: eventId,
@@ -268,13 +350,13 @@ export async function recordApprovalPinFailure(
     .select({ n: sql<number>`count(*)::int` })
     .from(loginFailure)
     .where(and(pair, lastLock ? gt(loginFailure.at, lastLock.at) : undefined));
+  let lockUntil: Date | null = null;
   if ((since?.n ?? 0) >= limits.maxFailures) {
-    await tx
-      .update(loginFailure)
-      .set({ lockUntil: new Date(now.getTime() + limits.lockoutMinutes * MIN) })
-      .where(eq(loginFailure.id, eventId));
+    lockUntil = new Date(now.getTime() + limits.lockoutMinutes * MIN);
+    await tx.update(loginFailure).set({ lockUntil }).where(eq(loginFailure.id, eventId));
     await audit(tx, approver, 'approval_pin_lock', now);
   }
+  return { eventId, lockUntil };
 }
 
 export async function clearApprovalPinFailures(

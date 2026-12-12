@@ -11,11 +11,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { appUser } from '../schema';
 import type { Db } from './client';
 import { burnHash, verifySecret } from './password';
-import {
-  approvalPinBlockedUntil,
-  clearApprovalPinFailures,
-  recordApprovalPinFailure,
-} from './login-throttle';
+import { clearApprovalPinFailures, reserveApprovalPinAttempt } from './login-throttle';
 import { loadUserAccess } from './rbac';
 import { readSettings } from './settings';
 import { withTx } from './tx';
@@ -64,27 +60,29 @@ export async function verifyApproverPin(
     await burnHash(input.pin);
     throw new ApprovalError('approval.invalid');
   }
-  const blocked = await approvalPinBlockedUntil(db, user.id, input.requesterId, now);
-  if (blocked) {
+  // Check the lock and count this guess under the approver's row lock *before* the hash check,
+  // so concurrent guesses cannot get past `auth.maxPinFailures` (#97).
+  const cfg = await readSettings(db, input.facilityId, [
+    'auth.maxPinFailures',
+    'auth.pinLockoutMinutes',
+  ]);
+  const actor = { db, userId: input.requesterId, facilityId: input.facilityId };
+  const reservation = await withTx(actor, (tx) =>
+    reserveApprovalPinAttempt(
+      tx,
+      user,
+      input.requesterId,
+      { maxFailures: cfg['auth.maxPinFailures'], lockoutMinutes: cfg['auth.pinLockoutMinutes'] },
+      now,
+    ),
+  );
+  if (reservation.kind === 'blocked') {
+    await burnHash(input.pin);
     throw new ApprovalError('approval.locked', {
-      minutes: Math.max(1, Math.ceil((blocked.getTime() - now.getTime()) / 60_000)),
+      minutes: Math.max(1, Math.ceil((reservation.until.getTime() - now.getTime()) / 60_000)),
     });
   }
-  const actor = { db, userId: input.requesterId, facilityId: input.facilityId };
   if (!(await verifySecret(user.pinHash, input.pin))) {
-    const cfg = await readSettings(db, input.facilityId, [
-      'auth.maxPinFailures',
-      'auth.pinLockoutMinutes',
-    ]);
-    await withTx(actor, (tx) =>
-      recordApprovalPinFailure(
-        tx,
-        user,
-        input.requesterId,
-        { maxFailures: cfg['auth.maxPinFailures'], lockoutMinutes: cfg['auth.pinLockoutMinutes'] },
-        now,
-      ),
-    );
     throw new ApprovalError('approval.invalid');
   }
   await withTx(actor, (tx) => clearApprovalPinFailures(tx, user.id, input.requesterId, now));
