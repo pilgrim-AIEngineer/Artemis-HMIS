@@ -1,24 +1,28 @@
 import {
+  currentConsents,
   findDuplicates,
   PatientInputError,
+  recordConsent,
+  recordRegistrationConsent,
   registerPatient,
   searchPatients,
   updatePatient,
 } from '@hmis/db';
 import { facility, locality, patient } from '@hmis/db/schema';
 import {
-  createPatientSchema,
   duplicateCheckSchema,
   istToday,
   resolveDob,
   SEARCH_LIMIT,
   searchQueryText,
+  registerWithConsentSchema,
+  setPatientWhatsappConsentSchema,
   updatePatientSchema,
   uuidSchema,
 } from '@hmis/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { appError, protectedProcedure, router } from '../../init';
+import { appError, protectedProcedure, router, type Context } from '../../init';
 
 const view = protectedProcedure.meta({ permission: 'patient.view' });
 const create = protectedProcedure.meta({ permission: 'patient.create' });
@@ -37,6 +41,18 @@ async function mapped<T>(run: () => Promise<T>): Promise<T> {
     }
     throw err;
   }
+}
+
+async function assertPatient(
+  q: Pick<ReturnType<Context['db']>, 'select'>,
+  facilityId: string,
+  id: string,
+) {
+  const [row] = await q
+    .select({ id: patient.id })
+    .from(patient)
+    .where(and(eq(patient.facilityId, facilityId), eq(patient.id, id)));
+  if (!row) throw appError('NOT_FOUND', 'errors.patient.notFound');
 }
 
 const patientColumns = {
@@ -144,11 +160,50 @@ export const patientsRouter = router({
    * Registers a patient. Returns `duplicates` (nothing created) when the duplicate rule fires and
    * no `duplicateOverride` reason came with the request.
    */
-  create: create
-    .input(createPatientSchema)
-    .mutation(({ ctx, input }) =>
-      mapped(() => ctx.tx((tx) => registerPatient(tx, ctx.auth.facilityId, input, ctx.now()))),
+  create: create.input(registerWithConsentSchema).mutation(({ ctx, input }) =>
+    mapped(() =>
+      ctx.tx(async (tx) => {
+        const now = ctx.now();
+        const { consent, ...patientInput } = input;
+        const out = await registerPatient(tx, ctx.auth.facilityId, patientInput, now);
+        // DPDP notice + consent (D-9, #39): in the registering transaction, so a patient never
+        // exists without the record of what they agreed to.
+        if (out.status === 'created') {
+          await recordRegistrationConsent(
+            tx,
+            { facilityId: ctx.auth.facilityId, userId: ctx.auth.userId },
+            out.id,
+            consent,
+            now,
+          );
+        }
+        return out;
+      }),
     ),
+  ),
+
+  /** Current answer per consent kind (treatment/data processing, WhatsApp, ABDM). */
+  consents: view.input(z.object({ patientId: uuidSchema })).query(async ({ ctx, input }) => {
+    await assertPatient(ctx.db(), ctx.auth.facilityId, input.patientId);
+    return currentConsents(ctx.db(), ctx.auth.facilityId, input.patientId);
+  }),
+
+  /**
+   * The patient gives or withdraws WhatsApp consent at the desk (D-9). A new row each time; the
+   * sender re-checks consent before every message, so a withdrawal also stops queued ones.
+   */
+  setWhatsappConsent: edit.input(setPatientWhatsappConsentSchema).mutation(({ ctx, input }) =>
+    ctx.tx(async (tx) => {
+      await assertPatient(tx, ctx.auth.facilityId, input.patientId);
+      await recordConsent(
+        tx,
+        { facilityId: ctx.auth.facilityId, userId: ctx.auth.userId },
+        { patientId: input.patientId, kind: 'whatsapp', granted: input.granted },
+        ctx.now(),
+      );
+      return currentConsents(tx, ctx.auth.facilityId, input.patientId);
+    }),
+  ),
 
   update: edit
     .input(updatePatientSchema)

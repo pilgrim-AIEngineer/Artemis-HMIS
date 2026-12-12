@@ -44,6 +44,14 @@ Optional: middle/last name, Hindi name (auto-transliterated suggestion, editable
 - Edits after registration: allowed for `patient.update`; name/DOB/sex changes are audited and show a "changed" badge.
 - Merge (admin): choose survivor, move encounters/bills/records, mark other `merged_into_id`. Irreversible except by admin restore from audit.
 
+### DPDP notice and consent (D-9, #39)
+
+- The new-patient form ends with a short notice in Hindi and English that reception reads to the patient (text in `reception.form.consent.notice*`; its version is `CONSENT_NOTICE_VERSION`, bumped whenever the text changes).
+- "Agrees to their details being used for treatment" must be ticked to register (`data_processing` row). WhatsApp is a separate tick, **unticked by default**, and only possible with a mobile number (`whatsapp` row, granted true/false).
+- Both rows are written in the registering transaction with the notice version and the user. A duplicate prompt writes nothing.
+- The patient page shows both answers and lets a `patient.update` user give or withdraw WhatsApp (a new row each time). The WhatsApp sender re-checks consent before every message, so a withdrawal also stops queued ones.
+- Patients from the Excel import (MIG-01) and those registered before this step show "Not recorded": WhatsApp stays off for them until the desk records a yes.
+
 ## 4. Visit creation (REG-03)
 
 - Select doctor (large buttons with photo/name; default = last used at this workstation). Department derived.

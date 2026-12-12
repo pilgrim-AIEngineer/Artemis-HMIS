@@ -1,8 +1,8 @@
-import { withTx } from '@hmis/db';
+import { whatsappConsent, withTx } from '@hmis/db';
 import { insertUser } from '@hmis/db/auth';
-import { auditLog, patient } from '@hmis/db/schema';
-import type { CreatePatientInput } from '@hmis/shared';
-import { eq } from 'drizzle-orm';
+import { auditLog, patient, patientConsent } from '@hmis/db/schema';
+import { CONSENT_NOTICE_VERSION, type RegisterWithConsentInput } from '@hmis/shared';
+import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
   PASSWORD,
@@ -35,12 +35,13 @@ afterAll(async () => {
   await f.close();
 });
 
-const form = (over: Partial<CreatePatientInput> = {}): CreatePatientInput => ({
+const form = (over: Partial<RegisterWithConsentInput> = {}): RegisterWithConsentInput => ({
   firstName: 'anita',
   lastName: 'gupta',
   sex: 'F',
   age: '30',
   mobile: '9415000001',
+  consent: { dataProcessing: true, whatsapp: false },
   ...over,
 });
 
@@ -183,5 +184,102 @@ describe('registration flow (REG-01)', () => {
     );
     const hits = await reception.call((c) => c.patients.localities({ q: 'ramnag' }));
     expect(hits.map((h) => h.name)).toContain('Ramnagar Colony');
+  });
+});
+
+describe('DPDP notice and consent at registration (D-9, #39)', () => {
+  const rowsOf = (patientId: string) =>
+    f.db
+      .select()
+      .from(patientConsent)
+      .where(eq(patientConsent.patientId, patientId))
+      .orderBy(asc(patientConsent.kind));
+
+  it('records treatment consent and the WhatsApp choice with the notice version', async () => {
+    const out = await reception.call((c) =>
+      c.patients.create(
+        form({ mobile: '9415000801', consent: { dataProcessing: true, whatsapp: true } }),
+      ),
+    );
+    if (out.status !== 'created') throw new Error('not created');
+    const rows = await rowsOf(out.id);
+    expect(rows.map((r) => [r.kind, r.granted, r.noticeVersion, r.capturedBy])).toEqual([
+      ['data_processing', true, CONSENT_NOTICE_VERSION, f.users.reception.id],
+      ['whatsapp', true, CONSENT_NOTICE_VERSION, f.users.reception.id],
+    ]);
+    expect(await whatsappConsent(f.db, f.a.facilityId, out.id)).toBe(true);
+  });
+
+  it('keeps WhatsApp off unless ticked', async () => {
+    const out = await reception.call((c) => c.patients.create(form({ mobile: '9415000802' })));
+    if (out.status !== 'created') throw new Error('not created');
+    expect(await whatsappConsent(f.db, f.a.facilityId, out.id)).toBe(false);
+  });
+
+  it('refuses to register without the treatment consent', async () => {
+    for (const consent of [undefined, { dataProcessing: false, whatsapp: false }]) {
+      const err = await trpcError(
+        reception.call((c) =>
+          c.patients.create({ ...form({ mobile: '9415000803' }), consent } as never),
+        ),
+      );
+      expect(err.code).toBe('BAD_REQUEST');
+    }
+    const [none] = await f.db.select().from(patient).where(eq(patient.mobile, '9415000803'));
+    expect(none).toBeUndefined();
+  });
+
+  it('writes no consent when the duplicate prompt stops the registration', async () => {
+    const first = await reception.call((c) =>
+      c.patients.create(form({ firstName: 'kusum', mobile: '9415000804' })),
+    );
+    if (first.status !== 'created') throw new Error('not created');
+    const again = await reception.call((c) =>
+      c.patients.create(form({ firstName: 'kusum', mobile: '9415000804' })),
+    );
+    expect(again.status).toBe('duplicates');
+    const all = await f.db
+      .select({ id: patientConsent.id })
+      .from(patientConsent)
+      .innerJoin(patient, eq(patient.id, patientConsent.patientId))
+      .where(eq(patient.mobile, '9415000804'));
+    expect(all).toHaveLength(2); // only the first registration's two rows
+  });
+
+  it('lets the desk give and withdraw WhatsApp; the latest answer wins', async () => {
+    const out = await reception.call((c) => c.patients.create(form({ mobile: '9415000805' })));
+    if (out.status !== 'created') throw new Error('not created');
+    const id = out.id;
+    const given = await reception.call((c) =>
+      c.patients.setWhatsappConsent({ patientId: id, granted: true }),
+    );
+    const wa = given.find((x) => x.kind === 'whatsapp');
+    expect(wa).toMatchObject({ granted: true, noticeVersion: CONSENT_NOTICE_VERSION });
+    expect(wa?.capturedByName).toBeTruthy();
+    expect(await whatsappConsent(f.db, f.a.facilityId, id)).toBe(true);
+    await reception.call((c) => c.patients.setWhatsappConsent({ patientId: id, granted: false }));
+    expect(await whatsappConsent(f.db, f.a.facilityId, id)).toBe(false);
+    // Nothing is edited: three WhatsApp rows (registration, give, withdraw).
+    expect((await rowsOf(id)).filter((r) => r.kind === 'whatsapp')).toHaveLength(3);
+    const seen = await nurse.call((c) => c.patients.consents({ patientId: id }));
+    expect(seen.map((c) => [c.kind, c.granted])).toEqual([
+      ['whatsapp', false],
+      ['data_processing', true],
+      ['abdm_share', null],
+    ]);
+  });
+
+  it('needs patient.update to change consent and never crosses hospitals', async () => {
+    const out = await reception.call((c) => c.patients.create(form({ mobile: '9415000806' })));
+    if (out.status !== 'created') throw new Error('not created');
+    const id = out.id;
+    const denied = await trpcError(
+      nurse.call((c) => c.patients.setWhatsappConsent({ patientId: id, granted: true })),
+    );
+    expect(denied.code).toBe('FORBIDDEN');
+    const otherB = f.browser();
+    await otherB.login(f.users.adminB.username);
+    const hidden = await trpcError(otherB.call((c) => c.patients.consents({ patientId: id })));
+    expect(['NOT_FOUND', 'FORBIDDEN']).toContain(hidden.code);
   });
 });

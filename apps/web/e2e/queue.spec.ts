@@ -15,6 +15,7 @@ async function register(page: Page, first: string, mobile: string) {
   await page.getByText('Female', { exact: true }).click();
   await page.getByLabel('Age', { exact: true }).fill('29');
   await page.getByLabel('Mobile number', { exact: true }).fill(mobile);
+  await page.getByLabel(/has heard this notice/).check();
   await page.getByRole('button', { name: 'Save patient' }).click();
   await expect(page).toHaveURL(/\/reception\/patients\/[0-9a-f-]{36}\?registered=/);
 }

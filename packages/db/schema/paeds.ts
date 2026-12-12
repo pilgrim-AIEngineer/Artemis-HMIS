@@ -236,6 +236,8 @@ export const patientConsent = pgTable(
     at: timestamp({ withTimezone: true }).notNull().defaultNow(),
     capturedBy: uuid().references(() => appUser.id),
     method: text().notNull(),
+    /** Which DPDP notice text the patient was shown (`CONSENT_NOTICE_VERSION`); null = none. */
+    noticeVersion: text(),
     ...auditColumns(),
   },
   (t) => [
