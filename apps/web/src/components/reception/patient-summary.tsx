@@ -12,6 +12,7 @@ import { PrintButton } from '@/components/print/print-button';
 import { Section } from '@/components/section';
 import { useAgeText } from '@/lib/use-age-text';
 import { useTRPC } from '@/trpc/client';
+import { PatientConsent } from './patient-consent';
 
 /** Patient page: identity strip, details, the family on the same mobile, and the next actions. */
 export function PatientSummary({ id, justRegistered }: { id: string; justRegistered?: boolean }) {
@@ -169,6 +170,12 @@ export function PatientSummary({ id, justRegistered }: { id: string; justRegiste
             ))}
         </dl>
       </Section>
+
+      <PatientConsent
+        patientId={id}
+        hasMobile={Boolean(p.mobile)}
+        canEdit={can('patient.update') && !p.isDeceased}
+      />
 
       {p.mobile && (
         <Section title={tSum('family')}>

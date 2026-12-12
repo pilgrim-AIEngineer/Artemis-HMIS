@@ -42,11 +42,27 @@ test('register a new patient with the keyboard, find them by a spelling variant'
   // Age typed → estimated birth date is shown; Hindi name was suggested.
   await expect(page.getByText(/Estimated birth date: 01-Jul-\d{4}/)).toBeVisible();
   await expect(page.getByLabel('Name in Hindi')).not.toHaveValue('');
+  // DPDP notice (D-9): the notice is shown in Hindi and English; treatment consent is required,
+  // WhatsApp starts unticked.
+  await expect(page.getByTestId('consent-notice')).toContainText('Only staff who need it');
+  await expect(page.getByLabel(/get prescriptions, bills, reports/)).not.toBeChecked();
+  await page.getByRole('button', { name: 'Save patient' }).click();
+  await expect(
+    page.getByText('Read the notice to the patient, then tick this box to register.'),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/reception\/patients\/new$/);
+  await page.getByLabel(/has heard this notice/).check();
   await page.getByRole('button', { name: 'Save patient' }).click();
 
   await expect(page).toHaveURL(/\/reception\/patients\/[0-9a-f-]{36}\?registered=/);
   await expect(page.getByRole('status')).toContainText(/Patient registered\. UHID UH-\d{6}/);
   await expect(page.getByRole('group', { name: `${first} Devi` })).toBeVisible();
+  const consent = page.getByTestId('patient-consent');
+  await expect(consent).toContainText('Agreed');
+  await expect(consent).toContainText('No');
+  await page.getByRole('button', { name: 'Patient agrees to WhatsApp' }).click();
+  await expect(page.getByText('WhatsApp consent saved.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop WhatsApp messages' })).toBeVisible();
 
   // Search by spelling variant: ↑/↓ + Enter opens the patient.
   await page.goto('/reception');
@@ -69,6 +85,7 @@ test('duplicate prompt on the same mobile, then a family member without it', asy
   await signInReady(page, E2E_USERS.reception);
   await page.goto('/reception/patients/new');
   await register(page, { first, last: 'Gupta', age: '30', mobile });
+  await page.getByLabel(/has heard this notice/).check();
   await page.getByRole('button', { name: 'Save patient' }).click();
   await expect(page).toHaveURL(/registered=/);
   const firstUrl = page.url().split('?')[0]!;
@@ -77,6 +94,7 @@ test('duplicate prompt on the same mobile, then a family member without it', asy
   await page.goto('/reception/patients/new');
   await register(page, { first: variant, last: 'Gupta', age: '31', mobile });
   await expect(page.getByText('Already on this mobile number')).toBeVisible();
+  await page.getByLabel(/has heard this notice/).check();
   await page.getByRole('button', { name: 'Save patient' }).click();
   const dialog = page.getByRole('dialog', { name: 'Possible existing patient' });
   await expect(dialog).toBeVisible();
@@ -97,6 +115,7 @@ test('duplicate prompt on the same mobile, then a family member without it', asy
   await page.getByLabel('First name').fill('Rakesh');
   await page.getByText('Male', { exact: true }).click();
   await page.getByLabel('Age', { exact: true }).fill('34');
+  await page.getByLabel(/has heard this notice/).check();
   await page.getByRole('button', { name: 'Save patient' }).click();
   await expect(page).toHaveURL(/registered=/);
 

@@ -23,6 +23,7 @@ async function register(
   await page.getByLabel('Age', { exact: true }).fill(p.age);
   await page.getByLabel('Mobile number', { exact: true }).fill(p.mobile);
   // Family members on one mobile differ in name and age, so no duplicate question appears.
+  await page.getByLabel(/has heard this notice/).check();
   await page.getByRole('button', { name: 'Save patient' }).click();
   await expect(page).toHaveURL(/\/reception\/patients\/[0-9a-f-]{36}\?registered=/);
 }

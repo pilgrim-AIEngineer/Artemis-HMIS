@@ -176,7 +176,7 @@ Relational core in PostgreSQL. Every table below implicitly has: `id uuid pk (UU
 | --- | --- |
 | `message_template` | channel (`whatsapp`, `sms`), provider_template_name, language, kind (`rx`, `receipt`, `bill`, `lab_report`, `anc_reminder`, `vaccine_reminder`, `follow_up`, `discharge`), body_preview, variables, is_approved |
 | `message_outbox` | patient_id, to_mobile, template_id, variables jsonb, document_id, status (`queued`, `sent`, `delivered`, `read`, `failed`, `opted_out`), attempts, last_error, provider_message_id, send_after |
-| `patient_consent` | patient_id, kind (`whatsapp`, `data_processing`, `abdm_share`), granted bool, at, captured_by, method (`verbal_recorded`, `signed`, `otp`) |
+| `patient_consent` | patient_id, kind (`whatsapp`, `data_processing`, `abdm_share`), granted bool, at, captured_by, method (`verbal_recorded`, `signed`, `otp`), notice_version (which DPDP notice text was shown; D-9). Append-only: the latest row of a kind decides |
 | `integration_event` | system (`abdm`, `nhcx`, `lab_analyser`), direction, payload jsonb, status, attempts |
 
 ## 14. Indexes (minimum)

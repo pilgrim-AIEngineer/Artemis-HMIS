@@ -1495,6 +1495,15 @@
         "reasonHint": "ज़रूरी है। यह दर्ज किया जाएगा।",
         "confirmCreate": "नया मरीज़ बनाएँ",
         "back": "फ़ॉर्म पर वापस"
+      },
+      "consent": {
+        "title": "मरीज़ की सहमति",
+        "noticeHi": "अस्पताल आपका नाम, उम्र, फ़ोन नंबर, पता और स्वास्थ्य की जानकारी दर्ज करता है, ताकि आपका पंजीकरण, इलाज और बिल हो सके और क़ानून के अनुसार ज़रूरी मेडिकल रिकॉर्ड रखा जा सके। यह जानकारी सिर्फ़ वही स्टाफ़ देख सकता है जिसे आपके इलाज के लिए इसकी ज़रूरत है। अपनी जानकारी देखने या सुधारने, या WhatsApp संदेश बंद करवाने के लिए रिसेप्शन पर कहें।",
+        "noticeEn": "This hospital records your name, age, phone number, address and health information to register you, treat you, make your bills and keep the medical records the law requires. Only staff who need it for your care can see it. To see or correct your details, or to stop WhatsApp messages, ask at the reception.",
+        "dataProcessing": "मरीज़ (या अभिभावक) ने यह सूचना सुन ली है और अपने इलाज के लिए अपनी जानकारी के उपयोग पर सहमत हैं।",
+        "required": "मरीज़ को सूचना पढ़कर सुनाएँ, फिर पंजीकरण के लिए यह बॉक्स टिक करें।",
+        "whatsapp": "मरीज़ WhatsApp पर पर्चा, बिल, रिपोर्ट और रिमाइंडर पाने के लिए सहमत हैं।",
+        "whatsappNeedsMobile": "इसके लिए मोबाइल नंबर ज़रूरी है।"
       }
     },
     "summary": {
@@ -1533,7 +1542,24 @@
       "printCard": "यूएचआईडी कार्ड प्रिंट करें",
       "timeline": "टाइमलाइन"
     },
-    "queue": "कतार"
+    "queue": "कतार",
+    "consent": {
+      "summaryTitle": "सहमति",
+      "dataProcessingLabel": "इलाज के लिए जानकारी का उपयोग",
+      "whatsappLabel": "WhatsApp संदेश",
+      "agreed": "सहमत",
+      "notRecorded": "दर्ज नहीं (सहमति वाले चरण से पहले पंजीकृत)",
+      "yes": "हाँ",
+      "no": "नहीं",
+      "notAsked": "अभी पूछा नहीं गया",
+      "noted": "{at} को {by} ने दर्ज किया",
+      "unknownUser": "सिस्टम",
+      "giveWhatsapp": "मरीज़ WhatsApp के लिए सहमत हैं",
+      "withdrawWhatsapp": "WhatsApp संदेश बंद करें",
+      "whatsappGranted": "WhatsApp सहमति सेव हो गई।",
+      "whatsappWithdrawn": "WhatsApp संदेश बंद हो गए।",
+      "whatsappNeedsMobile": "पहले मोबाइल नंबर जोड़ें।"
+    }
   },
   "age": {
     "days": "{count, plural, one {# दिन} other {# दिन}}",

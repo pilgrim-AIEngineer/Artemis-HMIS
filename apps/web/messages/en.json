@@ -1495,6 +1495,15 @@
         "reasonHint": "Required. This is recorded.",
         "confirmCreate": "Create new patient",
         "back": "Back to the form"
+      },
+      "consent": {
+        "title": "Patient consent",
+        "noticeHi": "अस्पताल आपका नाम, उम्र, फ़ोन नंबर, पता और स्वास्थ्य की जानकारी दर्ज करता है, ताकि आपका पंजीकरण, इलाज और बिल हो सके और क़ानून के अनुसार ज़रूरी मेडिकल रिकॉर्ड रखा जा सके। यह जानकारी सिर्फ़ वही स्टाफ़ देख सकता है जिसे आपके इलाज के लिए इसकी ज़रूरत है। अपनी जानकारी देखने या सुधारने, या WhatsApp संदेश बंद करवाने के लिए रिसेप्शन पर कहें।",
+        "noticeEn": "This hospital records your name, age, phone number, address and health information to register you, treat you, make your bills and keep the medical records the law requires. Only staff who need it for your care can see it. To see or correct your details, or to stop WhatsApp messages, ask at the reception.",
+        "dataProcessing": "The patient (or guardian) has heard this notice and agrees to their details being used for their treatment.",
+        "required": "Read the notice to the patient, then tick this box to register.",
+        "whatsapp": "The patient agrees to get prescriptions, bills, reports and reminders on WhatsApp.",
+        "whatsappNeedsMobile": "Needs a mobile number."
       }
     },
     "summary": {
@@ -1533,7 +1542,24 @@
       "printCard": "Print UHID card",
       "timeline": "Timeline"
     },
-    "queue": "Queue"
+    "queue": "Queue",
+    "consent": {
+      "summaryTitle": "Consent",
+      "dataProcessingLabel": "Use of details for treatment",
+      "whatsappLabel": "WhatsApp messages",
+      "agreed": "Agreed",
+      "notRecorded": "Not recorded (registered before the consent step)",
+      "yes": "Yes",
+      "no": "No",
+      "notAsked": "Not asked yet",
+      "noted": "Noted {at} by {by}",
+      "unknownUser": "the system",
+      "giveWhatsapp": "Patient agrees to WhatsApp",
+      "withdrawWhatsapp": "Stop WhatsApp messages",
+      "whatsappGranted": "WhatsApp consent saved.",
+      "whatsappWithdrawn": "WhatsApp messages stopped.",
+      "whatsappNeedsMobile": "Add a mobile number first."
+    }
   },
   "age": {
     "days": "{count, plural, one {# day} other {# days}}",

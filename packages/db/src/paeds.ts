@@ -21,6 +21,7 @@ import {
   WHO_MAX_AGE_DAYS,
   zBand,
   addDays,
+  CONSENT_NOTICE_VERSION,
   daysBetween,
   parseIsoDate,
   toIsoDate,
@@ -803,6 +804,7 @@ export async function setWhatsappConsent(
     at: now,
     capturedBy: actor.userId,
     method: 'verbal_recorded',
+    noticeVersion: CONSENT_NOTICE_VERSION,
   });
   const card = await buildCard(tx, f, p, now);
   return refreshVaccineReminder(tx, f, p, card.rows, card.rules.reminderLeadDays, now);

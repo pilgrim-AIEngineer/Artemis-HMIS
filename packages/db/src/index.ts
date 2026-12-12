@@ -21,6 +21,7 @@ export * from './vitals';
 export * from './rx';
 export * from './anc';
 export * from './paeds';
+export * from './consent';
 export * from './messaging';
 export * from './reminders';
 export * from './timeline';

@@ -76,7 +76,7 @@ const FIELDS = [
 ] as const;
 
 /** Drops blank values so optional zod fields see `undefined`, not `''`. */
-const UI_ONLY = new Set(['noMobile', 'nameHiTouched']);
+const UI_ONLY = new Set(['noMobile', 'nameHiTouched', 'consentData', 'consentWhatsapp']);
 const prune = (v: Record<string, unknown>): CreatePatientInput =>
   Object.fromEntries(
     Object.entries(v).filter(
@@ -109,6 +109,7 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
   const [overriding, setOverriding] = useState(false);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState(false);
+  const [consentError, setConsentError] = useState(false);
   const useThis = useRef<HTMLAnchorElement>(null);
 
   const resolver = useMemo<Resolver<FormValues>>(
@@ -204,6 +205,15 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
       ],
     });
   const noMobile = noMobileTick === '1';
+  const [consentData, consentWhatsapp] = useWatch({
+    control,
+    name: ['consentData', 'consentWhatsapp'],
+  });
+  /** DPDP notice + consent (D-9, #39): treatment required, WhatsApp opt-in only with a mobile. */
+  const consentOf = (v: FormValues) => ({
+    dataProcessing: true as const,
+    whatsapp: v.consentWhatsapp === '1' && v.noMobile !== '1',
+  });
 
   // Hindi name: suggested from the English one until the receptionist types their own.
   useEffect(() => {
@@ -265,8 +275,18 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
   const submit = handleSubmit((values) => {
     setError(null);
     const input = prune(values);
-    if (edit && patientId) update.mutate({ ...input, id: patientId });
-    else save.mutate(input);
+    if (edit && patientId) {
+      update.mutate({ ...input, id: patientId });
+      return;
+    }
+    // `values` went through the resolver, which drops UI-only fields: read the ticks raw.
+    const raw = form.getValues();
+    if (raw.consentData !== '1') {
+      setConsentError(true);
+      document.getElementById('consent-data')?.focus();
+      return;
+    }
+    save.mutate({ ...input, consent: consentOf(raw) });
   });
 
   const createAnyway = () => {
@@ -275,9 +295,11 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
       return;
     }
     setError(null);
+    const values = form.getValues();
     save.mutate({
-      ...prune(form.getValues()),
+      ...prune(values),
       duplicateOverride: { reason: reason.trim() },
+      consent: consentOf(values),
     });
     setMatches(null);
   };
@@ -551,6 +573,51 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
               </div>
             </div>
           </details>
+
+          {!edit && (
+            <Section title={t('consent.title')}>
+              <div
+                className="space-y-3 rounded-lg border bg-muted/40 p-4 text-base"
+                data-testid="consent-notice"
+              >
+                <p lang="hi">{t('consent.noticeHi')}</p>
+                <p lang="en">{t('consent.noticeEn')}</p>
+              </div>
+              <label className="flex min-h-11 cursor-pointer items-start gap-2 text-base">
+                <Checkbox
+                  id="consent-data"
+                  checked={consentData === '1'}
+                  aria-invalid={consentError || undefined}
+                  aria-describedby={consentError ? 'consent-error' : undefined}
+                  onChange={(e) => {
+                    setValue('consentData', e.target.checked ? '1' : '');
+                    if (e.target.checked) setConsentError(false);
+                  }}
+                />
+                <span>{t('consent.dataProcessing')}</span>
+              </label>
+              {consentError && (
+                <FieldMessage id="consent-error" role="alert">
+                  {t('consent.required')}
+                </FieldMessage>
+              )}
+              <label className="flex min-h-11 cursor-pointer items-start gap-2 text-base">
+                <Checkbox
+                  checked={consentWhatsapp === '1' && !noMobile}
+                  disabled={noMobile}
+                  onChange={(e) => setValue('consentWhatsapp', e.target.checked ? '1' : '')}
+                />
+                <span>
+                  {t('consent.whatsapp')}
+                  {noMobile && (
+                    <span className="block text-muted-foreground">
+                      {t('consent.whatsappNeedsMobile')}
+                    </span>
+                  )}
+                </span>
+              </label>
+            </Section>
+          )}
 
           <FormStatus error={error} />
           <div className="flex justify-end gap-3">
