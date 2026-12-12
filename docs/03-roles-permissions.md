@@ -99,3 +99,5 @@ Approval flow: cashier requests → approver enters their PIN on the same screen
 ## 6. Sessions per workstation
 
 Shared PCs: idle lock after 10 min (setting), PIN unlock for the same user, "Switch user" button always visible. A user may be logged in on multiple workstations; admin can see active sessions and revoke them.
+
+Login-security settings (every `auth.*` key: lockouts, session length, TOTP-required roles, LAN ranges) can be changed only by the owner (#98). Other settings managers see them read-only. Bootstrap exception: while the facility has no active owner, a settings manager may change them.
