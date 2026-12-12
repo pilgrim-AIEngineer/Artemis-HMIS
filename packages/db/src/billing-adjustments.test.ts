@@ -557,6 +557,28 @@ describe('supervisor PIN (docs/03 §4)', () => {
     ).resolves.toBe(target.id);
   });
 
+  it('lets a burst of concurrent wrong PINs reach the PIN check at most maxPinFailures times (#97)', async () => {
+    const target = await mkUser('admin');
+    const keys = await Promise.all(
+      Array.from({ length: 30 }, () => errorKey(verify(null, target.username, '1111'))),
+    );
+    // The 5th guess sets the lock and still answers "invalid"; every later one is refused unchecked.
+    expect(keys.filter((k) => k === 'approval.invalid')).toHaveLength(5);
+    expect(keys.filter((k) => k === 'approval.locked')).toHaveLength(25);
+    expect(await errorKey(verify(null, target.username, PIN))).toBe('approval.locked');
+  });
+
+  it('a correct PIN clears its own counted guess (#97)', async () => {
+    const target = await mkUser('admin');
+    for (let i = 0; i < 4; i++) await errorKey(verify(null, target.username, '1111'));
+    await verify(target, target.username, PIN);
+    // The count starts again: four more wrong PINs do not lock.
+    for (let i = 0; i < 4; i++) {
+      expect(await errorKey(verify(null, target.username, '1111'))).toBe('approval.invalid');
+    }
+    await verify(target, target.username, PIN);
+  });
+
   it('refuses a user without a PIN or a deactivated one', async () => {
     const noPin = await mkUser('admin', null);
     expect(await errorKey(verify(null, noPin.username, PIN))).toBe('approval.invalid');

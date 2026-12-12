@@ -1,8 +1,9 @@
 import { loadUserAccess, readSettings, withTx, type Db } from '@hmis/db';
 import {
   clearPairFailures,
-  recordSignInFailure,
-  signInBlockedUntil,
+  releaseAttempt,
+  reserveSignInAttempt,
+  type AttemptReservation,
 } from '@hmis/db/login-throttle';
 import { burnHash, verifySecret } from '@hmis/db/auth';
 import { appUser, facility, session } from '@hmis/db/schema';
@@ -48,29 +49,21 @@ const isOwnerUser = async (db: Db, user: UserRow) =>
   (await loadUserAccess(db, user.id)).roles.includes('owner');
 
 /**
- * Throws `lockedOut` when this (user, source IP) pair, this IP, or (never for owners) the
- * username is throttled (D-17). Other IPs of the same user are not affected.
+ * Checks the throttle (D-17) and counts this password/TOTP guess as a failure in one committed
+ * transaction under the user's row lock, *before* the slow hash check (#12, #97). So concurrent
+ * guesses get at most `auth.maxLoginFailures` verifications per lock window. A correct answer
+ * clears the reservation (`clearPairFailures` or `releaseAttempt`).
  */
-async function assertNotThrottled(ctx: Context, db: Db, user: UserRow, isOwner: boolean) {
-  const now = ctx.now();
-  const until = await signInBlockedUntil(db, user, ctx.clientIp, isOwner, now);
-  if (until) throw lockedOut(until, now);
-}
-
-/**
- * Counts a wrong password/TOTP code in its own committed transaction (the caller then throws).
- * Returns the lock expiry when this failure locked the pair (or, for non-owners, the username).
- */
-async function recordLoginFailure(
+async function reserveLoginAttempt(
   ctx: Context,
   db: Db,
   user: UserRow,
   isOwner: boolean,
   kind: 'password' | 'totp',
   settings: Pick<LoginSettings, 'auth.maxLoginFailures' | 'auth.lockoutMinutes'>,
-): Promise<Date | null> {
+): Promise<AttemptReservation> {
   return withTx({ db, userId: user.id, facilityId: user.facilityId }, (tx) =>
-    recordSignInFailure(
+    reserveSignInAttempt(
       tx,
       user,
       { ip: ctx.clientIp, kind, isOwner },
@@ -114,15 +107,13 @@ export async function login(
   const user = found.user;
   const settings: LoginSettings = await readSettings(db, user.facilityId, LOGIN_SETTINGS);
   const isOwner = await isOwnerUser(db, user);
-  try {
-    await assertNotThrottled(ctx, db, user, isOwner);
-  } catch (err) {
+  const attempt = await reserveLoginAttempt(ctx, db, user, isOwner, 'password', settings);
+  if (attempt.kind === 'blocked') {
     await burnHash(input.password);
-    throw err;
+    throw lockedOut(attempt.until, now);
   }
   if (!(await verifySecret(user.passwordHash, input.password))) {
-    const until = await recordLoginFailure(ctx, db, user, isOwner, 'password', settings);
-    if (until) throw lockedOut(until, now);
+    if (attempt.lockUntil) throw lockedOut(attempt.lockUntil, now);
     throw appError('UNAUTHORIZED', 'errors.auth.invalidCredentials');
   }
 
@@ -189,16 +180,16 @@ export async function verifyTotpLogin(
     'auth.lockoutMinutes',
   ]);
   const isOwner = await isOwnerUser(db, user);
-  await assertNotThrottled(ctx, db, user, isOwner).catch(async (err) => {
+  const attempt = await reserveLoginAttempt(ctx, db, user, isOwner, 'totp', settings);
+  if (attempt.kind === 'blocked') {
     await endSession(ctx, auth, 'lockout');
-    throw err;
-  });
+    throw lockedOut(attempt.until, now);
+  }
   const step = verifyTotp(openSecret(user.totpSecretEnc), code, now, user.totpLastStep);
   if (step === null) {
-    const until = await recordLoginFailure(ctx, db, user, isOwner, 'totp', settings);
-    if (until) {
+    if (attempt.lockUntil) {
       await endSession(ctx, auth, 'lockout');
-      throw lockedOut(until, now);
+      throw lockedOut(attempt.lockUntil, now);
     }
     throw appError('UNAUTHORIZED', 'errors.auth.totpInvalid');
   }
@@ -249,52 +240,54 @@ export async function unlockWithPin(ctx: Context, auth: AuthSession, pin: string
     'auth.maxPinFailures',
     'auth.pinLockoutMinutes',
   ]);
-  if (isLocked(user.pinLockedUntil, now)) {
-    await endSession(ctx, auth, 'pin_lockout');
-    throw appError('TOO_MANY_REQUESTS', 'errors.auth.pinLockedOut', {
-      minutes: minutesLeft(user.pinLockedUntil, now),
-    });
-  }
   const actor = {
     db,
     userId: user.id,
     facilityId: user.facilityId,
     workstationId: auth.workstationId,
   };
-  if (!(await verifySecret(user.pinHash, pin))) {
-    const max = settings['auth.maxPinFailures'];
-    // Atomic increment (row lock held until commit) so concurrent guesses cannot share a stale count.
-    const until = new Date(now.getTime() + settings['auth.pinLockoutMinutes'] * 60_000);
-    const failures = await withTx(actor, async (tx) => {
-      const [row] = await tx
-        .update(appUser)
-        .set({ pinFailedCount: sql`${appUser.pinFailedCount} + 1` })
-        .where(eq(appUser.id, user.id))
-        .returning({ count: appUser.pinFailedCount });
-      const count = row?.count ?? 1;
-      if (count >= max) {
-        await tx
-          .update(appUser)
-          .set({ pinFailedCount: 0, pinLockedUntil: until })
-          .where(eq(appUser.id, user.id));
-      }
-      return count;
+  const max = settings['auth.maxPinFailures'];
+  const until = new Date(now.getTime() + settings['auth.pinLockoutMinutes'] * 60_000);
+  // Check the lock and count this guess under the user's row lock *before* the hash check, so
+  // concurrent guesses get at most `max` verifications (#12). A correct PIN resets the count.
+  const attempt = await withTx(actor, async (tx) => {
+    const [row] = await tx
+      .select({ count: appUser.pinFailedCount, lockedUntil: appUser.pinLockedUntil })
+      .from(appUser)
+      .where(eq(appUser.id, user.id))
+      .for('update');
+    if (row && isLocked(row.lockedUntil, now)) {
+      return { blockedUntil: row.lockedUntil, count: 0, locks: false };
+    }
+    const count = (row?.count ?? 0) + 1;
+    const locks = count >= max;
+    await tx
+      .update(appUser)
+      .set(locks ? { pinFailedCount: 0, pinLockedUntil: until } : { pinFailedCount: count })
+      .where(eq(appUser.id, user.id));
+    return { blockedUntil: null, count, locks };
+  });
+  if (attempt.blockedUntil) {
+    await burnHash(pin);
+    await endSession(ctx, auth, 'pin_lockout');
+    throw appError('TOO_MANY_REQUESTS', 'errors.auth.pinLockedOut', {
+      minutes: minutesLeft(attempt.blockedUntil, now),
     });
-    if (failures >= max) {
+  }
+  if (!(await verifySecret(user.pinHash, pin))) {
+    if (attempt.locks) {
       await endSession(ctx, auth, 'pin_lockout');
       throw appError('TOO_MANY_REQUESTS', 'errors.auth.pinLockedOut', {
         minutes: minutesLeft(until, now),
       });
     }
-    throw appError('UNAUTHORIZED', 'errors.auth.wrongPin', { remaining: max - failures });
+    throw appError('UNAUTHORIZED', 'errors.auth.wrongPin', { remaining: max - attempt.count });
   }
   await withTx(actor, async (tx) => {
-    if (user.pinFailedCount !== 0 || user.pinLockedUntil) {
-      await tx
-        .update(appUser)
-        .set({ pinFailedCount: 0, pinLockedUntil: null })
-        .where(eq(appUser.id, user.id));
-    }
+    await tx
+      .update(appUser)
+      .set({ pinFailedCount: 0, pinLockedUntil: null })
+      .where(eq(appUser.id, user.id));
     await tx
       .update(session)
       .set({ lockedAt: null, lastSeenAt: now })
@@ -320,15 +313,16 @@ export async function unlockWithPassword(
     'auth.lockoutMinutes',
   ]);
   const isOwner = await isOwnerUser(db, user);
-  await assertNotThrottled(ctx, db, user, isOwner).catch(async (err) => {
+  const attempt = await reserveLoginAttempt(ctx, db, user, isOwner, 'password', settings);
+  if (attempt.kind === 'blocked') {
+    await burnHash(password);
     await endSession(ctx, auth, 'lockout');
-    throw err;
-  });
+    throw lockedOut(attempt.until, now);
+  }
   if (!(await verifySecret(user.passwordHash, password))) {
-    const until = await recordLoginFailure(ctx, db, user, isOwner, 'password', settings);
-    if (until) {
+    if (attempt.lockUntil) {
       await endSession(ctx, auth, 'lockout');
-      throw lockedOut(until, now);
+      throw lockedOut(attempt.lockUntil, now);
     }
     throw appError('UNAUTHORIZED', 'errors.auth.wrongPassword');
   }
@@ -357,24 +351,33 @@ export async function confirmPassword(
   const now = ctx.now();
   const [user] = await db.select().from(appUser).where(eq(appUser.id, auth.userId));
   if (!user) throw appError('UNAUTHORIZED', 'errors.auth.required');
+  const settings = await readSettings(db, user.facilityId, [
+    'auth.maxLoginFailures',
+    'auth.lockoutMinutes',
+  ]);
+  const attempt = await reserveLoginAttempt(
+    ctx,
+    db,
+    user,
+    await isOwnerUser(db, user),
+    'password',
+    settings,
+  );
+  if (attempt.kind === 'blocked') {
+    await burnHash(password);
+    await endSession(ctx, auth, 'lockout');
+    throw lockedOut(attempt.until, now);
+  }
   if (!(await verifySecret(user.passwordHash, password))) {
-    const settings = await readSettings(db, user.facilityId, [
-      'auth.maxLoginFailures',
-      'auth.lockoutMinutes',
-    ]);
-    const until = await recordLoginFailure(
-      ctx,
-      db,
-      user,
-      await isOwnerUser(db, user),
-      'password',
-      settings,
-    );
-    if (until) {
+    if (attempt.lockUntil) {
       await endSession(ctx, auth, 'lockout');
-      throw lockedOut(until, now);
+      throw lockedOut(attempt.lockUntil, now);
     }
     throw appError('BAD_REQUEST', 'errors.auth.wrongPassword');
   }
+  await withTx(
+    { db, userId: user.id, facilityId: user.facilityId, workstationId: auth.workstationId },
+    (tx) => releaseAttempt(tx, attempt.attemptId, now),
+  );
   return user;
 }
