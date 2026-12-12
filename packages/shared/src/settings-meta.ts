@@ -33,6 +33,13 @@ export const EDITABLE_SETTING_KEYS: readonly SettingKey[] = SETTING_KEYS.filter(
 export const isEditableSetting = (k: string): k is SettingKey =>
   (EDITABLE_SETTING_KEYS as readonly string[]).includes(k);
 
+/**
+ * Login-security settings (lockouts, session length, TOTP roles, LAN ranges). Changing them can
+ * switch off the owner's second factor, so only the owner may change them (#98), like owner
+ * credentials and MTP roles.
+ */
+export const isOwnerOnlySetting = (k: string): boolean => k.startsWith('auth.');
+
 /** Keys shown in the generic editor. */
 export const GENERIC_SETTING_KEYS: readonly SettingKey[] = EDITABLE_SETTING_KEYS.filter(
   (k) => !dedicated.has(k),

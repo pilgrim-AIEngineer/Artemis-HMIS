@@ -289,6 +289,7 @@
       "reset": "Use recommended",
       "resetDone": "Back to the recommended value.",
       "recommended": "Recommended",
+      "ownerOnlyNote": "Only the owner can change this login and security setting.",
       "changed": "Changed",
       "on": "On",
       "off": "Off",
@@ -1129,6 +1130,7 @@
       "roleKeyTaken": "A role with this key already exists.",
       "workstationNameTaken": "A workstation with this name already exists.",
       "ownerOnly": "Only the owner can do this for owner or MTP accounts and roles.",
+      "ownerOnlySetting": "Only the owner can change login and security settings.",
       "settingNotEditable": "This setting cannot be changed here."
     },
     "masters": {
