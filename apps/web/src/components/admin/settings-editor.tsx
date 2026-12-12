@@ -27,6 +27,7 @@ interface Item {
   value: unknown;
   default: unknown;
   isDefault: boolean;
+  locked: boolean;
 }
 
 function Control({
@@ -225,6 +226,7 @@ function SettingRow({
           e.key === 'Enter' &&
           e.target instanceof HTMLInputElement &&
           e.target.type !== 'radio' &&
+          !item.locked &&
           dirty &&
           parsed.ok
         ) {
@@ -252,41 +254,49 @@ function SettingRow({
           {item.isDefault ? t('recommended') : t('changed')}
         </span>
       </div>
-      <Control
-        id={id}
-        editor={item.editor}
-        draft={draft}
-        onChange={(d) => {
-          setDraft(d);
-          setDone(null);
-          setError(null);
-        }}
-        roleNames={roleNames}
-        describedBy={[hintId, shownError && errId].filter(Boolean).join(' ')}
-      />
+      <fieldset disabled={item.locked} className="contents">
+        <Control
+          id={id}
+          editor={item.editor}
+          draft={draft}
+          onChange={(d) => {
+            setDraft(d);
+            setDone(null);
+            setError(null);
+          }}
+          roleNames={roleNames}
+          describedBy={[hintId, shownError && errId].filter(Boolean).join(' ')}
+        />
+      </fieldset>
       {shownError && (
         <FieldMessage id={errId} role="alert">
           {shownError}
         </FieldMessage>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          disabled={!dirty || !parsed.ok || save.isPending}
-          onClick={() => parsed.ok && save.mutate({ key: item.key as never, value: parsed.value })}
-        >
-          {t('save')}
-        </Button>
-        {!item.isDefault && (
+      {item.locked ? (
+        <p className="text-muted-foreground">{t('ownerOnlyNote')}</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
           <Button
-            variant="outline"
-            disabled={reset.isPending}
-            onClick={() => reset.mutate({ key: item.key as never })}
+            disabled={!dirty || !parsed.ok || save.isPending}
+            onClick={() =>
+              parsed.ok && save.mutate({ key: item.key as never, value: parsed.value })
+            }
           >
-            {t('reset')}
+            {t('save')}
           </Button>
-        )}
-        <FormStatus success={done} />
-      </div>
+          {!item.isDefault && (
+            <Button
+              variant="outline"
+              disabled={reset.isPending}
+              onClick={() => reset.mutate({ key: item.key as never })}
+            >
+              {t('reset')}
+            </Button>
+          )}
+          <FormStatus success={done} />
+        </div>
+      )}
     </li>
   );
 }

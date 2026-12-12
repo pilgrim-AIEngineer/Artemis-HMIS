@@ -156,6 +156,64 @@ describe('settings (FND-06)', () => {
   });
 });
 
+describe('login-security settings are owner-only (#98)', () => {
+  let owner: TestBrowser;
+  beforeAll(async () => {
+    owner = f.browser();
+    await owner.login(f.users.owner.username);
+  });
+
+  it('refuses a non-owner admin who tries to switch off the owner’s second factor', async () => {
+    const before = await readSetting(f.db, f.a.facilityId, 'auth.lanNetworks');
+    const attempts = [
+      () =>
+        admin.call((c) => c.admin.updateSetting({ key: 'auth.lanNetworks', value: ['0.0.0.0/0'] })),
+      () =>
+        admin.call((c) =>
+          c.admin.updateSetting({ key: 'auth.totpRequiredRoles', value: ['reception'] }),
+        ),
+      () => admin.call((c) => c.admin.updateSetting({ key: 'auth.maxLoginFailures', value: 20 })),
+      () => admin.call((c) => c.admin.resetSetting({ key: 'auth.lockoutMinutes' })),
+    ];
+    for (const attempt of attempts) {
+      const err = await trpcError(attempt());
+      expect(err.code).toBe('FORBIDDEN');
+      expect(err.message).toBe('errors.admin.ownerOnlySetting');
+    }
+    expect(await readSetting(f.db, f.a.facilityId, 'auth.lanNetworks')).toEqual(before);
+    expect(await readSetting(f.db, f.a.facilityId, 'auth.totpRequiredRoles')).toEqual([
+      'owner',
+      'admin',
+    ]);
+  });
+
+  it('shows auth.* as locked to the admin and unlocked to the owner', async () => {
+    const forAdmin = await admin.call((c) => c.admin.listSettings());
+    for (const item of forAdmin.items) {
+      expect(item.locked).toBe(item.key.startsWith('auth.'));
+    }
+    const forOwner = await owner.call((c) => c.admin.listSettings());
+    expect(forOwner.items.every((i) => !i.locked)).toBe(true);
+  });
+
+  it('lets the owner change and reset them', async () => {
+    const res = await owner.call((c) =>
+      c.admin.updateSetting({ key: 'auth.maxLoginFailures', value: 6 }),
+    );
+    expect(res).toEqual({ key: 'auth.maxLoginFailures', value: 6 });
+    await owner.call((c) => c.admin.resetSetting({ key: 'auth.maxLoginFailures' }));
+    expect(await readSetting(f.db, f.a.facilityId, 'auth.maxLoginFailures')).toBe(5);
+  });
+
+  it('still lets an admin set them while the facility has no active owner (bootstrap)', async () => {
+    // Hospital B has an admin and no owner.
+    const res = await adminB.call((c) =>
+      c.admin.updateSetting({ key: 'auth.idleLockMinutes', value: 15 }),
+    );
+    expect(res.value).toBe(15);
+  });
+});
+
 describe('facility profile (FND-06)', () => {
   it('reads and updates the profile; blanks become null', async () => {
     const before = await admin.call((c) => c.admin.getFacility());

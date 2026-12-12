@@ -3,6 +3,7 @@ import {
   EDITABLE_SETTING_KEYS,
   getSettingDefault,
   isEditableSetting,
+  isOwnerOnlySetting,
   settingEditor,
   settingGroup,
   SETTINGS,
@@ -10,8 +11,10 @@ import {
   type SettingKey,
 } from '@hmis/shared';
 import { TRPCError } from '@trpc/server';
+import type { AuthSession } from '../../../auth/session';
 import { z, ZodError } from 'zod';
 import { appError, protectedProcedure } from '../../init';
+import { assertMayChangeSetting, mayChangeOwnerOnlySettings } from './guards';
 
 const settings = protectedProcedure.meta({ permission: 'admin.settings.manage' });
 
@@ -22,13 +25,18 @@ function editableKey(key: SettingKey): SettingKey {
 
 /** Stores a validated value; a value the registry schema rejects is a BAD_REQUEST, not a 500. */
 async function save(
-  ctx: { tx: <T>(fn: (tx: Parameters<typeof writeSetting>[0]) => Promise<T>) => Promise<T> },
-  facilityId: string,
+  ctx: {
+    auth: AuthSession;
+    tx: <T>(fn: (tx: Parameters<typeof writeSetting>[0]) => Promise<T>) => Promise<T>;
+  },
   key: SettingKey,
   value: unknown,
 ) {
   try {
-    return await ctx.tx((tx) => writeSetting(tx, facilityId, key, value));
+    return await ctx.tx(async (tx) => {
+      await assertMayChangeSetting(tx, ctx.auth, key);
+      return writeSetting(tx, ctx.auth.facilityId, key, value);
+    });
   } catch (err) {
     if (err instanceof ZodError) {
       throw new TRPCError({ code: 'BAD_REQUEST', message: 'validation.invalid', cause: err });
@@ -47,6 +55,7 @@ export const settingsProcedures = {
   listSettings: settings.query(async ({ ctx }) => {
     const keys = [...EDITABLE_SETTING_KEYS];
     const values = await readSettings(ctx.db(), ctx.auth.facilityId, keys);
+    const mayOwnerOnly = await mayChangeOwnerOnlySettings(ctx.db(), ctx.auth);
     const items = keys.map((key) => {
       const value: unknown = values[key];
       const def: unknown = getSettingDefault(key);
@@ -57,6 +66,8 @@ export const settingsProcedures = {
         value,
         default: def,
         isDefault: JSON.stringify(value) === JSON.stringify(def),
+        /** Owner-only setting this user may see but not change (#98). */
+        locked: isOwnerOnlySetting(key) && !mayOwnerOnly,
       };
     });
     // Role display names for the role pickers (`ui.bilingualLabels`, `auth.totpRequiredRoles`).
@@ -67,7 +78,7 @@ export const settingsProcedures = {
     .input(z.object({ key: settingKeySchema, value: z.unknown() }))
     .mutation(async ({ ctx, input }) => {
       const key = editableKey(input.key);
-      const value = await save(ctx, ctx.auth.facilityId, key, input.value);
+      const value = await save(ctx, key, input.value);
       return { key, value: value as unknown };
     }),
 
@@ -76,7 +87,7 @@ export const settingsProcedures = {
     .input(z.object({ key: settingKeySchema }))
     .mutation(async ({ ctx, input }) => {
       const key = editableKey(input.key);
-      const value = await save(ctx, ctx.auth.facilityId, key, SETTINGS[key].default);
+      const value = await save(ctx, key, SETTINGS[key].default);
       return { key, value: value as unknown };
     }),
 };

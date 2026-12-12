@@ -1,5 +1,5 @@
 import { loadUserAccess, type Tx } from '@hmis/db';
-import { RESTRICTED_PERMISSIONS } from '@hmis/shared';
+import { isOwnerOnlySetting, RESTRICTED_PERMISSIONS } from '@hmis/shared';
 import { sql } from 'drizzle-orm';
 import type { AuthSession } from '../../../auth/session';
 import { appError } from '../../init';
@@ -69,7 +69,10 @@ export async function assertMayManageUser(tx: Tx, auth: AuthSession, userId: str
   if (userId !== auth.userId && (await isProtectedUser(tx, userId))) assertOwner(auth);
 }
 
-async function facilityHasActiveOwner(tx: Tx, facilityId: string): Promise<boolean> {
+export async function facilityHasActiveOwner(
+  tx: Pick<Tx, 'execute'>,
+  facilityId: string,
+): Promise<boolean> {
   const res = await tx.execute<{ n: number }>(sql`
     select count(*)::int as n from app_user u
     join user_role ur on ur.user_id = u.id and ur.revoked_at is null
@@ -103,4 +106,22 @@ export async function assertMayChangeRoles(
     ).rows.every((r) => r.key === OWNER_ROLE);
   if (onlyAddingOwner && !(await facilityHasActiveOwner(tx, auth.facilityId))) return;
   assertOwner(auth);
+}
+
+/**
+ * Login-security settings need the owner (#98). Bootstrap exception, as for roles: while the
+ * facility has no active owner, a settings manager may still change them.
+ */
+export async function assertMayChangeSetting(tx: Tx, auth: AuthSession, key: string) {
+  if (!isOwnerOnlySetting(key) || isOwner(auth)) return;
+  if (!(await facilityHasActiveOwner(tx, auth.facilityId))) return;
+  throw appError('FORBIDDEN', 'errors.admin.ownerOnlySetting');
+}
+
+/** Whether `auth` may change owner-only settings right now (for the settings screen). */
+export async function mayChangeOwnerOnlySettings(
+  tx: Pick<Tx, 'execute'>,
+  auth: AuthSession,
+): Promise<boolean> {
+  return isOwner(auth) || !(await facilityHasActiveOwner(tx, auth.facilityId));
 }
