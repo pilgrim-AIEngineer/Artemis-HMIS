@@ -227,7 +227,15 @@ test.describe.serial('TV display and registration prints', () => {
         ],
         maxDiffPixelRatio: 0.02,
       });
-      for (const label of ['Vitals', 'Complaints / Findings', 'Next visit', 'Admit', 'CBC']) {
+      for (const label of [
+        'Vitals',
+        'Complaints',
+        'Examination',
+        'Diagnosis',
+        'Next visit',
+        'Admit',
+        'CBC',
+      ]) {
         await expect(sheet).toContainText(label);
       }
       const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
