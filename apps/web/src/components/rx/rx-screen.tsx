@@ -463,9 +463,8 @@ export function RxScreen({
                         : 'bg-muted text-foreground/70',
                     )}
                   >
-                    <span className="sr-only">(</span>
-                    {countOf[k]}
-                    <span className="sr-only">)</span>
+                    <span aria-hidden>{countOf[k]}</span>
+                    <span className="sr-only"> ({countOf[k]})</span>
                   </span>
                 )}
               </button>

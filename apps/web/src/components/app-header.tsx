@@ -60,11 +60,14 @@ export function AppHeader({ navLabels }: { navLabels: NavLabels }) {
             >
               {initialsOf(me.fullName)}
             </span>
-            <span className="hidden flex-col leading-tight md:flex">
-              <span className="text-sm font-semibold" data-testid="current-user">
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span
+                className="max-w-40 truncate text-sm font-semibold sm:max-w-56"
+                data-testid="current-user"
+              >
                 {me.fullName}
               </span>
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <span className="hidden items-center gap-1 text-xs text-muted-foreground md:flex">
                 {me.isRemote ? (
                   <Globe aria-hidden className="size-3" />
                 ) : (
