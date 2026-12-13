@@ -184,7 +184,7 @@ function PaymentForm({
     >
       <DialogTitle>{t('pay.title')}</DialogTitle>
       <DialogDescription asChild>
-        <div className="space-y-1 rounded-lg border-2 border-money/50 bg-money/5 p-4 text-foreground">
+        <div className="space-y-1 rounded-xl border border-money/50 bg-money/5 p-4 text-foreground">
           <p className="text-muted-foreground">{t('pay.due')}</p>
           <p className="text-5xl font-bold tabular-nums" data-testid="amount-due">
             {formatINR(balancePaise)}
@@ -201,7 +201,7 @@ function PaymentForm({
               <label
                 key={m}
                 className={cn(
-                  'flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-lg border-2 px-3 text-lg font-semibold focus-within:ring-[3px] focus-within:ring-ring/60',
+                  'flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-lg font-semibold focus-within:ring-[3px] focus-within:ring-ring/60',
                   mode === m ? 'border-money bg-money/10' : 'border-input bg-card hover:bg-accent',
                 )}
               >

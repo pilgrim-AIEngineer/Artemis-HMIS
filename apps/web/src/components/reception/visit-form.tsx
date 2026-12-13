@@ -122,7 +122,7 @@ export function VisitForm({ patientId }: { patientId: string }) {
   const pt = patient.data;
   if (!pt) {
     return (
-      <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-destructive">
+      <p role="alert" className="rounded-xl border border-destructive p-4 text-destructive">
         {t('patientNotFound')}
       </p>
     );
@@ -174,7 +174,7 @@ export function VisitForm({ patientId }: { patientId: string }) {
         {header}
         <section
           aria-labelledby="visit-done"
-          className="space-y-4 rounded-lg border-2 border-money p-5"
+          className="space-y-4 rounded-xl border border-money p-5"
           data-testid="visit-created"
         >
           <h1 id="visit-done" className="text-2xl font-semibold">
@@ -342,7 +342,7 @@ export function VisitForm({ patientId }: { patientId: string }) {
                   setError(null);
                 }}
                 className={cn(
-                  'min-h-20 rounded-lg border-2 p-4 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60',
+                  'min-h-20 rounded-xl border p-4 text-left outline-none focus-visible:ring-4 focus-visible:ring-ring/25',
                   chosen === d.id
                     ? 'border-primary bg-primary/10'
                     : 'border-input bg-card hover:bg-accent',
@@ -368,7 +368,7 @@ export function VisitForm({ patientId }: { patientId: string }) {
                   <label
                     key={v}
                     className={cn(
-                      'flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border-2 px-4 py-2',
+                      'flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2',
                       effectiveType === v ? 'border-primary bg-primary/10' : 'border-input',
                     )}
                   >
@@ -392,7 +392,7 @@ export function VisitForm({ patientId }: { patientId: string }) {
               {followUpLine && <p className="text-muted-foreground">{followUpLine}</p>}
             </fieldset>
 
-            <section aria-live="polite" className="rounded-lg border-2 bg-card p-4">
+            <section aria-live="polite" className="rounded-xl border bg-card p-4 shadow-card">
               <p className="text-muted-foreground">{t('fee')}</p>
               {preview.isPending || !p ? (
                 <div className="mt-1 h-9 w-40 animate-pulse rounded bg-muted" aria-busy="true" />
@@ -435,7 +435,7 @@ export function VisitForm({ patientId }: { patientId: string }) {
         )}
 
         {error && (
-          <div role="alert" className="space-y-3 rounded-lg border-2 border-destructive p-4">
+          <div role="alert" className="space-y-3 rounded-xl border border-destructive p-4">
             <p className="font-medium text-destructive">{error.text}</p>
             {error.key === 'errors.visit.alreadyToday' && (
               <Button

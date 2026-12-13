@@ -3,7 +3,7 @@
 import { Button } from '@hmis/ui/components/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@hmis/ui/components/dialog';
 import { useMutation } from '@tanstack/react-query';
-import { Camera, ImageUp, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Camera, FileImage, ImageUp, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { blobToBase64, compressImage } from '@/lib/compress-image';
@@ -61,12 +61,15 @@ export function ScanPanel({
   };
 
   return (
-    <section aria-labelledby="rx-paper" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="rx-paper" className="text-xl font-semibold">
+    <section
+      aria-labelledby="rx-paper"
+      className="space-y-3 rounded-2xl border bg-card p-4 shadow-card"
+    >
+      <div className="space-y-3">
+        <h2 id="rx-paper" className="eyebrow">
           {t('title')}
         </h2>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <Button
             type="button"
             variant="outline"
@@ -111,7 +114,7 @@ export function ScanPanel({
       {error && (
         <p
           role="alert"
-          className="rounded-lg border-2 border-destructive p-3 font-medium text-destructive"
+          className="rounded-xl border border-destructive p-3 font-medium text-destructive"
         >
           {error}
         </p>
@@ -119,11 +122,11 @@ export function ScanPanel({
 
       {documentId ? (
         <div className="space-y-2">
-          <div className="flex gap-2">
+          <div className="flex justify-end gap-1">
             <Button
               type="button"
               size="icon"
-              variant="outline"
+              variant="ghost"
               aria-label={t('zoomOut')}
               onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
             >
@@ -132,7 +135,7 @@ export function ScanPanel({
             <Button
               type="button"
               size="icon"
-              variant="outline"
+              variant="ghost"
               aria-label={t('zoomIn')}
               onClick={() => setZoom((z) => Math.min(4, z + 0.25))}
             >
@@ -141,7 +144,7 @@ export function ScanPanel({
             <Button
               type="button"
               size="icon"
-              variant="outline"
+              variant="ghost"
               aria-label={t('rotate')}
               onClick={() => setTurn((r) => (r + 90) % 360)}
             >
@@ -149,7 +152,7 @@ export function ScanPanel({
             </Button>
           </div>
           <div
-            className="h-[60vh] overflow-auto rounded-lg border-2 bg-muted"
+            className="h-[55vh] overflow-auto rounded-xl bg-muted ring-1 ring-border ring-inset"
             data-testid="rx-scan-view"
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- session-checked API image, not optimisable */}
@@ -165,12 +168,18 @@ export function ScanPanel({
           </div>
         </div>
       ) : (
-        <p
-          className="rounded-lg border-2 border-dashed p-6 text-lg text-muted-foreground"
+        <button
+          type="button"
+          disabled={disabled || busy}
+          onClick={() => fileInput.current?.click()}
+          className="flex w-full pressable flex-col items-center gap-2 rounded-xl border border-dashed border-border-strong bg-muted/50 px-4 py-8 text-center text-[0.9375rem] text-muted-foreground outline-none hover:border-primary/50 hover:bg-accent/50 focus-visible:ring-4 focus-visible:ring-ring/25 disabled:opacity-60"
           data-testid="rx-scan-empty"
         >
+          <span className="grid size-11 place-items-center rounded-full bg-card text-primary shadow-xs ring-1 ring-border">
+            <FileImage aria-hidden className="size-5" />
+          </span>
           {t('none')}
-        </p>
+        </button>
       )}
 
       {camera && (

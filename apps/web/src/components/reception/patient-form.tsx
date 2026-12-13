@@ -336,7 +336,7 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
       {loading ? (
         <div className="h-64 animate-pulse rounded-lg bg-muted" aria-busy="true" />
       ) : edit && existing.isError ? (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-destructive">
+        <p role="alert" className="rounded-xl border border-destructive p-4 text-destructive">
           {t('loadFailed')}
         </p>
       ) : (
@@ -377,7 +377,7 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
                 {PATIENT_SEXES.map((s) => (
                   <label
                     key={s}
-                    className="flex min-h-11 min-w-28 cursor-pointer items-center justify-center gap-2 rounded-md border-2 border-input bg-card px-4 text-base font-medium has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring/60"
+                    className="flex min-h-11 min-w-28 cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-card px-4 text-base font-medium shadow-xs has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring/60"
                   >
                     <input type="radio" value={s} className="sr-only" {...register('sex')} />
                     {tSex(s)}
@@ -455,7 +455,7 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
               />
             )}
             {sameMobile.data && sameMobile.data.rows.length > 0 && (
-              <div className="space-y-2 rounded-lg border-2 border-primary p-4" role="status">
+              <div className="space-y-2 rounded-xl border border-primary p-4" role="status">
                 <p className="font-semibold">{t('sameMobile.title')}</p>
                 <p className="text-muted-foreground">{t('sameMobile.hint')}</p>
                 <ul className="space-y-1">
@@ -465,7 +465,7 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
                       <span className="text-muted-foreground tabular-nums">{r.uhid}</span>
                       <Link
                         href={`/reception/patients/${r.id}`}
-                        className="rounded px-1 underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                        className="rounded px-1 underline underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-ring/25"
                       >
                         {t('sameMobile.open')}
                       </Link>
@@ -476,7 +476,10 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
             )}
           </Section>
 
-          <details open={edit || Boolean(familyOf)} className="rounded-lg border bg-card p-5">
+          <details
+            open={edit || Boolean(familyOf)}
+            className="rounded-xl border bg-card p-5 shadow-card"
+          >
             <summary className="min-h-11 cursor-pointer text-xl font-semibold">
               {t('sections.more')}
             </summary>
@@ -649,7 +652,7 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
             {(matches ?? []).map((m, i) => (
               <li
                 key={m.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 p-3"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"
               >
                 <div className="min-w-0">
                   <p className="text-lg font-semibold">{m.fullName}</p>
@@ -679,7 +682,7 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
                 onChange={(e) => (setReason(e.target.value), setReasonError(false))}
                 aria-invalid={reasonError || undefined}
                 className={cn(
-                  'w-full rounded-md border-2 border-input bg-card px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40',
+                  'w-full rounded-md border border-input bg-card px-3 py-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40',
                   reasonError && 'border-destructive',
                 )}
               />

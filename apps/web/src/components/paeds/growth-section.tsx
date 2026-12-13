@@ -38,7 +38,7 @@ function Z({ m, k }: { m: Measurement; k: GrowthIndicator }) {
     <span
       data-testid={`paeds-z-${k}`}
       className={cn(
-        'inline-block rounded-md border-2 px-2 py-0.5 tabular-nums',
+        'inline-block rounded-md border px-2 py-0.5 tabular-nums',
         bad ? (BAND_TONE[band] ?? '') : 'border-transparent',
       )}
     >
@@ -133,7 +133,7 @@ export function GrowthSection({ growth, canEdit }: { growth: GrowthOverview; can
     >
       {canEdit && (
         <form
-          className="space-y-3 rounded-lg border-2 border-dashed p-3"
+          className="space-y-3 rounded-xl border border-dashed p-3"
           aria-label={t('growth.add')}
           onSubmit={(e) => {
             e.preventDefault();
@@ -243,7 +243,7 @@ export function GrowthSection({ growth, canEdit }: { growth: GrowthOverview; can
       )}
       {cancelling && (
         <form
-          className="flex flex-wrap items-end gap-3 rounded-lg border-2 border-dashed p-3"
+          className="flex flex-wrap items-end gap-3 rounded-xl border border-dashed p-3"
           onSubmit={(e) => {
             e.preventDefault();
             cancel.mutate({ id: cancelling, reason });

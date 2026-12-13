@@ -8,38 +8,77 @@ import { useSession } from './auth/session-provider';
 import { AppNav, type NavLabels } from './app-nav';
 import { LocaleSwitcher } from './locale-switcher';
 
-/** Top bar of every signed-in screen: who, where, Lock and the always-visible Switch user. */
+/** `Sunita Verma` → `SV`: the user's monogram in the header. */
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+}
+
+/**
+ * Top bar of every signed-in screen: the product mark, the menu, the language, who is signed in
+ * on which workstation, Lock and the always-visible Switch user (FND-02, FND-06).
+ */
 export function AppHeader({ navLabels }: { navLabels: NavLabels }) {
   const t = useTranslations('auth.header');
   const tApp = useTranslations('app');
   const { me, lock, switchUser } = useSession();
   return (
-    <header className="border-b bg-card print:hidden">
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <Link href="/" className="text-lg font-bold tracking-tight">
-            {tApp('name')}
-          </Link>
-          <span className="font-medium" data-testid="current-user">
-            {me.fullName}
+    <header className="sticky top-0 z-30 border-b bg-card/90 backdrop-blur supports-[backdrop-filter]:bg-card/75 print:hidden">
+      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 sm:px-6 lg:px-8">
+        <Link
+          href="/"
+          aria-label={t('home')}
+          className="flex min-h-11 pressable items-center gap-2.5 rounded-lg pr-1 outline-none focus-visible:ring-4 focus-visible:ring-ring/25"
+        >
+          <span
+            aria-hidden
+            className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-primary to-[oklch(0.42_0.2_272)] text-sm font-bold text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(15_23_42/0.25)]"
+          >
+            {tApp('name').slice(0, 1)}
           </span>
-          <span className="flex items-center gap-1 text-sm text-muted-foreground">
-            <Monitor aria-hidden className="size-4" />
-            {me.workstationName ? t('workstation', { name: me.workstationName }) : t('notPaired')}
-          </span>
-          {me.isRemote && (
-            <span className="flex items-center gap-1 rounded bg-secondary px-2 py-0.5 text-sm font-medium">
-              <Globe aria-hidden className="size-4" />
-              {t('remote')}
-            </span>
-          )}
-        </div>
-        <nav className="flex flex-wrap items-center gap-2">
+          <span className="text-[1.0625rem] font-semibold tracking-tight">{tApp('name')}</span>
+        </Link>
+
+        <AppNav labels={navLabels} />
+
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <LocaleSwitcher signedIn />
-          <Button asChild variant="ghost">
-            <Link href="/account">{t('account')}</Link>
-          </Button>
-          <Button variant="outline" onClick={lock}>
+          <span aria-hidden className="mx-1 hidden h-6 w-px bg-border sm:block" />
+          <Link
+            href="/account"
+            aria-label={t('account')}
+            title={t('account')}
+            className="flex min-h-11 pressable items-center gap-2.5 rounded-lg px-2 outline-none hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring/25"
+          >
+            <span
+              aria-hidden
+              className="grid size-8 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary"
+            >
+              {initialsOf(me.fullName)}
+            </span>
+            <span className="hidden flex-col leading-tight md:flex">
+              <span className="text-sm font-semibold" data-testid="current-user">
+                {me.fullName}
+              </span>
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                {me.isRemote ? (
+                  <Globe aria-hidden className="size-3" />
+                ) : (
+                  <Monitor aria-hidden className="size-3" />
+                )}
+                {me.isRemote
+                  ? t('remote')
+                  : me.workstationName
+                    ? t('workstation', { name: me.workstationName })
+                    : t('notPaired')}
+              </span>
+            </span>
+          </Link>
+          <Button variant="ghost" onClick={lock}>
             <Lock aria-hidden />
             {t('lock')}
           </Button>
@@ -47,9 +86,8 @@ export function AppHeader({ navLabels }: { navLabels: NavLabels }) {
             <UserRoundCog aria-hidden />
             {t('switchUser')}
           </Button>
-        </nav>
+        </div>
       </div>
-      <AppNav labels={navLabels} />
     </header>
   );
 }

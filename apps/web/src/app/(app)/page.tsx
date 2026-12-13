@@ -51,14 +51,16 @@ export default async function HomePage() {
     },
   ];
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{t('title', { name: auth.fullName })}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+          {t('title', { name: auth.fullName })}
+        </h1>
         <p className="text-lg text-muted-foreground">{t('subtitle')}</p>
       </div>
 
       {!auth.hasPin && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-primary/40 bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-card p-4 shadow-card">
           <p className="flex items-center gap-2 text-lg">
             <KeyRound aria-hidden className="size-6" />
             {t('setPin')}

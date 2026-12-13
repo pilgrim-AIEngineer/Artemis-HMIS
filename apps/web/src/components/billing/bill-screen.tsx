@@ -37,7 +37,7 @@ export function BillStatusChip({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        'rounded-full border-2 px-3 py-0.5 text-sm font-semibold',
+        'rounded-full border px-3 py-0.5 text-sm font-semibold',
         status === 'final' && 'border-money text-money',
         status === 'draft' && 'border-primary text-primary',
         status === 'cancelled' && 'border-destructive text-destructive',
@@ -117,7 +117,7 @@ export function BillScreen({ billId }: { billId: string }) {
   }
   if (!b) {
     return (
-      <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-destructive">
+      <p role="alert" className="rounded-xl border border-destructive p-4 text-destructive">
         {bill.error ? errorText(bill.error) : t('notFound')}
       </p>
     );
@@ -163,7 +163,7 @@ export function BillScreen({ billId }: { billId: string }) {
       {b.status === 'cancelled' && b.cancelNote && (
         <p
           role="status"
-          className="rounded-lg border-2 border-destructive p-3 text-lg font-medium text-destructive"
+          className="rounded-xl border border-destructive p-3 text-lg font-medium text-destructive"
           data-testid="cancelled-banner"
         >
           {t('adj.cancelledBanner', { note: b.cancelNote })}
@@ -172,7 +172,7 @@ export function BillScreen({ billId }: { billId: string }) {
 
       {cancelled && (
         <section
-          className="space-y-2 rounded-lg border-2 border-money p-4"
+          className="space-y-2 rounded-xl border border-money p-4"
           role="status"
           data-testid="cancel-done"
         >
@@ -197,7 +197,7 @@ export function BillScreen({ billId }: { billId: string }) {
 
       {paid && (
         <section
-          className="space-y-3 rounded-lg border-2 border-money p-4"
+          className="space-y-3 rounded-xl border border-money p-4"
           role="status"
           data-testid="payment-done"
         >
@@ -232,9 +232,9 @@ export function BillScreen({ billId }: { billId: string }) {
           {t('lines')}
         </h2>
         {b.lines.length === 0 ? (
-          <p className="rounded-lg border bg-card p-4 text-lg">{t('noLines')}</p>
+          <p className="rounded-xl border bg-card p-4 text-lg shadow-card">{t('noLines')}</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border bg-card">
+          <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
             <table className="w-full text-base">
               <thead className="sticky top-0 bg-muted text-left">
                 <tr>
@@ -320,7 +320,7 @@ export function BillScreen({ billId }: { billId: string }) {
 
       <section
         aria-labelledby="bill-totals"
-        className="ml-auto max-w-md space-y-1 rounded-lg border-2 bg-card p-4 text-lg tabular-nums"
+        className="ml-auto max-w-md space-y-1 rounded-xl border bg-card p-4 text-lg tabular-nums shadow-card"
       >
         <h2 id="bill-totals" className="sr-only">
           {t('totals')}
@@ -358,7 +358,10 @@ export function BillScreen({ billId }: { billId: string }) {
           <h2 id="bill-discounts" className="text-xl font-semibold">
             {t('adj.discounts')}
           </h2>
-          <ul className="divide-y rounded-lg border bg-card" data-testid="discount-list">
+          <ul
+            className="divide-y rounded-xl border bg-card shadow-card"
+            data-testid="discount-list"
+          >
             {b.discounts.map((d) => {
               const line = b.lines.find((l) => l.id === d.lineId);
               return (
@@ -465,7 +468,7 @@ export function BillScreen({ billId }: { billId: string }) {
           <h2 id="bill-payments" className="text-xl font-semibold">
             {t('payments')}
           </h2>
-          <ul className="divide-y rounded-lg border bg-card">
+          <ul className="divide-y rounded-xl border bg-card shadow-card">
             {collections.map((c) => {
               const rows = b.payments.filter((p) => p.collectionId === c.collectionId);
               return (
@@ -520,7 +523,10 @@ export function BillScreen({ billId }: { billId: string }) {
           <h2 id="bill-credit-notes" className="text-xl font-semibold">
             {t('adj.creditNotes')}
           </h2>
-          <ul className="divide-y rounded-lg border bg-card" data-testid="credit-note-list">
+          <ul
+            className="divide-y rounded-xl border bg-card shadow-card"
+            data-testid="credit-note-list"
+          >
             {b.creditNotes.map((c) => (
               <li key={c.id} className="flex flex-wrap justify-between gap-3 p-3">
                 <span>
@@ -687,7 +693,7 @@ function AddService({
           id={listId}
           role="listbox"
           aria-label={t('addService')}
-          className="divide-y rounded-lg border bg-card"
+          className="divide-y rounded-xl border bg-card shadow-card"
         >
           {rows.map((s, i) => (
             <li
@@ -761,7 +767,7 @@ function UnbilledOrders({
   return (
     <section
       aria-labelledby="bill-orders"
-      className="space-y-3 rounded-lg border-2 border-primary/50 bg-card p-4"
+      className="space-y-3 rounded-xl border border-primary/50 bg-card p-4 shadow-card"
       data-testid="unbilled-orders"
     >
       <h2 id="bill-orders" className="text-xl font-semibold">
@@ -772,7 +778,7 @@ function UnbilledOrders({
           <li key={o.id}>
             <label
               className={cn(
-                'flex min-h-12 items-center gap-3 rounded-md border-2 px-3',
+                'flex min-h-12 items-center gap-3 rounded-md border px-3',
                 o.ratePaise === null && 'opacity-60',
               )}
             >

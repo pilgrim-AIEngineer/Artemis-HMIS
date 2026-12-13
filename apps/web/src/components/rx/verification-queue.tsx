@@ -45,12 +45,12 @@ export function VerificationQueue() {
       </div>
       <FormStatus error={error} />
       {queue.isError && (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+        <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
           {t('loadFailed')}
         </p>
       )}
       {queue.data && queue.data.length === 0 && (
-        <p className="rounded-lg border-2 border-dashed p-6 text-lg text-muted-foreground">
+        <p className="rounded-xl border border-dashed p-6 text-lg text-muted-foreground">
           {t('verify.none')}
         </p>
       )}
@@ -58,7 +58,7 @@ export function VerificationQueue() {
         {queue.data?.map((q) => (
           <li
             key={q.prescriptionId}
-            className="grid gap-4 rounded-lg border-2 bg-card p-4 lg:grid-cols-2"
+            className="grid gap-4 rounded-xl border bg-card p-4 shadow-card lg:grid-cols-2"
             data-testid="rx-verify-item"
           >
             <div className="space-y-2">
@@ -77,7 +77,7 @@ export function VerificationQueue() {
                   className="max-h-[60vh] w-full rounded-lg border object-contain"
                 />
               ) : (
-                <p className="rounded-lg border-2 border-dashed p-4">{t('verify.noPhoto')}</p>
+                <p className="rounded-xl border border-dashed p-4">{t('verify.noPhoto')}</p>
               )}
             </div>
             <div className="space-y-3">
@@ -101,7 +101,7 @@ export function VerificationQueue() {
                   {q.warnings.map((w) => (
                     <li
                       key={`${w.code}-${w.row}`}
-                      className="rounded-md border-2 border-amber-600 bg-amber-50 px-3 py-1 text-amber-950"
+                      className="rounded-md border border-amber-600 bg-amber-50 px-3 py-1 text-amber-950"
                     >
                       ▲ {w.row + 1}. <WarningText warning={w} />
                     </li>

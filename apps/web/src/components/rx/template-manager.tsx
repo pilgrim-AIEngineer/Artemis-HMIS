@@ -14,7 +14,7 @@ import { useTRPC } from '@/trpc/client';
 import { templateSummary } from './medicines-tab';
 
 const selectClass =
-  'min-h-11 rounded-md border-2 border-input bg-background px-2 text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60';
+  'min-h-11 rounded-lg border border-input bg-card px-2 text-base shadow-xs outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15';
 
 /**
  * Rx templates list (OPD-08). New templates are made from a real prescription on the typing screen
@@ -58,7 +58,7 @@ export function TemplateManager() {
       </div>
       {list.isLoading && <p className="text-lg text-muted-foreground">{tRx('loading')}</p>}
       {!list.isLoading && templates.length === 0 && (
-        <p className="rounded-lg border-2 border-dashed p-6 text-lg text-muted-foreground">
+        <p className="rounded-xl border border-dashed p-6 text-lg text-muted-foreground">
           {t('emptyList')}
         </p>
       )}
@@ -96,7 +96,10 @@ function TemplateCard({ tpl }: { tpl: RxTemplateView }) {
   );
   const { body } = tpl;
   return (
-    <li className="space-y-3 rounded-lg border-2 bg-card p-4" data-testid="rx-template-card">
+    <li
+      className="space-y-3 rounded-xl border bg-card p-4 shadow-card"
+      data-testid="rx-template-card"
+    >
       <div className="flex flex-wrap items-baseline gap-3">
         <span className="rounded bg-primary px-2 py-0.5 font-mono text-lg font-semibold text-primary-foreground">
           {tpl.code}

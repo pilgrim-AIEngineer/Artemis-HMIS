@@ -87,7 +87,7 @@ export function Keypad({
   }, [captureKeyboard]);
 
   const keyClass =
-    'flex h-16 items-center justify-center rounded-lg border-2 border-input bg-card text-2xl font-semibold outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60 active:bg-accent disabled:opacity-50';
+    'flex h-16 items-center justify-center rounded-xl border border-input bg-card text-2xl font-semibold outline-none hover:bg-accent focus-visible:ring-4 focus-visible:ring-ring/25 active:bg-accent disabled:opacity-50 shadow-card';
 
   return (
     <div
@@ -101,7 +101,7 @@ export function Keypad({
             key={i}
             data-filled={i < value.length}
             className={cn(
-              'size-4 rounded-full border-2 border-foreground/60',
+              'size-4 rounded-full border border-foreground/60',
               i < value.length && 'bg-foreground',
               i >= minLength && i >= value.length && 'border-dashed opacity-60',
             )}

@@ -32,6 +32,7 @@ export function DrugPicker({
   labels,
   inputRef,
   className,
+  inputClassName,
   autoFocus,
 }: {
   id?: string;
@@ -50,6 +51,8 @@ export function DrugPicker({
   };
   inputRef?: Ref<HTMLInputElement>;
   className?: string;
+  /** Extra classes for the text box (e.g. a quiet, title-like box inside a list row). */
+  inputClassName?: string;
   autoFocus?: boolean;
 }) {
   const auto = useId();
@@ -116,7 +119,7 @@ export function DrugPicker({
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        className="min-h-12 text-lg"
+        className={cn('min-h-12 text-lg', inputClassName)}
       />
       {shown && (
         <ul
@@ -124,7 +127,7 @@ export function DrugPicker({
           role="listbox"
           aria-label={labels.list}
           aria-busy={loading || undefined}
-          className="absolute z-20 mt-1 max-h-80 w-full min-w-72 overflow-auto rounded-lg border-2 bg-card shadow-lg"
+          className="absolute z-20 mt-1 max-h-80 w-full min-w-72 overflow-auto rounded-xl border bg-card p-1 shadow-overlay"
         >
           {rows.map((o, i) => (
             <li
@@ -139,7 +142,7 @@ export function DrugPicker({
               }}
               onMouseEnter={() => setActive(i)}
               className={cn(
-                'flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2',
+                'flex min-h-12 cursor-pointer items-center gap-3 rounded-lg px-3 py-2',
                 i === active && 'bg-accent',
                 !o && 'border-t text-muted-foreground',
               )}
@@ -155,7 +158,7 @@ export function DrugPicker({
                     )}
                   </span>
                   {o.badge && (
-                    <span className="rounded-full border px-2 py-0.5 text-xs font-medium">
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-border ring-inset">
                       {o.badge}
                     </span>
                   )}

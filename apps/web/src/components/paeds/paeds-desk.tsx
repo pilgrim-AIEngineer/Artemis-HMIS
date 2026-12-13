@@ -95,7 +95,7 @@ export function PaedsDesk() {
                   type="button"
                   onClick={() => open(r.id)}
                   aria-current={i === active || undefined}
-                  className="flex min-h-14 w-full flex-wrap items-center gap-x-4 rounded-lg border-2 bg-card px-4 py-2 text-left outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/60 aria-[current]:border-primary"
+                  className="flex min-h-14 w-full flex-wrap items-center gap-x-4 rounded-xl border bg-card px-4 py-2 text-left shadow-card outline-none hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring/25 aria-[current]:border-primary"
                 >
                   <span className="text-xl font-semibold">
                     {locale === 'hi' && r.nameHi ? r.nameHi : r.fullName}
@@ -116,12 +116,12 @@ export function PaedsDesk() {
           {due.data && <span className="ml-2 text-muted-foreground">({due.data.length})</span>}
         </h2>
         {due.isError && (
-          <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+          <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
             {t('loadFailed')}
           </p>
         )}
         {due.data && due.data.length === 0 ? (
-          <p className="rounded-lg border-2 border-dashed p-6 text-lg text-muted-foreground">
+          <p className="rounded-xl border border-dashed p-6 text-lg text-muted-foreground">
             {t('nobodyDue')}
           </p>
         ) : (
@@ -129,7 +129,7 @@ export function PaedsDesk() {
             {due.data?.map((c) => (
               <li
                 key={c.patientId}
-                className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border-2 bg-card p-4"
+                className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card p-4 shadow-card"
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="truncate text-xl font-semibold">{c.name}</p>

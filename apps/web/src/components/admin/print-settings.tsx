@@ -240,7 +240,7 @@ function PrintSettingsForm({
             <input
               id="accent-picker"
               type="color"
-              className="h-11 w-20 cursor-pointer rounded-md border-2 border-input bg-card p-1"
+              className="h-11 w-20 cursor-pointer rounded-md border border-input bg-card p-1 shadow-xs"
               value={accent && accentOk ? accent : NEUTRAL_ACCENT}
               onChange={(e) => {
                 setAccent(e.target.value);

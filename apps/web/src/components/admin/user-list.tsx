@@ -81,9 +81,9 @@ export function UserList() {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <p className="rounded-lg border bg-card p-6 text-lg">{t('empty')}</p>
+        <p className="rounded-xl border bg-card p-6 text-lg shadow-card">{t('empty')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
           <table className="w-full text-left">
             <thead className="sticky top-0 bg-secondary">
               <tr>
@@ -163,7 +163,7 @@ export function StatusChip({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full border-2 px-2.5 py-0.5 text-sm font-medium',
+        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-sm font-medium',
         tone === 'ok' && 'border-money text-money',
         tone === 'warn' && 'border-primary text-primary',
         tone === 'danger' && 'border-destructive text-destructive',

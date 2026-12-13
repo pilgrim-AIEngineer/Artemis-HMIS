@@ -12,17 +12,17 @@ type State = 'ok' | 'down' | 'pending';
 function StatusRow({ label, state, text }: { label: string; state: State; text: string }) {
   const Icon = state === 'ok' ? CircleCheck : state === 'down' ? CircleX : LoaderCircle;
   return (
-    <div className="flex items-center justify-between gap-4 py-3">
+    <div className="flex items-center gap-2">
       <dt className="text-muted-foreground">{label}</dt>
       <dd
         data-state={state}
         className={cn(
-          'flex items-center gap-2 font-medium',
+          'flex items-center gap-1.5 font-medium',
           state === 'ok' && 'text-money',
           state === 'down' && 'text-destructive',
         )}
       >
-        <Icon aria-hidden className={cn('size-5', state === 'pending' && 'animate-spin')} />
+        <Icon aria-hidden className={cn('size-4', state === 'pending' && 'animate-spin')} />
         {text}
       </dd>
     </div>
@@ -42,29 +42,28 @@ export function StatusPanel() {
   return (
     <section
       aria-labelledby="status-title"
-      className="rounded-lg border bg-card p-6 text-card-foreground"
+      className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-xl border bg-card px-5 py-3 text-card-foreground shadow-card"
     >
-      <div className="flex items-center justify-between gap-4">
-        <h2 id="status-title" className="text-xl font-semibold">
-          {t('title')}
-        </h2>
-        <Button
-          variant="outline"
-          onClick={() => void health.refetch()}
-          disabled={health.isFetching}
-        >
-          <RefreshCw aria-hidden />
-          {t('refresh')}
-        </Button>
-      </div>
-      <dl className="mt-2 divide-y" aria-live="polite">
+      <h2 id="status-title" className="eyebrow">
+        {t('title')}
+      </h2>
+      <dl className="flex flex-1 flex-wrap items-center gap-x-8 gap-y-2" aria-live="polite">
         <StatusRow label={t('server')} state={server} text={label(server, 'running')} />
         <StatusRow label={t('database')} state={db} text={label(db, 'connected')} />
-        <div className="flex items-center justify-between gap-4 py-3">
+        <div className="flex items-center gap-2">
           <dt className="text-muted-foreground">{t('version')}</dt>
-          <dd className="font-mono">{health.data?.version ?? '—'}</dd>
+          <dd className="font-mono text-sm">{health.data?.version ?? '—'}</dd>
         </div>
       </dl>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => void health.refetch()}
+        disabled={health.isFetching}
+      >
+        <RefreshCw aria-hidden className={cn(health.isFetching && 'animate-spin')} />
+        {t('refresh')}
+      </Button>
     </section>
   );
 }

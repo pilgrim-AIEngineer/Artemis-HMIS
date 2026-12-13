@@ -85,7 +85,7 @@ export function HistoryEditor({
       {rows.map((r, i) => (
         <fieldset
           key={i}
-          className="grid grid-cols-2 items-end gap-3 rounded-lg border-2 p-3 md:grid-cols-4 lg:grid-cols-7"
+          className="grid grid-cols-2 items-end gap-3 rounded-xl border p-3 md:grid-cols-4 lg:grid-cols-7"
           disabled={disabled}
         >
           <legend className="px-1 text-sm font-semibold">{t('history.row', { n: i + 1 })}</legend>

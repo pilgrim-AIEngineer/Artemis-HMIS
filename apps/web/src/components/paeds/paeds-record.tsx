@@ -24,7 +24,7 @@ export function PaedsRecord({ patientId, canEdit }: { patientId: string; canEdit
 
   if (card.isError || growth.isError) {
     return (
-      <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+      <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
         {t('loadFailed')}
       </p>
     );

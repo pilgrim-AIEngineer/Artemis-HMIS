@@ -28,7 +28,9 @@ export default async function Page() {
         <p className="text-lg text-muted-foreground">{t('nursing.hint')}</p>
       </div>
       <TileGrid tiles={tiles} />
-      <p className="max-w-3xl rounded-lg border-2 bg-card p-6 text-lg">{t('comingSoon')}</p>
+      <p className="max-w-3xl rounded-xl border bg-card p-6 text-lg shadow-card">
+        {t('comingSoon')}
+      </p>
     </div>
   );
 }

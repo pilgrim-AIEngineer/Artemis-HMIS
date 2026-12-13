@@ -42,12 +42,16 @@ export function ModeTiles({ totals }: { totals: ModeTotals }) {
   return (
     <section aria-label={t('expected')} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {tiles.map(([mode, paise]) => (
-        <div key={mode} className="rounded-lg border bg-card p-4" data-testid={`expected-${mode}`}>
+        <div
+          key={mode}
+          className="rounded-xl border bg-card p-4 shadow-card"
+          data-testid={`expected-${mode}`}
+        >
           <p className="text-muted-foreground">{t(`mode.${mode as 'cash' | 'upi' | 'card'}`)}</p>
           <p className="text-3xl font-bold tabular-nums">{formatINR(paise)}</p>
         </div>
       ))}
-      <div className="rounded-lg border-2 bg-card p-4" data-testid="expected-total">
+      <div className="rounded-xl border bg-card p-4 shadow-card" data-testid="expected-total">
         <p className="text-muted-foreground">{t('total')}</p>
         <p className="text-3xl font-bold tabular-nums">{formatINR(totalOfModes(totals))}</p>
       </div>

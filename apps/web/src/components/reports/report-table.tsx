@@ -46,14 +46,14 @@ export function ReportTable<T>({
     return (
       <section aria-label={caption} className="space-y-2" data-testid={`${id}-section`}>
         <h2 className="text-xl font-semibold">{caption}</h2>
-        <p className="rounded-lg border bg-card p-4 text-lg">{empty}</p>
+        <p className="rounded-xl border bg-card p-4 text-lg shadow-card">{empty}</p>
       </section>
     );
   }
   return (
     <section aria-label={caption} className="space-y-2" data-testid={`${id}-section`}>
       <h2 className="text-xl font-semibold">{caption}</h2>
-      <div className="overflow-x-auto rounded-lg border bg-card print:overflow-visible print:border-0">
+      <div className="overflow-x-auto rounded-xl border bg-card shadow-card print:overflow-visible print:border-0">
         <table className="w-full text-base print:text-xs" data-testid={id}>
           <thead>
             <tr className="border-b text-left text-sm text-muted-foreground print:text-xs">
@@ -125,8 +125,8 @@ export function Tile({
   return (
     <div
       className={cn(
-        'rounded-lg border bg-card p-4',
-        strong && 'border-2',
+        'rounded-xl border bg-card p-4 shadow-card',
+        strong && 'border',
         tone === 'alert' && 'border-destructive',
       )}
       data-testid={testId}

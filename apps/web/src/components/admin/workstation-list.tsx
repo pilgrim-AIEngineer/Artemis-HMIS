@@ -63,9 +63,9 @@ export function WorkstationList() {
       {list.isPending ? (
         <div className="h-24 animate-pulse rounded-lg bg-muted" aria-busy="true" />
       ) : rows.length === 0 ? (
-        <p className="rounded-lg border bg-card p-6 text-lg">{t('empty')}</p>
+        <p className="rounded-xl border bg-card p-6 text-lg shadow-card">{t('empty')}</p>
       ) : (
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className="divide-y rounded-xl border bg-card shadow-card">
           {rows.map((w) => (
             <li key={w.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div className="space-y-1">
@@ -123,7 +123,7 @@ export function WorkstationList() {
         </ul>
       )}
       <form
-        className="grid max-w-3xl gap-4 rounded-lg border bg-card p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+        className="grid max-w-3xl gap-4 rounded-xl border bg-card p-5 shadow-card sm:grid-cols-[1fr_1fr_auto] sm:items-end"
         onSubmit={(e) => {
           e.preventDefault();
           if (name.trim()) create.mutate({ name, location });

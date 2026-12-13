@@ -39,7 +39,7 @@ export function VitalsDesk() {
       key={i.tokenId}
       data-state={i.queueState}
       data-token={i.tokenNo}
-      className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border-2 bg-card p-4"
+      className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card p-4 shadow-card"
     >
       <p className="w-20 text-3xl font-semibold tabular-nums">{i.tokenNo}</p>
       <div className="min-w-0 flex-1">
@@ -52,12 +52,12 @@ export function VitalsDesk() {
         </p>
       </div>
       {urgent(i.priority) && (
-        <span className="rounded-full border-2 border-destructive px-3 py-1 text-sm font-semibold text-destructive">
+        <span className="rounded-full border border-destructive px-3 py-1 text-sm font-semibold text-destructive">
           {tQ(`priorities.${i.priority}`)}
         </span>
       )}
       {i.flags.some((f) => f.level !== 'alert') && (
-        <span className="rounded-full border-2 border-amber-600 bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-950">
+        <span className="rounded-full border border-amber-600 bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-950">
           ▲ {t('outOfRange')}
         </span>
       )}
@@ -78,7 +78,7 @@ export function VitalsDesk() {
       </div>
 
       {desk.isError && (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+        <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
           {t('loadFailed')}
         </p>
       )}
@@ -91,7 +91,7 @@ export function VitalsDesk() {
           )}
         </h2>
         {desk.data && desk.data.waiting.length === 0 ? (
-          <p className="rounded-lg border-2 border-dashed p-6 text-lg text-muted-foreground">
+          <p className="rounded-xl border border-dashed p-6 text-lg text-muted-foreground">
             {t('nobodyWaiting')}
           </p>
         ) : (

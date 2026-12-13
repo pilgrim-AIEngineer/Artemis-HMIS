@@ -137,7 +137,7 @@ export function SaveTemplateDialog({
           {existing && (
             <p
               role="status"
-              className="rounded-md border-2 border-amber-600 bg-amber-50 p-3 text-amber-950"
+              className="rounded-md border border-amber-600 bg-amber-50 p-3 text-amber-950"
             >
               {t('replaces', { code: existing.code, name: existing.name })}
             </p>

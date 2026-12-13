@@ -32,7 +32,7 @@ export function RiskChips({
           data-code={r.code}
           data-level={r.level}
           className={cn(
-            'rounded-full border-2 px-3 py-1 text-base font-bold',
+            'rounded-full border px-3 py-1 text-base font-bold',
             r.level === 'alert'
               ? 'border-destructive bg-red-50 text-red-950'
               : 'border-amber-600 bg-amber-50 text-amber-950',
@@ -58,7 +58,7 @@ export function SignOffBanner({ signedOff }: { signedOff: boolean }) {
     <p
       role="note"
       data-testid="anc-pending-signoff"
-      className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3 text-base text-amber-950"
+      className="rounded-xl border border-amber-600 bg-amber-50 p-3 text-base text-amber-950"
     >
       <strong>{t('pendingSignOff.title')}</strong> {t('pendingSignOff.body')}
     </p>
@@ -89,7 +89,7 @@ export function Section({
     <section
       aria-labelledby={id}
       data-testid={id}
-      className="space-y-3 rounded-lg border-2 bg-card p-4"
+      className="space-y-3 rounded-xl border bg-card p-4 shadow-card"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={id} className="text-xl font-semibold">

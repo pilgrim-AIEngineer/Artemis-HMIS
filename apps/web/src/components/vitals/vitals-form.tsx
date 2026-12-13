@@ -285,7 +285,7 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
               aria-pressed={text[f] === o}
               onClick={() => setText((s) => ({ ...s, [f]: s[f] === o ? '' : o }))}
               className={cn(
-                'min-h-12 min-w-14 rounded-md border-2 px-3 text-lg font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60',
+                'min-h-12 min-w-14 rounded-md border px-3 text-lg font-semibold outline-none focus-visible:ring-4 focus-visible:ring-ring/25',
                 text[f] === o
                   ? 'border-primary bg-primary text-primary-foreground'
                   : 'border-input bg-card',
@@ -324,7 +324,7 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
         <section
           aria-live="polite"
           data-testid="vitals-saved"
-          className="space-y-4 rounded-lg border-2 border-money bg-card p-5"
+          className="space-y-4 rounded-xl border border-money bg-card p-5 shadow-card"
         >
           <h2 className="flex items-center gap-2 text-2xl font-semibold text-money">
             <CheckCircle2 aria-hidden className="size-7" />
@@ -338,7 +338,7 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
                 <li
                   key={f.code}
                   className={cn(
-                    'rounded-md border-2 px-3 py-2 text-lg font-semibold',
+                    'rounded-md border px-3 py-2 text-lg font-semibold',
                     f.level === 'red' ? toneClass.red : toneClass.amber,
                   )}
                 >
@@ -370,12 +370,12 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
       {header}
 
       {!ctx.token.open && (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+        <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
           {t('closed')}
         </p>
       )}
       {ctx.current && (
-        <p className="rounded-lg border-2 bg-muted p-3" data-testid="vitals-correction">
+        <p className="rounded-xl border bg-muted p-3" data-testid="vitals-correction">
           {t('correction')}
         </p>
       )}
@@ -391,7 +391,7 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
                 aria-pressed={group === g}
                 onClick={() => setGroup(g)}
                 className={cn(
-                  'min-h-12 rounded-md border-2 px-4 text-lg font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60',
+                  'min-h-12 rounded-md border px-4 text-lg font-semibold outline-none focus-visible:ring-4 focus-visible:ring-ring/25',
                   group === g
                     ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-input bg-card',
@@ -408,7 +408,7 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
         <p
           role="status"
           data-testid="alert-raised-bp"
-          className="rounded-lg border-2 border-destructive bg-red-50 p-3 text-lg font-semibold text-red-950"
+          className="rounded-xl border border-destructive bg-red-50 p-3 text-lg font-semibold text-red-950"
         >
           ▲ {t('flags.raised_bp_pregnancy.alert')}
         </p>
@@ -416,7 +416,7 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
 
       {showHeight && ctx.heightDue && (
         <p
-          className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3 text-amber-950"
+          className="rounded-xl border border-amber-600 bg-amber-50 p-3 text-amber-950"
           data-testid="height-prompt"
         >
           {t('heightDue')}
@@ -527,7 +527,7 @@ export function VitalsFormLoader({ tokenId }: { tokenId: string }) {
   );
   if (ctx.isError) {
     return (
-      <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+      <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
         {errorText(ctx.error)}
       </p>
     );

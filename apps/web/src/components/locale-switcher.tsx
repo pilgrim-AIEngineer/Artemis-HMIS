@@ -1,7 +1,7 @@
 'use client';
 
 import { LOCALES, type Locale } from '@hmis/shared';
-import { Button } from '@hmis/ui/components/button';
+import { cn } from '@hmis/ui/lib/utils';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -29,18 +29,28 @@ export function LocaleSwitcher({ signedIn = false }: { signedIn?: boolean }) {
     });
 
   return (
-    <div role="group" aria-label={t('label')} className="flex gap-2">
+    <div
+      role="group"
+      aria-label={t('label')}
+      className="flex rounded-lg bg-muted p-0.5 ring-1 ring-border ring-inset"
+    >
       {LOCALES.map((locale) => (
-        <Button
+        <button
           key={locale}
-          variant={locale === current ? 'secondary' : 'ghost'}
+          type="button"
           aria-pressed={locale === current}
           lang={locale}
           disabled={pending}
           onClick={() => choose(locale)}
+          className={cn(
+            'min-h-11 pressable rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/25 disabled:opacity-60',
+            locale === current
+              ? 'bg-card text-foreground shadow-xs ring-1 ring-border'
+              : 'text-muted-foreground hover:text-foreground',
+          )}
         >
           {t(locale)}
-        </Button>
+        </button>
       ))}
     </div>
   );

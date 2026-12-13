@@ -211,7 +211,7 @@ export function CollectionReport() {
           {r.reversed.count > 0 && (
             <p
               role="status"
-              className="rounded-lg border-2 border-amber-600 bg-card p-3"
+              className="rounded-xl border border-amber-600 bg-card p-3 shadow-card"
               data-testid="reversed-note"
             >
               {t('collection.reversedNote', {
@@ -241,7 +241,7 @@ export function CollectionReport() {
             empty={t('empty')}
           />
           {r.truncated && (
-            <p role="status" className="rounded-lg border-2 border-amber-600 bg-card p-3">
+            <p role="status" className="rounded-xl border border-amber-600 bg-card p-3 shadow-card">
               {t('collection.truncated', { count: r.receipts.length })}
             </p>
           )}

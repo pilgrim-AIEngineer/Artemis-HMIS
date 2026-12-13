@@ -31,7 +31,7 @@ import { roleName } from './role-name';
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="space-y-4 rounded-lg border bg-card p-5">
+    <section aria-labelledby={id} className="space-y-4 rounded-xl border bg-card p-5 shadow-card">
       <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>
@@ -62,7 +62,7 @@ function RolePicker({ value, onChange }: { value: string[]; onChange: (ids: stri
       {(roles.data ?? []).map((r) => (
         <label
           key={r.id}
-          className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border-2 px-3 py-2 has-[:checked]:border-primary"
+          className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 has-[:checked]:border-primary"
         >
           <input
             type="checkbox"
@@ -84,7 +84,7 @@ function LanguageSelect({ id, ...props }: ComponentProps<'select'>) {
   return (
     <select
       id={id}
-      className="min-h-11 w-full rounded-md border-2 border-input bg-card px-3 text-base"
+      className="min-h-11 w-full rounded-md border border-input bg-card px-3 text-base shadow-xs"
       {...props}
     >
       <option value="hi">{t('hi')}</option>

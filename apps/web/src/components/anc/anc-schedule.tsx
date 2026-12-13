@@ -52,7 +52,7 @@ export function ScheduleSection({ v, canEdit }: { v: PregnancyView; canEdit: boo
             key={s.code}
             data-code={s.code}
             data-state={s.state}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-2 p-2"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border p-2"
           >
             <div className="min-w-0 flex-1">
               <p className="text-lg font-medium">{locale === 'hi' ? s.labelHi : s.label}</p>
@@ -65,7 +65,7 @@ export function ScheduleSection({ v, canEdit }: { v: PregnancyView; canEdit: boo
               </p>
             </div>
             <span
-              className={cn('rounded-full border-2 px-3 py-0.5 text-sm font-bold', TONE[s.state])}
+              className={cn('rounded-full border px-3 py-0.5 text-sm font-bold', TONE[s.state])}
             >
               {s.state === 'overdue' ? '▲ ' : ''}
               {t(`state.${s.state as 'due'}`)}

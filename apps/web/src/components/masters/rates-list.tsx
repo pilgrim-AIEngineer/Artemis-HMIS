@@ -100,7 +100,7 @@ export function RatesList({ tariffId, tariffName }: { tariffId: string; tariffNa
           <button
             type="button"
             onClick={() => setEditing(row.original)}
-            className="rounded text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
+            className="rounded text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/25"
           >
             {row.original.name}
             <span className="block font-mono text-sm font-normal text-muted-foreground">
@@ -221,11 +221,11 @@ export function RatesList({ tariffId, tariffName }: { tariffId: string; tariffNa
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <p className="rounded-lg border bg-card p-6 text-lg">
+        <p className="rounded-xl border bg-card p-6 text-lg shadow-card">
           {onlyMissing && !deferred ? t('rates.allPriced') : t('noResults')}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
           <table className="w-full text-left">
             <thead className="sticky top-0 bg-secondary">
               {table.getHeaderGroups().map((hg) => (
@@ -248,7 +248,7 @@ export function RatesList({ tariffId, tariffName }: { tariffId: string; tariffNa
                         <button
                           type="button"
                           onClick={h.column.getToggleSortingHandler()}
-                          className="inline-flex min-h-11 items-center rounded outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                          className="inline-flex min-h-11 items-center rounded outline-none focus-visible:ring-4 focus-visible:ring-ring/25"
                         >
                           <table.FlexRender header={h} />
                           {dir === 'asc' ? ' ↑' : dir === 'desc' ? ' ↓' : ''}

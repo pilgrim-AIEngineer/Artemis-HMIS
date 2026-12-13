@@ -11,31 +11,46 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.5rem;
-  --background: oklch(0.985 0.002 247);
-  --foreground: oklch(0.21 0.03 265);
+  /*
+   * Calm clinical palette: a cool canvas so white work surfaces lift off it, one confident
+   * indigo-blue for the primary action, green only for money, red only for danger.
+   * Every text pair is WCAG AA; control borders keep 3:1 against white (WCAG 1.4.11).
+   */
+  --radius: 0.625rem;
+  --background: oklch(0.972 0.005 255);
+  --foreground: oklch(0.205 0.028 263);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.03 265);
+  --card-foreground: oklch(0.205 0.028 263);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.03 265);
-  /* primary: blue */
-  --primary: oklch(0.49 0.2 262);
+  --popover-foreground: oklch(0.205 0.028 263);
+  /* primary: indigo-blue */
+  --primary: oklch(0.5 0.2 266);
   --primary-foreground: oklch(0.99 0 0);
   /* money actions: green */
-  --money: oklch(0.5 0.13 152);
+  --money: oklch(0.52 0.135 156);
   --money-foreground: oklch(0.99 0 0);
   /* cancel / danger: red */
-  --destructive: oklch(0.53 0.22 27);
+  --destructive: oklch(0.54 0.21 26);
   --destructive-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.008 255);
-  --secondary-foreground: oklch(0.25 0.03 265);
-  --muted: oklch(0.95 0.008 255);
-  --muted-foreground: oklch(0.42 0.03 260);
-  --accent: oklch(0.94 0.02 255);
-  --accent-foreground: oklch(0.25 0.03 265);
-  --border: oklch(0.86 0.01 255);
-  --input: oklch(0.78 0.015 255);
-  --ring: oklch(0.49 0.2 262);
+  --secondary: oklch(0.952 0.008 262);
+  --secondary-foreground: oklch(0.25 0.03 264);
+  --muted: oklch(0.962 0.006 258);
+  --muted-foreground: oklch(0.47 0.026 260);
+  --accent: oklch(0.95 0.022 268);
+  --accent-foreground: oklch(0.3 0.08 266);
+  /* hairlines between surfaces; control outlines are darker (--input) */
+  --border: oklch(0.912 0.007 258);
+  --border-strong: oklch(0.84 0.01 258);
+  --input: oklch(0.665 0.016 258);
+  --ring: oklch(0.5 0.2 266);
+  /* elevation: barely-there, cool-tinted */
+  --shadow-color: 222 47% 11%;
+  --elev-card: 0 1px 2px hsl(var(--shadow-color) / 0.05), 0 1px 3px hsl(var(--shadow-color) / 0.04);
+  --elev-raised:
+    0 1px 2px hsl(var(--shadow-color) / 0.06), 0 6px 16px -4px hsl(var(--shadow-color) / 0.1);
+  --elev-overlay:
+    0 2px 4px hsl(var(--shadow-color) / 0.06), 0 16px 40px -8px hsl(var(--shadow-color) / 0.22);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @theme inline {
@@ -45,6 +60,12 @@
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --shadow-card: var(--elev-card);
+  --shadow-raised: var(--elev-raised);
+  --shadow-overlay: var(--elev-overlay);
+  --color-border-strong: var(--border-strong);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -79,5 +100,48 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
     font-variant-numeric: tabular-nums;
+    text-rendering: optimizeLegibility;
   }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.011em;
+    text-wrap: balance;
+  }
+  ::selection {
+    background: oklch(0.5 0.2 266 / 0.18);
+  }
+}
+
+/* Pressable things answer the finger (docs/05 §1.6): a short, small press; none for reduced motion. */
+@utility pressable {
+  transition-property: transform, background-color, border-color, box-shadow, color;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-out);
+  &:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+/* A white work surface on the canvas: hairline + soft elevation. */
+@utility surface {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  box-shadow: var(--elev-card);
+}
+
+/* Small caps-style label above a group ("TODAY", "PATIENT"); Hindi stays as written. */
+@utility eyebrow {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
 }

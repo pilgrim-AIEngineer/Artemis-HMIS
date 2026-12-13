@@ -147,7 +147,7 @@ export function AncReport() {
               <select
                 id="risk-filter"
                 data-testid="risk-filter"
-                className="h-12 w-full rounded-md border-2 bg-background px-3 text-lg"
+                className="h-12 w-full rounded-md border bg-background px-3 text-lg"
                 value={risk}
                 onChange={(e) => setRisk(e.target.value)}
               >

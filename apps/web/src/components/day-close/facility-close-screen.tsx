@@ -98,7 +98,7 @@ export function FacilityCloseScreen({ initialDate }: { initialDate?: string }) {
 
       {v.close && (
         <section
-          className="space-y-3 rounded-lg border-2 border-money p-4"
+          className="space-y-3 rounded-xl border border-money p-4"
           role="status"
           data-testid="facility-closed"
         >
@@ -125,7 +125,7 @@ export function FacilityCloseScreen({ initialDate }: { initialDate?: string }) {
 
       {hasPending && !v.close && (
         <section
-          className="space-y-3 rounded-lg border-2 border-destructive bg-card p-4"
+          className="space-y-3 rounded-xl border border-destructive bg-card p-4 shadow-card"
           role="alert"
           data-testid="pending-counters"
         >
@@ -154,9 +154,9 @@ export function FacilityCloseScreen({ initialDate }: { initialDate?: string }) {
           {t('counters')}
         </h2>
         {v.userCloses.length === 0 ? (
-          <p className="rounded-lg border bg-card p-4 text-lg">{t('noCounters')}</p>
+          <p className="rounded-xl border bg-card p-4 text-lg shadow-card">{t('noCounters')}</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border bg-card">
+          <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
             <table className="w-full" data-testid="user-closes">
               <thead>
                 <tr className="border-b text-left text-sm text-muted-foreground">
@@ -227,7 +227,7 @@ export function FacilityCloseScreen({ initialDate }: { initialDate?: string }) {
 
       <section
         aria-labelledby="upi-h"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-card"
       >
         <div>
           <h2 id="upi-h" className="text-xl font-semibold">
@@ -322,7 +322,7 @@ function Breakdown({
   return (
     <section className="space-y-2">
       <h2 className="text-xl font-semibold">{title}</h2>
-      <ul className="divide-y rounded-lg border bg-card">
+      <ul className="divide-y rounded-xl border bg-card shadow-card">
         {rows.length === 0 && <li className="px-4 py-3 text-muted-foreground">{t('nothing')}</li>}
         {rows.map((r) => (
           <li key={r.key} className="flex justify-between gap-4 px-4 py-2 text-lg">

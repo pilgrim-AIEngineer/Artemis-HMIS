@@ -73,7 +73,7 @@ export function MasterList({ kind }: { kind: MasterKind }) {
                 <button
                   type="button"
                   onClick={() => setEditing(row.original)}
-                  className="rounded text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                  className="rounded text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/25"
                 >
                   {text}
                 </button>
@@ -191,15 +191,15 @@ export function MasterList({ kind }: { kind: MasterKind }) {
           ))}
         </div>
       ) : list.isError ? (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-destructive">
+        <p role="alert" className="rounded-xl border border-destructive p-4 text-destructive">
           {t('loadFailed')}
         </p>
       ) : rows.length === 0 ? (
-        <p className="rounded-lg border bg-card p-6 text-lg">
+        <p className="rounded-xl border bg-card p-6 text-lg shadow-card">
           {deferred ? t('noResults') : t(`kinds.${kind}.empty`)}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
           <table className="w-full text-left">
             <thead className="sticky top-0 bg-secondary">
               {table.getHeaderGroups().map((hg) => (
@@ -221,7 +221,7 @@ export function MasterList({ kind }: { kind: MasterKind }) {
                         <button
                           type="button"
                           onClick={h.column.getToggleSortingHandler()}
-                          className="inline-flex min-h-11 items-center gap-1 rounded outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                          className="inline-flex min-h-11 items-center gap-1 rounded outline-none focus-visible:ring-4 focus-visible:ring-ring/25"
                         >
                           <table.FlexRender header={h} />
                           {dir === 'asc' && <ArrowDownAZ aria-hidden className="size-4" />}
@@ -300,7 +300,7 @@ export function MasterList({ kind }: { kind: MasterKind }) {
       {undo && (
         <div
           role="status"
-          className="fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-lg border-2 bg-card p-3 shadow-lg"
+          className="fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-xl border bg-card p-3 shadow-lg"
         >
           <span>{t('removed', { name: cellText(undo[def.titleKey]) })}</span>
           <Button

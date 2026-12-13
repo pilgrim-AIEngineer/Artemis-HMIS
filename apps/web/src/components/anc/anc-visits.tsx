@@ -256,7 +256,7 @@ export function VisitsSection({ v, canEdit }: { v: PregnancyView; canEdit: boole
 
       {canEdit && v.active && (
         <form
-          className="space-y-3 rounded-lg border-2 border-dashed p-3"
+          className="space-y-3 rounded-xl border border-dashed p-3"
           aria-label={t('visits.add')}
           onSubmit={(e) => {
             e.preventDefault();

@@ -12,7 +12,7 @@ export function Section({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="space-y-4 rounded-lg border bg-card p-5">
+    <section aria-labelledby={id} className="space-y-4 rounded-xl border bg-card p-5 shadow-card">
       <div className="space-y-1">
         <h2 id={id} className="text-xl font-semibold">
           {title}

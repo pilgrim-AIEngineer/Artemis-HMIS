@@ -148,7 +148,7 @@ export function ImmunisationSummary({
         {card.reminders.length > 0 ? (
           <ul className="space-y-1" data-testid="paeds-reminder-queued">
             {card.reminders.map((r) => (
-              <li key={r.id} className="rounded-md border-2 border-money px-3 py-1 text-money">
+              <li key={r.id} className="rounded-md border border-money px-3 py-1 text-money">
                 {t('reminder.queued', {
                   due: formatDate(r.dueDate),
                   send: formatDateTime(new Date(r.sendAfter)),
@@ -240,7 +240,7 @@ export function ScheduleSection({ card, canEdit }: { card: ImmunisationCard; can
                   <td className="px-2 py-2">
                     <span
                       className={cn(
-                        'rounded-full border-2 px-3 py-0.5 text-sm font-bold',
+                        'rounded-full border px-3 py-0.5 text-sm font-bold',
                         TONE[r.status],
                       )}
                     >
@@ -381,7 +381,7 @@ export function GivenSection({ card, canEdit }: { card: ImmunisationCard; canEdi
       )}
       {cancelling && (
         <form
-          className="flex flex-wrap items-end gap-3 rounded-lg border-2 border-dashed p-3"
+          className="flex flex-wrap items-end gap-3 rounded-xl border border-dashed p-3"
           onSubmit={(e) => {
             e.preventDefault();
             cancel.mutate({ id: cancelling, reason });

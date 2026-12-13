@@ -167,7 +167,7 @@ function UpiForm({ date, view }: { date: string; view: View }) {
     <div className="space-y-6">
       {frozen && (
         <p
-          className="flex items-center gap-2 rounded-lg border-2 border-money p-4 text-xl font-semibold"
+          className="flex items-center gap-2 rounded-xl border border-money p-4 text-xl font-semibold"
           role="status"
           data-testid="upi-reconciled"
         >
@@ -184,9 +184,9 @@ function UpiForm({ date, view }: { date: string; view: View }) {
           {t('upiReceipts')}
         </h2>
         {view.receipts.length === 0 ? (
-          <p className="rounded-lg border bg-card p-4 text-lg">{t('upiNone')}</p>
+          <p className="rounded-xl border bg-card p-4 text-lg shadow-card">{t('upiNone')}</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border bg-card">
+          <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
             <table className="w-full" data-testid="upi-receipts">
               <thead>
                 <tr className="border-b text-left text-sm text-muted-foreground">
@@ -248,7 +248,7 @@ function UpiForm({ date, view }: { date: string; view: View }) {
             rows={5}
             data-testid="upi-paste"
             aria-label={t('pasteTitle')}
-            className="w-full rounded-md border-2 border-input bg-card px-3 py-2 font-mono text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
+            className="w-full rounded-md border border-input bg-card px-3 py-2 font-mono text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
             value={paste}
             placeholder={'412345678901  500.00\n512345678902  1,250.00'}
             onChange={(e) => setPaste(e.target.value)}

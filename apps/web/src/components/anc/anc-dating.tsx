@@ -68,7 +68,7 @@ export function DatingSection({ v, canEdit }: { v: PregnancyView; canEdit: boole
         <p
           role="alert"
           data-testid="anc-redating-pending"
-          className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3 text-lg font-semibold text-amber-950"
+          className="rounded-xl border border-amber-600 bg-amber-50 p-3 text-lg font-semibold text-amber-950"
         >
           ▲ {t('dating.pending')}
         </p>
@@ -121,7 +121,7 @@ export function DatingSection({ v, canEdit }: { v: PregnancyView; canEdit: boole
           {ready && assess.data && (
             <div
               data-testid="anc-redating-assessment"
-              className="space-y-2 rounded-lg border-2 bg-muted p-3"
+              className="space-y-2 rounded-xl border bg-muted p-3"
             >
               <p>
                 {t('dating.eddByScan')}: <strong>{formatDate(assess.data.eddByScan)}</strong>

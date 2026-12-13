@@ -24,7 +24,7 @@ export function SignOffBanner({ signedOff }: { signedOff: boolean }) {
     <p
       role="note"
       data-testid="paeds-pending-signoff"
-      className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3 text-base text-amber-950"
+      className="rounded-xl border border-amber-600 bg-amber-50 p-3 text-base text-amber-950"
     >
       <strong>{t('pendingSignOff.title')}</strong> {t('pendingSignOff.body')}
     </p>

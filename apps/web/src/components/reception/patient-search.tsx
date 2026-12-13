@@ -117,9 +117,11 @@ export function PatientSearch({ canCreate }: { canCreate: boolean }) {
 
       <div aria-live="polite">
         {!debounced ? (
-          <p className="max-w-3xl rounded-lg border bg-card p-6 text-lg">{t('search.start')}</p>
+          <p className="max-w-3xl rounded-xl border bg-card p-6 text-lg shadow-card">
+            {t('search.start')}
+          </p>
         ) : search.isError ? (
-          <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-destructive">
+          <p role="alert" className="rounded-xl border border-destructive p-4 text-destructive">
             {t('search.failed')}
           </p>
         ) : search.isPending ? (
@@ -129,7 +131,9 @@ export function PatientSearch({ canCreate }: { canCreate: boolean }) {
             ))}
           </div>
         ) : rows.length === 0 ? (
-          <p className="max-w-3xl rounded-lg border bg-card p-6 text-lg">{t('search.none')}</p>
+          <p className="max-w-3xl rounded-xl border bg-card p-6 text-lg shadow-card">
+            {t('search.none')}
+          </p>
         ) : (
           <div className="space-y-3">
             {family ? (
@@ -157,7 +161,7 @@ export function PatientSearch({ canCreate }: { canCreate: boolean }) {
               id={listId}
               role="listbox"
               aria-label={t('search.list')}
-              className="divide-y overflow-hidden rounded-lg border bg-card"
+              className="divide-y overflow-hidden rounded-xl border bg-card shadow-card"
             >
               {rows.map((r, i) => (
                 <li
@@ -177,7 +181,7 @@ export function PatientSearch({ canCreate }: { canCreate: boolean }) {
                     <p className="truncate text-lg font-semibold">
                       {r.fullName}
                       {r.isDeceased && (
-                        <span className="ml-2 rounded-full border-2 border-border px-2 py-0.5 text-sm font-medium">
+                        <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-sm font-medium">
                           {t('search.deceased')}
                         </span>
                       )}

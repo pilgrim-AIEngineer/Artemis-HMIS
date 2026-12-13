@@ -195,7 +195,7 @@ export function QueueDisplay({
         <button
           type="button"
           onClick={enableSound}
-          className="fixed bottom-4 left-4 flex min-h-11 items-center gap-2 rounded-full border-2 border-slate-400 bg-slate-800 px-4 py-2 text-lg text-white"
+          className="fixed bottom-4 left-4 flex min-h-11 items-center gap-2 rounded-full border border-slate-400 bg-slate-800 px-4 py-2 text-lg text-white"
         >
           <Volume2 aria-hidden className="size-5" />
           {labels.enableSound.hi} · {labels.enableSound.en}
@@ -208,7 +208,7 @@ export function QueueDisplay({
 function DoctorPanel({ doctor, labels }: { doctor: DisplayDoctor; labels: DisplayLabels }) {
   return (
     <section
-      className="rounded-2xl border-2 border-slate-600 bg-slate-900 p-6"
+      className="rounded-2xl border border-slate-600 bg-slate-900 p-6"
       aria-label={doctor.name}
       data-testid={`display-doctor-${doctor.id}`}
     >

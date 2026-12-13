@@ -22,8 +22,8 @@ export function AppNav({ labels }: { labels: NavLabels }) {
   const groups = visibleGroups(me.permissions);
   if (groups.length === 0) return null;
   return (
-    <nav aria-label={t('label')} className="border-t">
-      <ul className="mx-auto flex w-full max-w-6xl flex-wrap gap-1 px-4 py-1">
+    <nav aria-label={t('label')} className="order-last w-full lg:order-none lg:w-auto">
+      <ul className="-mb-2 flex flex-wrap gap-1 lg:mb-0">
         {groups.map((g) => {
           const href = ROUTE_GROUP_DEFS[g].href;
           const current = pathname === href || pathname.startsWith(`${href}/`);
@@ -34,9 +34,9 @@ export function AppNav({ labels }: { labels: NavLabels }) {
                 href={href}
                 aria-current={current ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-11 items-center rounded-md px-3 text-base font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60',
+                  'relative flex min-h-11 pressable items-center rounded-lg px-3 text-[0.9375rem] font-medium text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/25',
                   current &&
-                    'bg-secondary text-secondary-foreground underline decoration-2 underline-offset-8',
+                    'bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground',
                 )}
               >
                 {me.bilingualLabels ? `${l.hi} / ${l.en}` : l[locale]}

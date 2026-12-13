@@ -119,7 +119,7 @@ export function OpdReport() {
               <h2 id="hours-h" className="text-xl font-semibold">
                 {t('opd.byHour')}
               </h2>
-              <div className="overflow-x-auto rounded-lg border bg-card print:overflow-visible">
+              <div className="overflow-x-auto rounded-xl border bg-card shadow-card print:overflow-visible">
                 <table className="w-full text-center">
                   <thead>
                     <tr className="text-sm text-muted-foreground">

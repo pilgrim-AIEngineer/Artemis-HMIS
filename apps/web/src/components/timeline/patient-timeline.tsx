@@ -84,7 +84,7 @@ export function PatientTimeline({ patientId }: { patientId: string }) {
       </div>
 
       {list.isError ? (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+        <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
           {t('loadFailed')}
         </p>
       ) : list.isPending ? (
@@ -97,7 +97,7 @@ export function PatientTimeline({ patientId }: { patientId: string }) {
             <li
               key={item.key}
               data-type={item.type}
-              className="rounded-lg border bg-card p-4 text-card-foreground"
+              className="rounded-xl border bg-card p-4 text-card-foreground shadow-card"
             >
               <ItemCard item={item} />
             </li>

@@ -87,7 +87,7 @@ function Control({
           {editor.options.map((o) => (
             <label
               key={o}
-              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border-2 px-3 py-2 has-[:checked]:border-primary"
+              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 has-[:checked]:border-primary"
             >
               <input
                 type="radio"
@@ -107,7 +107,7 @@ function Control({
           id={id}
           rows={4}
           maxLength={editor.maxLength ?? undefined}
-          className="w-full rounded-md border-2 border-input bg-card px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          className="w-full rounded-md border border-input bg-card px-3 py-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
           value={String(draft)}
           aria-describedby={describedBy}
           onChange={(e) => onChange(e.target.value)}
@@ -132,7 +132,7 @@ function Control({
           {editor.options.map((o) => (
             <label
               key={o}
-              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border-2 px-3 py-2 has-[:checked]:border-primary"
+              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 has-[:checked]:border-primary"
             >
               <input
                 type="checkbox"
@@ -155,7 +155,7 @@ function Control({
           id={id}
           rows={editor.kind === 'json' ? 8 : 4}
           spellCheck={false}
-          className="w-full rounded-md border-2 border-input bg-card px-3 py-2 font-mono text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
+          className="w-full rounded-md border border-input bg-card px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
           value={String(draft)}
           aria-describedby={describedBy}
           onChange={(e) => onChange(e.target.value)}
@@ -248,7 +248,7 @@ function SettingRow({
           className={
             item.isDefault
               ? 'rounded bg-secondary px-2 py-0.5 text-sm font-medium'
-              : 'rounded border-2 border-primary px-2 py-0.5 text-sm font-medium'
+              : 'rounded border border-primary px-2 py-0.5 text-sm font-medium'
           }
         >
           {item.isDefault ? t('recommended') : t('changed')}
@@ -349,7 +349,7 @@ export function SettingsEditor() {
               <h2 id={`group-${g}`} className="text-2xl font-semibold">
                 {t(`groups.${g}`)}
               </h2>
-              <ul className="divide-y rounded-lg border bg-card">
+              <ul className="divide-y rounded-xl border bg-card shadow-card">
                 {rows.map((item) => (
                   <SettingRow key={item.key} item={item} roleNames={list.data?.roleNames ?? {}} />
                 ))}
@@ -359,7 +359,7 @@ export function SettingsEditor() {
         })
       )}
       {!list.isPending && items.every((i) => !shown(i.key)) && (
-        <p className="rounded-lg border bg-card p-6 text-lg">{t('noMatch')}</p>
+        <p className="rounded-xl border bg-card p-6 text-lg shadow-card">{t('noMatch')}</p>
       )}
     </div>
   );

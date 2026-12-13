@@ -134,7 +134,7 @@ export function DayCloseScreen() {
       <div className="space-y-5">
         <h1 className="text-3xl font-semibold">{t('title')}</h1>
         <section
-          className="space-y-3 rounded-lg border-2 border-money p-4"
+          className="space-y-3 rounded-xl border border-money p-4"
           role="status"
           data-testid="close-done"
         >
@@ -187,7 +187,7 @@ export function DayCloseScreen() {
         <h2 id="count-h" className="text-xl font-semibold">
           {t('countCash')}
         </h2>
-        <div className="max-w-xl overflow-hidden rounded-lg border bg-card">
+        <div className="max-w-xl overflow-hidden rounded-xl border bg-card shadow-card">
           <table className="w-full" data-testid="denominations">
             <thead>
               <tr className="border-b text-left text-sm text-muted-foreground">
@@ -323,7 +323,10 @@ export function DayCloseScreen() {
           <h2 id="recent-h" className="text-xl font-semibold">
             {t('recent')}
           </h2>
-          <ul className="divide-y rounded-lg border bg-card" data-testid="recent-closes">
+          <ul
+            className="divide-y rounded-xl border bg-card shadow-card"
+            data-testid="recent-closes"
+          >
             {recent.map((c) => (
               <li
                 key={c.id}

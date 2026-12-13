@@ -236,7 +236,7 @@ export function HistorySection({ v, canEdit }: { v: PregnancyView; canEdit: bool
               {t('history.save')}
             </Button>
           </div>
-          <fieldset className="space-y-2 rounded-lg border-2 p-3">
+          <fieldset className="space-y-2 rounded-xl border p-3">
             <legend className="px-1 text-base font-medium">{t('gpal.edit')}</legend>
             <div className="flex flex-wrap items-end gap-3">
               {(['g', 'p', 'a', 'l'] as const).map((k) => (

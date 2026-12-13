@@ -44,7 +44,7 @@ export function AncRecord({
 
   if (data.isError) {
     return (
-      <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+      <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
         {t('loadFailed')}
       </p>
     );
@@ -71,7 +71,7 @@ export function AncRecord({
       {rules.data && <SignOffBanner signedOff={rules.data.signedOff} />}
 
       {!d.eligible && (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+        <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
           {t('notEligible')}
         </p>
       )}
@@ -81,7 +81,7 @@ export function AncRecord({
           {canEdit ? (
             <AncCreate data={d} />
           ) : (
-            <p className="rounded-lg border-2 border-dashed p-6 text-lg text-muted-foreground">
+            <p className="rounded-xl border border-dashed p-6 text-lg text-muted-foreground">
               {t('noPregnancy')}
             </p>
           )}

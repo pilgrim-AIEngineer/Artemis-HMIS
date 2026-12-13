@@ -51,7 +51,7 @@ export function RoleMatrix() {
         <Label htmlFor={selectId}>{t('role')}</Label>
         <select
           id={selectId}
-          className="min-h-11 w-full rounded-md border-2 border-input bg-card px-3 text-base"
+          className="min-h-11 w-full rounded-md border border-input bg-card px-3 text-base shadow-xs"
           value={role.id}
           onChange={(e) => setRoleId(e.target.value)}
         >
@@ -111,7 +111,10 @@ function PermissionEditor({
       return n;
     });
   return (
-    <section aria-labelledby="perm-title" className="space-y-4 rounded-lg border bg-card p-5">
+    <section
+      aria-labelledby="perm-title"
+      className="space-y-4 rounded-xl border bg-card p-5 shadow-card"
+    >
       <h2 id="perm-title" className="text-xl font-semibold">
         {t('permissions')}
       </h2>
@@ -184,7 +187,7 @@ function RoleDetails({
   );
   return (
     <form
-      className="grid max-w-3xl gap-4 rounded-lg border bg-card p-5 sm:grid-cols-2"
+      className="grid max-w-3xl gap-4 rounded-xl border bg-card p-5 shadow-card sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate({ roleId: role.id, name, nameHi: nameHi.trim() || null, isActive });
@@ -229,7 +232,10 @@ function NewRole({ onCreated }: { onCreated: (id: string) => void }) {
     }),
   );
   return (
-    <section aria-labelledby="new-role" className="space-y-4 rounded-lg border bg-card p-5">
+    <section
+      aria-labelledby="new-role"
+      className="space-y-4 rounded-xl border bg-card p-5 shadow-card"
+    >
       <h2 id="new-role" className="text-xl font-semibold">
         {t('newRole')}
       </h2>

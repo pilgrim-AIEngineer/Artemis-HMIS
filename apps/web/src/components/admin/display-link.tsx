@@ -81,10 +81,7 @@ export function DisplayLink() {
         </div>
         <FormStatus error={error} />
         {link && (
-          <div
-            className="space-y-2 rounded-lg border-2 border-money p-4"
-            data-testid="display-link"
-          >
+          <div className="space-y-2 rounded-xl border border-money p-4" data-testid="display-link">
             <p className="font-medium">{t('shownOnce')}</p>
             <input
               readOnly

@@ -43,15 +43,15 @@ const PENDING: QueueState[] = ['waiting', 'vitals_done'];
 const RX_STATES: QueueState[] = ['with_doctor', 'seen', 'rx_entered', 'billed_orders'];
 
 const stateTone: Record<QueueState, string> = {
-  waiting: 'border-input bg-muted text-foreground',
-  vitals_done: 'border-primary text-primary',
-  with_doctor: 'border-money bg-money text-money-foreground',
-  seen: 'border-money text-money',
-  rx_entered: 'border-money text-money',
-  billed_orders: 'border-money text-money',
-  done: 'border-input text-muted-foreground',
-  no_show: 'border-destructive text-destructive',
-  cancelled: 'border-destructive text-destructive',
+  waiting: 'bg-slate-100 text-slate-700 ring-slate-500/20',
+  vitals_done: 'bg-indigo-50 text-indigo-800 ring-indigo-600/20',
+  with_doctor: 'bg-emerald-600 text-white ring-emerald-700',
+  seen: 'bg-emerald-50 text-emerald-800 ring-emerald-600/25',
+  rx_entered: 'bg-emerald-50 text-emerald-800 ring-emerald-600/25',
+  billed_orders: 'bg-emerald-50 text-emerald-800 ring-emerald-600/25',
+  done: 'bg-slate-50 text-slate-600 ring-slate-400/25',
+  no_show: 'bg-red-50 text-red-800 ring-red-600/25',
+  cancelled: 'bg-red-50 text-red-800 ring-red-600/25',
 };
 
 /**
@@ -176,7 +176,7 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
     const pending = PENDING.includes(c.queueState);
     const calling = c.queueState === 'with_doctor';
     return (
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 sm:pl-16">
         {canVitals && c.queueState === 'waiting' && (
           <Button
             size="sm"
@@ -316,58 +316,70 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
         data-testid={`token-${c.tokenNo}`}
         data-state={c.queueState}
         className={cn(
-          'space-y-3 rounded-lg border-2 bg-card p-4',
-          urgent && 'border-destructive bg-destructive/5',
-          c.queueState === 'with_doctor' && 'border-money',
+          'space-y-3 rounded-xl border bg-card p-3 shadow-card transition-shadow duration-150 hover:shadow-raised',
+          urgent && 'border-destructive/50 bg-red-50/60',
+          c.queueState === 'with_doctor' && 'border-emerald-600/50 ring-1 ring-emerald-600/20',
         )}
       >
-        <div className="flex items-start gap-4">
+        <div className="flex items-center gap-4">
           <p
-            className="min-w-14 text-center text-4xl font-bold tabular-nums"
+            className={cn(
+              'grid size-12 shrink-0 place-items-center rounded-xl text-xl font-bold tabular-nums',
+              c.queueState === 'with_doctor'
+                ? 'bg-emerald-600 text-white'
+                : 'bg-muted text-foreground ring-1 ring-border ring-inset',
+            )}
             aria-label={t('tokenNo', { no: c.tokenNo })}
           >
             {c.tokenNo}
           </p>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xl font-semibold">
+            <p className="truncate text-lg leading-snug font-semibold tracking-tight">
               {locale === 'hi' && c.nameHi ? c.nameHi : c.fullName}
             </p>
-            <p className="text-muted-foreground tabular-nums">
-              {ageText(c.dob)} / {t(`sex.${c.sex as 'F' | 'M' | 'O'}`)} · {c.uhid}
+            <p className="truncate text-sm text-muted-foreground tabular-nums">
+              {ageText(c.dob)} / {t(`sex.${c.sex as 'F' | 'M' | 'O'}`)}
+              <span aria-hidden className="mx-1.5 text-border-strong">
+                |
+              </span>
+              <span className="whitespace-nowrap">{c.uhid}</span>
+              {['waiting', 'vitals_done', 'with_doctor'].includes(c.queueState) && (
+                <>
+                  <span aria-hidden className="mx-1.5 text-border-strong">
+                    |
+                  </span>
+                  {t('waited', { minutes: minutes(c) })}
+                </>
+              )}
             </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-              <span
-                className={cn(
-                  'rounded-full border-2 px-2.5 py-0.5 font-medium',
-                  stateTone[c.queueState],
-                )}
-              >
-                {t(`states.${c.queueState}`)}
-              </span>
-              <span className="rounded-full border-2 border-input px-2.5 py-0.5">
-                {t(`visitTypes.${c.visitType}`)}
-              </span>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm">
               {c.priority !== 'normal' && (
                 <span
                   className={cn(
-                    'rounded-full border-2 px-2.5 py-0.5 font-semibold',
+                    'rounded-full px-2.5 py-0.5 font-semibold ring-1 ring-inset',
                     urgent
-                      ? 'border-destructive bg-destructive text-destructive-foreground'
-                      : 'border-primary text-primary',
+                      ? 'bg-destructive text-destructive-foreground ring-destructive'
+                      : 'bg-indigo-50 text-indigo-800 ring-indigo-600/20',
                   )}
                 >
                   {t(`priorities.${c.priority as QueuePriority}`)}
                 </span>
               )}
-              {['waiting', 'vitals_done', 'with_doctor'].includes(c.queueState) && (
-                <span className="text-muted-foreground tabular-nums">
-                  {t('waited', { minutes: minutes(c) })}
-                </span>
-              )}
-              {c.stateReason && <span className="text-muted-foreground">{c.stateReason}</span>}
+              <span className="rounded-full bg-card px-2.5 py-0.5 text-muted-foreground ring-1 ring-border ring-inset">
+                {t(`visitTypes.${c.visitType}`)}
+              </span>
+              <span
+                className={cn(
+                  'rounded-full px-2.5 py-0.5 font-medium ring-1 ring-inset',
+                  stateTone[c.queueState],
+                )}
+              >
+                {t(`states.${c.queueState}`)}
+              </span>
             </div>
           </div>
         </div>
+        {c.stateReason && <p className="text-sm text-muted-foreground sm:pl-16">{c.stateReason}</p>}
         {actions(c, doctor)}
       </li>
     );
@@ -376,32 +388,51 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">
+        <h1 className="text-2xl font-semibold tracking-tight">
           {mode === 'room' ? t('roomTitle') : t('deskTitle')}
         </h1>
         <p
           className={cn(
-            'rounded-full border-2 px-3 py-1 text-sm font-medium',
-            live ? 'border-money text-money' : 'border-input text-muted-foreground',
+            'inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset',
+            live
+              ? 'bg-emerald-50 text-emerald-800 ring-emerald-600/25'
+              : 'bg-muted text-muted-foreground ring-border',
           )}
           role="status"
           data-testid="live-status"
         >
+          <span
+            aria-hidden
+            className={cn(
+              'size-2 rounded-full',
+              live ? 'animate-pulse bg-emerald-500' : 'bg-muted-foreground/50',
+            )}
+          />
           {live ? t('live') : t('polling')}
         </p>
       </div>
 
       {mode === 'room' && (
-        <div role="group" aria-label={t('chooseDoctor')} className="flex flex-wrap gap-2">
+        <div
+          role="group"
+          aria-label={t('chooseDoctor')}
+          className="inline-flex flex-wrap gap-0.5 rounded-lg bg-muted p-0.5 ring-1 ring-border ring-inset"
+        >
           {[{ id: 'all', name: t('allDoctors') }, ...doctorOptions].map((d) => (
-            <Button
+            <button
               key={d.id}
-              variant={doctorId === d.id ? 'default' : 'outline'}
+              type="button"
               aria-pressed={doctorId === d.id}
               onClick={() => chooseDoctor(d.id)}
+              className={cn(
+                'min-h-11 pressable rounded-md px-4 text-[0.9375rem] font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/25',
+                doctorId === d.id
+                  ? 'bg-card text-foreground shadow-xs ring-1 ring-border'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
             >
               {d.name}
-            </Button>
+            </button>
           ))}
         </div>
       )}
@@ -409,13 +440,13 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
       {message && (
         <p
           role="alert"
-          className="rounded-lg border-2 border-destructive p-3 font-medium text-destructive"
+          className="rounded-xl border border-destructive p-3 font-medium text-destructive"
         >
           {message}
         </p>
       )}
       {board.isError && !data && (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-destructive">
+        <p role="alert" className="rounded-xl border border-destructive p-4 text-destructive">
           {t('loadFailed')}
         </p>
       )}
@@ -429,7 +460,7 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
       {canManage && data && data.awaitingToken.length > 0 && mode === 'desk' && (
         <section
           aria-labelledby="awaiting"
-          className="space-y-3 rounded-lg border-2 border-primary p-4"
+          className="space-y-3 rounded-xl border border-primary p-4"
         >
           <div>
             <h2 id="awaiting" className="text-xl font-semibold">
@@ -471,21 +502,39 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
         </section>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
         {columns.map((col) => {
           const waiting = col.active.filter((x) => PENDING.includes(x.queueState)).length;
           return (
             <section
               key={col.doctor.id}
               aria-labelledby={`col-${col.doctor.id}`}
-              className="space-y-3 rounded-lg border bg-muted/30 p-4"
+              className="space-y-3 rounded-2xl bg-muted/70 p-3 ring-1 ring-border/70 ring-inset"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 id={`col-${col.doctor.id}`} className="text-xl font-semibold">
-                    {doctorName(col.doctor)}
-                  </h2>
-                  <p className="text-muted-foreground">{t('waitingCount', { count: waiting })}</p>
+              <div className="flex flex-wrap items-center justify-between gap-3 px-1 pt-1">
+                <div className="flex items-center gap-3">
+                  <span
+                    aria-hidden
+                    className="grid size-10 place-items-center rounded-full bg-card text-sm font-semibold text-primary shadow-xs ring-1 ring-border"
+                  >
+                    {doctorName(col.doctor)
+                      .replace(/^Dr\.?\s*/i, '')
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((w) => w[0])
+                      .join('')}
+                  </span>
+                  <div>
+                    <h2
+                      id={`col-${col.doctor.id}`}
+                      className="text-lg leading-tight font-semibold tracking-tight"
+                    >
+                      {doctorName(col.doctor)}
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      {t('waitingCount', { count: waiting })}
+                    </p>
+                  </div>
                 </div>
                 {canCall && (
                   <Button
@@ -500,10 +549,12 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
                 )}
               </div>
               {col.active.length === 0 ? (
-                <p className="text-muted-foreground">{t('emptyColumn')}</p>
+                <p className="rounded-xl border border-dashed border-border-strong px-4 py-8 text-center text-muted-foreground">
+                  {t('emptyColumn')}
+                </p>
               ) : (
                 <ul
-                  className="space-y-3"
+                  className="space-y-2"
                   aria-label={t('queueOf', { name: doctorName(col.doctor) })}
                 >
                   {col.active.map((c) => (
@@ -512,7 +563,7 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
                 </ul>
               )}
               {col.finished.length > 0 && (
-                <details className="rounded-lg border bg-card p-3">
+                <details className="rounded-xl border bg-card p-3 shadow-card">
                   <summary className="min-h-11 cursor-pointer py-2 font-medium">
                     {t('finished', { count: col.finished.length })}
                   </summary>

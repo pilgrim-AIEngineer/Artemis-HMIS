@@ -35,7 +35,7 @@ export function PatientSummary({ id, justRegistered }: { id: string; justRegiste
   if (patient.isError || !p) {
     return (
       <div className="space-y-4">
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-destructive">
+        <p role="alert" className="rounded-xl border border-destructive p-4 text-destructive">
           {tSum('notFound')}
         </p>
         <Button asChild variant="outline">
@@ -89,7 +89,7 @@ export function PatientSummary({ id, justRegistered }: { id: string; justRegiste
       {justRegistered && (
         <p
           role="status"
-          className="rounded-lg border-2 border-money p-4 text-xl font-semibold text-money"
+          className="rounded-xl border border-money p-4 text-xl font-semibold text-money"
         >
           {tSum('registered', { uhid: p.uhid })}
         </p>
@@ -187,7 +187,7 @@ export function PatientSummary({ id, justRegistered }: { id: string; justRegiste
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
                   <Link
                     href={`/reception/patients/${r.id}`}
-                    className="rounded text-lg font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                    className="rounded text-lg font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/25"
                   >
                     {r.fullName}
                   </Link>

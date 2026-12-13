@@ -102,14 +102,14 @@ export function OwnerDashboard() {
           {t('alerts')}
         </h2>
         {d.alerts.length === 0 ? (
-          <p className="rounded-lg border bg-card p-4 text-lg">{t('noAlerts')}</p>
+          <p className="rounded-xl border bg-card p-4 text-lg shadow-card">{t('noAlerts')}</p>
         ) : (
           <ul className="space-y-2">
             {d.alerts.map((a, i) => (
               <li
                 key={`${a.kind}-${a.ref}-${i}`}
                 role="alert"
-                className="flex items-start gap-3 rounded-lg border-2 border-destructive bg-card p-3 text-lg"
+                className="flex items-start gap-3 rounded-xl border border-destructive bg-card p-3 text-lg shadow-card"
                 data-testid="alert-item"
               >
                 <TriangleAlert aria-hidden className="mt-1 size-5 shrink-0 text-destructive" />
@@ -144,7 +144,7 @@ export function OwnerDashboard() {
           />
         </div>
         {d.opdToday.byDoctor.length > 0 && (
-          <ul className="divide-y rounded-lg border bg-card" data-testid="dash-doctors">
+          <ul className="divide-y rounded-xl border bg-card shadow-card" data-testid="dash-doctors">
             {d.opdToday.byDoctor.map((x) => (
               <li key={x.doctor} className="flex justify-between gap-3 px-4 py-2 text-lg">
                 <span>{x.doctor}</span>
@@ -153,7 +153,7 @@ export function OwnerDashboard() {
             ))}
           </ul>
         )}
-        <ul className="divide-y rounded-lg border bg-card" data-testid="dash-modes">
+        <ul className="divide-y rounded-xl border bg-card shadow-card" data-testid="dash-modes">
           {(
             [
               ['cash', d.collectionToday.cashPaise],
@@ -183,9 +183,11 @@ export function OwnerDashboard() {
           {t('cancellations')}
         </h2>
         {d.cancellationsToday.length === 0 ? (
-          <p className="rounded-lg border bg-card p-4 text-lg">{t('noCancellations')}</p>
+          <p className="rounded-xl border bg-card p-4 text-lg shadow-card">
+            {t('noCancellations')}
+          </p>
         ) : (
-          <ul className="divide-y rounded-lg border bg-card">
+          <ul className="divide-y rounded-xl border bg-card shadow-card">
             {d.cancellationsToday.map((c) => (
               <li
                 key={c.number}
@@ -210,11 +212,11 @@ export function OwnerDashboard() {
         <h2 id="trend-h" className="text-xl font-semibold">
           {t('trend')}
         </h2>
-        <div className="rounded-lg border bg-card p-4">
+        <div className="rounded-xl border bg-card p-4 shadow-card">
           <p className="text-muted-foreground">{t('trendOpd')}</p>
           <Trend values={d.trend.map((x) => x.opd)} label={t('trendOpd')} testId="trend-opd" />
         </div>
-        <div className="rounded-lg border bg-card p-4">
+        <div className="rounded-xl border bg-card p-4 shadow-card">
           <p className="text-muted-foreground">{t('trendRevenue')}</p>
           <Trend
             values={d.trend.map((x) => Number(x.netPaise))}

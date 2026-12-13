@@ -84,7 +84,7 @@ export function BillingDesk() {
             ))}
           </div>
         ) : rows.length === 0 ? (
-          <p className="max-w-3xl rounded-lg border bg-card p-6 text-lg">
+          <p className="max-w-3xl rounded-xl border bg-card p-6 text-lg shadow-card">
             {debounced ? t('noMatch') : t('nothingPending')}
           </p>
         ) : (
@@ -92,7 +92,7 @@ export function BillingDesk() {
             id={listId}
             role="listbox"
             aria-label={t('pendingList')}
-            className="divide-y overflow-hidden rounded-lg border bg-card"
+            className="divide-y overflow-hidden rounded-xl border bg-card shadow-card"
           >
             {rows.map((r, i) => (
               <li
