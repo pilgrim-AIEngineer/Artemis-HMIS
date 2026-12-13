@@ -2157,6 +2157,8 @@
       "add": "Add",
       "previewTitle": "Will be added:",
       "searching": "Looking up the medicine…",
+      "adding": "Adding",
+      "addingLine": "Adding: {line} …",
       "asTyped": "as typed",
       "nothingParsed": "Dose and timing not recognised — fill them in the row",
       "qtyShort": "Qty {n}",

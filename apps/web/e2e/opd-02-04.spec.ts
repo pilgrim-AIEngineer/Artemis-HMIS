@@ -216,4 +216,48 @@ test.describe.serial('Rx transcription (OPD-02 … OPD-04)', () => {
     await expect(saved).toContainText('The doctor will check this one against the paper.');
     await ctx.close();
   });
+
+  test('a fast typist: Enter and Ctrl+Enter without waiting keep every line, in order', async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(150_000);
+    const desktop = info.project.name === 'desktop';
+    const first = desktop ? 'Vimla' : 'Shanti';
+    const mobile = desktop ? '9415500005' : '9415500006';
+    await signInReady(page, E2E_USERS.reception);
+    const { ctx, page: rx } = await asUser(browser, page, E2E_USERS.assistant);
+    const encounterId = await seenVisit(page, rx, { first, mobile });
+
+    await rx.goto(`/assistant/rx/${encounterId}`);
+    await rx.getByTestId('rx-scan-file').setInputFiles({
+      name: 'sheet.jpg',
+      mimeType: 'image/jpeg',
+      buffer: await sheetPhoto(rx),
+    });
+    await expect(rx.getByRole('img', { name: 'Photo of the paper prescription' })).toBeVisible();
+
+    // No pause anywhere: each Enter comes before that line's lookup can land, and the next line
+    // is typed straight away (a half-typed next line once became a medicine called "n").
+    const line = rx.getByLabel('Medicine line');
+    for (const text of ['pcm 1-0-1 af 5d', 'folic 0-0-1 1m', 'iron 1-0-0 af 3m', 'cal od af 1m']) {
+      await line.pressSequentially(text);
+      await line.press('Enter');
+    }
+    await rx.keyboard.press('Control+Enter');
+    await expect(rx.getByTestId('rx-saved')).toContainText('Prescription saved');
+
+    // Open the saved Rx again: four rows, in the typed order, each matched to the master.
+    await rx.getByRole('button', { name: 'Open again' }).click();
+    const rows = rx.getByTestId('rx-row');
+    await expect(rows).toHaveCount(4);
+    const drugs = [/Paracetamol 500 mg/, /Folic acid 5 mg/, /Iron \+ folic acid/, /Calcium/];
+    for (const [i, drug] of drugs.entries()) {
+      await expect(rows.nth(i).getByRole('combobox', { name: /^Medicine of row/ })).toHaveValue(
+        drug,
+      );
+    }
+    await expect(rows.nth(2).getByTestId('rx-row-hindi')).toContainText('3 महीने');
+    await ctx.close();
+  });
 });

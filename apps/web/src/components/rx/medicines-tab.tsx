@@ -21,12 +21,12 @@ import { Button } from '@hmis/ui/components/button';
 import { DrugPicker, type DrugPickerOption } from '@hmis/ui/components/drug-picker';
 import { Input } from '@hmis/ui/components/input';
 import { cn } from '@hmis/ui/lib/utils';
-import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
 import { CornerDownLeft, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { WarningText } from './warning-text';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useDebounced } from '@/lib/use-debounced';
 import type { AppRouter } from '@/server/trpc/root';
 import { useTRPC } from '@/trpc/client';
@@ -63,6 +63,60 @@ function useDrugSearch(encounterId: string, text: string, form: DrugForm | null)
   const settled = q === text.trim() && !query.isFetching;
   const hits = q.length >= 2 ? (query.data ?? NO_HITS) : NO_HITS;
   return { hits, settled, loading: query.isFetching };
+}
+
+/**
+ * Lines Enter took before their drug lookup landed. A fast typist presses Enter and goes straight
+ * on to the next line, so the line is taken off the input at once and resolved here, in the order
+ * it was typed, against the best match of its own lookup (the row that the preview would have
+ * shown). Nothing typed later can leak into it. Lives in the screen, not the entry, so switching
+ * tabs never loses a line; saving waits until the queue is empty.
+ */
+export function useLineQueue(encounterId: string, onAdd: (r: RxRow) => void) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const [pending, setPending] = useState<readonly string[]>([]);
+  const busy = useRef(false);
+  const addRef = useRef(onAdd);
+  const mounted = useRef(true);
+  useEffect(() => {
+    addRef.current = onAdd;
+  });
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    const head = pending[0];
+    if (head === undefined || busy.current) return;
+    busy.current = true;
+    const parsed = parseRxShorthand(head);
+    const q = parsed.drugText.trim();
+    const lookup: Promise<readonly Hit[]> =
+      q.length >= 2
+        ? queryClient
+            .fetchQuery(
+              trpc.rx.searchDrugs.queryOptions(
+                { encounterId, q, form: parsed.form },
+                { staleTime: 60_000 },
+              ),
+            )
+            // Offline or a server error: the line is kept as typed and flagged like any
+            // unmatched name, exactly as the on-screen path does after a failed lookup.
+            .catch(() => NO_HITS)
+        : Promise.resolve(NO_HITS);
+    void lookup.then((found) => {
+      busy.current = false;
+      if (!mounted.current) return;
+      const best = found[0];
+      addRef.current(rowFromParsed(parsed, best ? toChoice(best) : null));
+      setPending((xs) => xs.slice(1));
+    });
+  }, [pending, encounterId, queryClient, trpc]);
+  const enqueue = useCallback((line: string) => setPending((xs) => [...xs, line]), []);
+  return { pending, enqueue };
 }
 
 const toChoice = (h: Hit): DrugChoice => ({
@@ -119,6 +173,8 @@ export function ShorthandEntry({
   disabled,
   templates = [],
   onApplyTemplate,
+  pending = [],
+  onQueue,
 }: {
   encounterId: string;
   line: string;
@@ -129,13 +185,22 @@ export function ShorthandEntry({
   disabled?: boolean;
   templates?: readonly RxTemplateView[];
   onApplyTemplate?: (t: RxTemplateView) => void;
+  /** Lines taken by Enter that wait for their lookup (useLineQueue), shown in typed order. */
+  pending?: readonly string[];
+  /** Takes a line whose lookup has not landed yet; without it, Enter waits on screen. */
+  onQueue?: (line: string) => void;
 }) {
   const t = useTranslations('rx');
   const command = templateCommand(line);
   const parsed = useMemo(() => parseRxShorthand(command === null ? line : ''), [line, command]);
-  const { hits, settled, loading } = useDrugSearch(encounterId, parsed.drugText, parsed.form);
+  const search = useDrugSearch(encounterId, parsed.drugText, parsed.form);
+  const { settled, loading } = search;
+  // Matches only count for the text on screen: while its lookup runs, the previous drug's
+  // results are neither shown nor chosen (they once previewed "Iron" for a typed "calcium").
+  const hits = settled ? search.hits : NO_HITS;
   const [pick, setPick] = useState(0);
-  const [waiting, setWaiting] = useState(false);
+  // Without a queue: the line Enter was pressed on, added once its own lookup lands.
+  const [waiting, setWaiting] = useState<string | null>(null);
   const [habitPick, setHabitPick] = useState<number | null>(null);
   // A new result list starts at its best match (adjusted during render, not in an effect).
   const [seen, setSeen] = useState(hits);
@@ -179,16 +244,28 @@ export function ShorthandEntry({
     if (!preview) return;
     onAdd(preview);
     onLineChange('');
-    setWaiting(false);
+    setWaiting(null);
     setHabitPick(null);
   };
+  /** Enter / Add: now if the line's own lookup is in (and nothing waits before it), else queued. */
+  const take = () => {
+    if (!line.trim()) return;
+    const lookupDue = parsed.drugText.length >= 2 && !settled;
+    if (onQueue && (lookupDue || pending.length > 0)) {
+      onQueue(line);
+      onLineChange('');
+      setHabitPick(null);
+    } else if (lookupDue) setWaiting(line);
+    else accept();
+  };
   useEffect(() => {
-    if (!waiting || !settled) return;
-    // Enter was pressed while the lookup ran: add the row as soon as it has landed.
+    // Enter was pressed while the lookup ran: add the row once it has landed, but only for the
+    // line Enter was pressed on (typing on cancels the wait instead of adding a half line).
+    if (waiting === null || waiting !== line || !settled) return;
     const id = setTimeout(accept, 0);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `accept` reads the settled state
-  }, [waiting, settled]);
+  }, [waiting, settled, line]);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (command !== null) {
@@ -216,9 +293,7 @@ export function ShorthandEntry({
       setHabitPick(null);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (!line.trim()) return;
-      if (parsed.drugText.length >= 2 && !settled) setWaiting(true);
-      else accept();
+      take();
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       setPick((p) => Math.min(p + 1, hits.length));
@@ -245,7 +320,10 @@ export function ShorthandEntry({
             placeholder={t('med.linePlaceholder')}
             aria-describedby="rx-line-hint"
             className="min-h-14 font-mono text-xl"
-            onChange={(e) => onLineChange(e.target.value)}
+            onChange={(e) => {
+              setWaiting(null);
+              onLineChange(e.target.value);
+            }}
             onKeyDown={onKeyDown}
           />
           <Button
@@ -253,13 +331,7 @@ export function ShorthandEntry({
             size="lg"
             variant="outline"
             disabled={disabled || (command === null ? !preview : matches.length === 0)}
-            onClick={() =>
-              command !== null
-                ? applyTemplate(matches[tplPick])
-                : parsed.drugText.length >= 2 && !settled
-                  ? setWaiting(true)
-                  : accept()
-            }
+            onClick={() => (command !== null ? applyTemplate(matches[tplPick]) : take())}
           >
             <CornerDownLeft aria-hidden />
             {command !== null ? t('tpl.apply') : t('med.add')}
@@ -269,6 +341,21 @@ export function ShorthandEntry({
           {t('med.lineHint')} {templates.length > 0 && t('tpl.lineHint')}
         </p>
       </div>
+
+      {pending.length > 0 && (
+        <ul
+          aria-live="polite"
+          aria-label={t('med.adding')}
+          data-testid="rx-pending"
+          className="space-y-1 rounded-lg border-2 border-dashed border-primary/40 bg-card p-3"
+        >
+          {pending.map((p, i) => (
+            <li key={i} className="font-mono text-lg text-muted-foreground">
+              {t('med.addingLine', { line: p })}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {command !== null && (
         <div
@@ -313,7 +400,7 @@ export function ShorthandEntry({
           className="space-y-2 rounded-lg border-2 border-primary/40 bg-card p-3"
         >
           <p className="text-sm font-medium text-muted-foreground">
-            {waiting || loading ? t('med.searching') : t('med.previewTitle')}
+            {waiting !== null || loading ? t('med.searching') : t('med.previewTitle')}
           </p>
           <p className="text-xl font-semibold" data-testid="rx-preview-drug">
             {preview.drugName}

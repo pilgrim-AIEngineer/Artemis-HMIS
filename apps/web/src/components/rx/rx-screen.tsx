@@ -9,7 +9,7 @@ import type { inferRouterOutputs } from '@trpc/server';
 import { BookmarkPlus, CheckCircle2, Eraser, History, Layers } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { uuidv7 } from 'uuidv7';
 import { FormStatus } from '@/components/form/text-field';
 import { PrintButton } from '@/components/print/print-button';
@@ -19,7 +19,7 @@ import { useErrorText } from '@/lib/use-error-text';
 import { useShortcut } from '@/lib/use-shortcut';
 import type { AppRouter } from '@/server/trpc/root';
 import { useTRPC } from '@/trpc/client';
-import { MedicinesGrid, ShorthandEntry, templateSummary } from './medicines-tab';
+import { MedicinesGrid, ShorthandEntry, templateSummary, useLineQueue } from './medicines-tab';
 import { FollowUpTab, NotesTab, OrdersTab, type ServiceInfo } from './other-tabs';
 import {
   applyTemplate,
@@ -34,6 +34,7 @@ import {
   toSaveInput,
   warningsOf,
   writeLocalDraft,
+  type RxRow,
   type RxState,
   type StoredDraft,
 } from './rx-state';
@@ -203,10 +204,21 @@ export function RxScreen({
       onError: (e) => setError(errorText(e)),
     }),
   );
+  const addRow = useCallback(
+    (row: RxRow) => setState((s) => ({ ...s, rows: [...s.rows, row] })),
+    [],
+  );
+  const lines = useLineQueue(encounterId, addRow);
+  // Ctrl+Enter right after the last Enter: save once the lines still being looked up are in.
+  const [saveAfterLines, setSaveAfterLines] = useState(false);
   const needPhoto = ctx.settings.requirePhoto && !state.scanDocumentId;
   const canSave =
     ctx.encounter.open && !needPhoto && !save.isPending && !offer && hasContent(state);
   const submit = () => {
+    if (lines.pending.length > 0) {
+      setSaveAfterLines(true);
+      return;
+    }
     if (!canSave) return;
     if (state.line.trim()) {
       setError(t('lineNotAdded'));
@@ -217,6 +229,15 @@ export function RxScreen({
     save.mutate(toSaveInput(state, encounterId, idemKey, phrases));
   };
   useShortcut('Ctrl+Enter', submit, !saved);
+  useEffect(() => {
+    if (!saveAfterLines || lines.pending.length > 0) return;
+    const id = setTimeout(() => {
+      setSaveAfterLines(false);
+      submit();
+    }, 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once the queue has drained
+  }, [saveAfterLines, lines.pending.length]);
 
   // ---- repeat last Rx / clear
   const repeatLast = async () => {
@@ -451,7 +472,9 @@ export function RxScreen({
                   encounterId={encounterId}
                   line={state.line}
                   onLineChange={(line) => setState((s) => ({ ...s, line }))}
-                  onAdd={(row) => setState((s) => ({ ...s, rows: [...s.rows, row] }))}
+                  onAdd={addRow}
+                  pending={lines.pending}
+                  onQueue={lines.enqueue}
                   phrases={phrases}
                   inputRef={lineRef}
                   disabled={!ctx.encounter.open || !!offer}
@@ -615,8 +638,14 @@ export function RxScreen({
                 <Button asChild variant="outline">
                   <Link href="/assistant/rx">{t('back')}</Link>
                 </Button>
-                <Button id="rx-save" type="button" size="lg" disabled={!canSave} onClick={submit}>
-                  {save.isPending ? t('saving') : t('save')}
+                <Button
+                  id="rx-save"
+                  type="button"
+                  size="lg"
+                  disabled={!canSave && lines.pending.length === 0}
+                  onClick={submit}
+                >
+                  {save.isPending || saveAfterLines ? t('saving') : t('save')}
                   <ShortcutHint keys="Ctrl+Enter" />
                 </Button>
               </div>
