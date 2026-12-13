@@ -1,6 +1,6 @@
 # 11 — OPD clinical: vitals, Rx transcription, ANC, paediatrics [Phase 1]
 
-Feature IDs: OPD-01 … OPD-07.
+Feature IDs: OPD-01 … OPD-09.
 
 Clinical defaults in this file (risk thresholds, schedules) are seeds that the owner gynaecologist and paediatrician must review in the masters screen before go-live. The software calculates and reminds; it never decides treatment.
 
@@ -89,7 +89,21 @@ Each row: Drug | Dose | Frequency | Timing | Duration | Qty (auto) | Instruction
 - Notes tab: complaint and advice chips (`opd.complaintChips`, `opd.adviceChips`) + free text, provisional diagnosis; stored as `clinical_note(kind = opd)` with `follow_up_date`. Follow-up: after 3/7/15/30 days or a date (tomorrow … one year).
 - Save: one transaction (idempotency key) → `prescription(final, transcribed_from_paper)`, rows, orders, note, token → `rx_entered`. Re-saving is a correction: next `version`, the old Rx `superseded`, unwanted orders `cancelled`; an order already on a bill cannot be dropped here.
 - Drafts: browser `localStorage` every 5 s, server `rx_draft` every 20 s; on reload the newer one (if newer than the saved Rx) is offered with Restore / Start fresh. Autosave-only writes to `rx_draft` are not copied into `audit_log`; creation and status changes are.
-- Verification (`rx.verifyMode`, default `sample`, `rx.verifySamplePercent` 10): sampled or warned Rx go to `/doctor/verify` for the doctor linked to the visit's doctor profile, photo beside the typed rows, "Verify". "Correct" from the doctor's tablet, Rx templates, the Rx print and the WhatsApp summary/reminder are not built yet.
+- Verification (`rx.verifyMode`, default `sample`, `rx.verifySamplePercent` 10): sampled or warned Rx go to `/doctor/verify` for the doctor linked to the visit's doctor profile, photo beside the typed rows, "Verify". "Correct" from the doctor's tablet and the WhatsApp summary/reminder are not built yet; Rx templates and the Rx print arrived with OPD-08/09 below.
+
+### Built (OPD-08): Rx sets and predictive entry
+
+At about 180 visits a day most gynae prescriptions repeat (ANC by trimester, anaemia, PCOS, UTI, post-op). Three things cut the typing:
+
+- **Rx sets** (`rx_template`, one row per set with a validated jsonb `body`: medicines, ordered services, complaints, diagnosis, advice chips + text, follow-up in days). Each has a short code (`ANC2`, `PCOS`; letters/digits/hyphen, ≤ 10, unique among active sets of the facility) and is either one doctor's or shared. The assistant types `/` in the shorthand line: matching sets list (exact code, code prefix, name word, name contains; the visit doctor's own first), ↑/↓, Enter applies. A chip bar above the grid applies one with a click; **Undo** stays for 15 s. Applying adds rows (a drug already listed is not added twice), unions orders/complaints/advice and fills diagnosis, advice text and follow-up only when empty, so two sets add up and nothing typed from the paper is overwritten. A drug that left the master comes in as free text (warned) for the assistant to pick again; services no longer orderable are skipped. The last set applied is stored in `prescription.rx_template_id` (for reports).
+- **Save as Rx set** on the transcription screen (choose parts: medicines, orders, notes, follow-up; one doctor or all; "show on OPD sheet"), and `/assistant/rx/templates` to list, filter by doctor, toggle "on sheet" and remove (status `cancelled` with a reason; audited). Permission `rx.template.manage` (doctor, doctor assistant, owner). No clinical content ships with the product: the hospital's doctors make their own sets.
+- **Usual dose**: drug search returns, for drugs this doctor has prescribed before, the top 3 dosing habits (pattern/code, timing, duration, dose, route) from `prescription_item`, most used first. The row preview shows the first one as a "usual" suggestion; Tab takes it, clicking a chip picks another, Esc drops it. Only empty fields are filled; what the assistant typed wins. So `folvite` Tab Enter gives the doctor's usual `1-0-0 af 3m`.
+- **Diagnosis type-ahead**: the Notes tab suggests this doctor's past provisional diagnoses (most used, restricted visits excluded).
+
+### Built (OPD-09): typed Rx print and the structured OPD sheet
+
+- `rx-print` (A5, entity = prescription, permission `rx.view`): hospital header, doctor, patient strip, vitals, pregnancy block (GA, EDD, G P A L only), complaints, diagnosis, ℞ table (medicine, how to take, duration, quantity) with the Hindi instruction under each drug, investigations, admission advice, advice, follow-up with weekday, QR `E:<encounter id>`, "Typed copy of the doctor's handwritten prescription", typed-by / verified-by, signature line; a superseded version is stamped. Restricted (MTP) visits never print. It prints only from the **Print Rx** button on the saved panel: Q16 (routine typed Rx for patients) is still open, so nothing prints by itself and `print.rxCopy` stays off.
+- OPD sheet write area (docs/10 §7): ruled zones for complaints, examination and diagnosis on the left, ℞ with numbered lines on the right, a tick row of up to 8 Rx sets marked "show on sheet" for the visit doctor (the doctor ticks `ANC2` instead of writing the drugs; the assistant types `/ANC2`), follow-up ticks (7 d, 15 d, 1 m, 3 m, ___ days, date), and a "Last Rx" line (last diagnosis + up to 5 drugs). The last-visit block now skips restricted visits.
 
 ### 2.8 Timeline (OPD-07)
 

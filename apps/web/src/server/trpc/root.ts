@@ -13,6 +13,7 @@ import { printRouter } from './routers/print';
 import { queueRouter } from './routers/queue';
 import { reportsRouter } from './routers/reports';
 import { rxRouter } from './routers/rx';
+import { rxTemplatesRouter } from './routers/rx-templates';
 import { timelineRouter } from './routers/timeline';
 import { visitsRouter } from './routers/visits';
 import { vitalsRouter } from './routers/vitals';
@@ -30,6 +31,7 @@ export const appRouter = router({
   anc: ancRouter,
   paeds: paedsRouter,
   rx: rxRouter,
+  rxTemplates: rxTemplatesRouter,
   timeline: timelineRouter,
   billing: billingRouter,
   dayClose: dayCloseRouter,

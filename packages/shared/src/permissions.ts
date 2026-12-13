@@ -26,6 +26,7 @@ export const PERMISSIONS = [
   'rx.transcribe',
   'rx.verify',
   'rx.view',
+  'rx.template.manage',
   'order.create',
   'order.cancel',
   'clinical.anc.edit',

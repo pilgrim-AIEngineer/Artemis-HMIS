@@ -3,12 +3,18 @@
 import {
   DRUG_FORMS,
   DURATION_UNITS,
+  fillFromHabit,
   FREQUENCY_CODES,
+  lineHasDosing,
+  matchTemplates,
   parseRxShorthand,
   RX_ROUTES,
   RX_TIMINGS,
   type DrugForm,
+  templateCommand,
+  type RxHabit,
   type RxPhrasesOverride,
+  type RxTemplateView,
   type RxWarning,
 } from '@hmis/shared';
 import { Button } from '@hmis/ui/components/button';
@@ -38,6 +44,7 @@ type RxT = ReturnType<typeof useTranslations<'rx'>>;
 
 /** One empty list, so "no results" keeps its identity between renders. */
 const NO_HITS: Hit[] = [];
+const NO_HABITS: RxHabit[] = [];
 
 const selectClass =
   'min-h-11 w-full rounded-md border-2 border-input bg-background px-2 text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60';
@@ -77,11 +84,30 @@ function hitOption(t: RxT, h: Hit): DrugPickerOption {
   };
 }
 
+/** `1-0-1 · After food · 5 days` for a usual way of writing a drug. */
+function habitText(t: RxT, h: RxHabit): string {
+  return [
+    h.doseText,
+    h.pattern ?? (h.frequencyCode ? t(`codes.${h.frequencyCode}`) : null),
+    h.timing ? t(`timings.${h.timing}`) : null,
+    h.route && h.route !== 'oral' ? t(`routes.${h.route}`) : null,
+    h.durationValue && h.durationUnit
+      ? t(`durations.${h.durationUnit}`, { n: h.durationValue })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 /**
  * The shorthand line (docs/11 §2.3): typed, parsed as you type, matched to the drug master; the
  * parsed row is shown for confirmation and Enter adds it. ↑/↓ choose another match (the last
  * choice is "as typed"). Pressing Enter before the lookup has landed waits for it, so a fast
  * typist never gets a free-text row by accident.
+ *
+ * Predictive entry (OPD-08): when only the drug is typed, the doctor's usual ways of writing it
+ * are offered and Tab takes the first (what was typed always wins). A line starting with `/` lists
+ * the Rx templates; Enter applies the chosen one.
  */
 export function ShorthandEntry({
   encounterId,
@@ -91,6 +117,8 @@ export function ShorthandEntry({
   phrases,
   inputRef,
   disabled,
+  templates = [],
+  onApplyTemplate,
 }: {
   encounterId: string;
   line: string;
@@ -99,12 +127,16 @@ export function ShorthandEntry({
   phrases: RxPhrasesOverride;
   inputRef: React.RefObject<HTMLInputElement | null>;
   disabled?: boolean;
+  templates?: readonly RxTemplateView[];
+  onApplyTemplate?: (t: RxTemplateView) => void;
 }) {
   const t = useTranslations('rx');
-  const parsed = useMemo(() => parseRxShorthand(line), [line]);
+  const command = templateCommand(line);
+  const parsed = useMemo(() => parseRxShorthand(command === null ? line : ''), [line, command]);
   const { hits, settled, loading } = useDrugSearch(encounterId, parsed.drugText, parsed.form);
   const [pick, setPick] = useState(0);
   const [waiting, setWaiting] = useState(false);
+  const [habitPick, setHabitPick] = useState<number | null>(null);
   // A new result list starts at its best match (adjusted during render, not in an effect).
   const [seen, setSeen] = useState(hits);
   if (seen !== hits) {
@@ -112,13 +144,43 @@ export function ShorthandEntry({
     setPick(0);
   }
   const choice = pick < hits.length ? hits[pick]! : null;
-  const preview = line.trim() ? rowFromParsed(parsed, choice ? toChoice(choice) : null) : null;
+  const habits = choice && !lineHasDosing(parsed) ? choice.habits : NO_HABITS;
+  // Another drug (or a line that now says how to take it) drops the chosen suggestion.
+  const [habitsSeen, setHabitsSeen] = useState(habits);
+  if (habitsSeen !== habits) {
+    setHabitsSeen(habits);
+    setHabitPick(null);
+  }
+  const habit = habitPick !== null ? (habits[habitPick] ?? null) : null;
+  const base =
+    line.trim() && command === null
+      ? rowFromParsed(parsed, choice ? toChoice(choice) : null)
+      : null;
+  const preview = base && habit ? fillFromHabit(base, habit) : base;
+
+  // ---- templates after `/`
+  const matches = useMemo(
+    () => (command === null ? [] : matchTemplates(templates, command)),
+    [templates, command],
+  );
+  const [tplPick, setTplPick] = useState(0);
+  const [tplSeen, setTplSeen] = useState(matches);
+  if (tplSeen !== matches) {
+    setTplSeen(matches);
+    setTplPick(0);
+  }
+  const applyTemplate = (tpl: RxTemplateView | undefined) => {
+    if (!tpl || !onApplyTemplate) return;
+    onApplyTemplate(tpl);
+    onLineChange('');
+  };
 
   const accept = () => {
     if (!preview) return;
     onAdd(preview);
     onLineChange('');
     setWaiting(false);
+    setHabitPick(null);
   };
   useEffect(() => {
     if (!waiting || !settled) return;
@@ -129,7 +191,30 @@ export function ShorthandEntry({
   }, [waiting, settled]);
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Enter') {
+    if (command !== null) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyTemplate(matches[tplPick]);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setTplPick((p) => Math.min(p + 1, Math.max(matches.length - 1, 0)));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setTplPick((p) => Math.max(p - 1, 0));
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        onLineChange('');
+      }
+      return;
+    }
+    if (e.key === 'Tab' && !e.shiftKey && habits.length > 0 && habitPick === null) {
+      // First Tab takes the usual dose; the next Tab moves on as usual.
+      e.preventDefault();
+      setHabitPick(0);
+    } else if (e.key === 'Escape' && habitPick !== null) {
+      e.preventDefault();
+      setHabitPick(null);
+    } else if (e.key === 'Enter') {
       e.preventDefault();
       if (!line.trim()) return;
       if (parsed.drugText.length >= 2 && !settled) setWaiting(true);
@@ -167,17 +252,59 @@ export function ShorthandEntry({
             type="button"
             size="lg"
             variant="outline"
-            disabled={disabled || !preview}
-            onClick={() => (parsed.drugText.length >= 2 && !settled ? setWaiting(true) : accept())}
+            disabled={disabled || (command === null ? !preview : matches.length === 0)}
+            onClick={() =>
+              command !== null
+                ? applyTemplate(matches[tplPick])
+                : parsed.drugText.length >= 2 && !settled
+                  ? setWaiting(true)
+                  : accept()
+            }
           >
             <CornerDownLeft aria-hidden />
-            {t('med.add')}
+            {command !== null ? t('tpl.apply') : t('med.add')}
           </Button>
         </div>
         <p id="rx-line-hint" className="text-muted-foreground">
-          {t('med.lineHint')}
+          {t('med.lineHint')} {templates.length > 0 && t('tpl.lineHint')}
         </p>
       </div>
+
+      {command !== null && (
+        <div
+          aria-live="polite"
+          data-testid="rx-template-matches"
+          className="space-y-2 rounded-lg border-2 border-primary/40 bg-card p-3"
+        >
+          {matches.length === 0 ? (
+            <p className="text-lg text-muted-foreground">
+              {templates.length === 0 ? t('tpl.noneYet') : t('tpl.noMatch')}
+            </p>
+          ) : (
+            <ul className="space-y-1" aria-label={t('tpl.matches')}>
+              {matches.slice(0, 8).map((m, i) => (
+                <li key={m.id}>
+                  <button
+                    type="button"
+                    aria-pressed={i === tplPick}
+                    onClick={() => applyTemplate(m)}
+                    className={cn(
+                      'flex min-h-11 w-full items-baseline gap-3 rounded-md border-2 px-3 text-left text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60',
+                      i === tplPick
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-input bg-background',
+                    )}
+                  >
+                    <span className="font-mono font-semibold">{m.code}</span>
+                    <span className="font-medium">{m.name}</span>
+                    <span className="ml-auto text-sm opacity-80">{templateSummary(t, m)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {preview && (
         <div
@@ -216,10 +343,48 @@ export function ShorthandEntry({
                 {t('med.qtyShort', { n: shownQuantity(preview)! })}
               </span>
             )}
+            {habit && (
+              <span className="ml-3 rounded bg-primary/10 px-2 text-base font-medium text-primary">
+                {t('med.usualApplied')}
+              </span>
+            )}
           </p>
           <p className="text-lg" lang="hi">
             {shownInstruction(preview, 'hi', phrases)}
           </p>
+          {habits.length > 0 && (
+            <div className="space-y-1" data-testid="rx-habits">
+              <p className="text-sm font-medium text-muted-foreground">
+                {habit ? t('med.usualOther') : t('med.usualHint')}
+              </p>
+              <ul className="flex flex-wrap gap-2" aria-label={t('med.usualLabel')}>
+                {habits.map((h, i) => (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      aria-pressed={i === habitPick}
+                      onClick={() => {
+                        setHabitPick(i === habitPick ? null : i);
+                        inputRef.current?.focus();
+                      }}
+                      className={cn(
+                        'min-h-11 rounded-md border-2 px-3 text-base tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60',
+                        i === habitPick
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-dashed border-primary/60 bg-background',
+                      )}
+                    >
+                      {i === 0 && habitPick === null && (
+                        <kbd className="mr-2 rounded border px-1 text-xs">Tab</kbd>
+                      )}
+                      {habitText(t, h)}
+                      <span className="ml-2 text-sm opacity-70">×{h.uses}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {hits.length > 0 && (
             <ul className="flex flex-wrap gap-2" aria-label={t('med.matches')}>
               {[...hits.slice(0, 5), null].map((h, i) => (
@@ -245,6 +410,17 @@ export function ShorthandEntry({
       )}
     </div>
   );
+}
+
+/** `4 medicines · 3 tests · follow-up 30 days` */
+export function templateSummary(t: RxT, m: Pick<RxTemplateView, 'body' | 'services'>): string {
+  return [
+    m.body.items.length > 0 ? t('tpl.countMeds', { count: m.body.items.length }) : null,
+    m.services.length > 0 ? t('tpl.countOrders', { count: m.services.length }) : null,
+    m.body.followUpDays ? t('tpl.followUpDays', { n: m.body.followUpDays }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** The drug of a grid row: change it by searching the master again, or keep the free text. */

@@ -1095,7 +1095,11 @@
       "scanInvalid": "The photo could not be read."
     },
     "dateRange": "Choose a start date that is not after the end date.",
-    "rangeTooLong": "Choose at most one year at a time."
+    "rangeTooLong": "Choose at most one year at a time.",
+    "rxTemplate": {
+      "code": "Code: letters and numbers only, starting with a letter, up to 10.",
+      "empty": "The set is empty. Include at least medicines, tests, advice or a follow-up."
+    }
   },
   "mobile": {
     "invalid": "Enter a 10-digit mobile number starting with 6, 7, 8 or 9."
@@ -1304,6 +1308,13 @@
       "fileEmpty": "The file has no rows to import.",
       "fileNoHeader": "The column names were not found. Use the template or keep the header row.",
       "fileTooBig": "The file is too big (5 MB or 10,000 rows at most)."
+    },
+    "rxTemplate": {
+      "notFound": "This Rx set was not found or was removed.",
+      "codeTaken": "Another Rx set already uses this code. Pick another code.",
+      "doctorNotFound": "This doctor was not found.",
+      "drugNotFound": "A medicine of this set is no longer in the list. Pick it again.",
+      "orderNotOrderable": "One of the tests cannot be ordered. Remove it and try again."
     }
   },
   "nav": {
@@ -2102,7 +2113,8 @@
       "orders": "{count, plural, one {# order} other {# orders}} sent to billing.",
       "verify": "The doctor will check this one against the paper.",
       "next": "Next patient",
-      "editAgain": "Open again"
+      "editAgain": "Open again",
+      "print": "Print prescription"
     },
     "scan": {
       "label": "Scan the OPD sheet",
@@ -2161,7 +2173,11 @@
       "repeatLast": "Repeat last Rx",
       "clear": "Clear medicines",
       "cleared": "Medicines cleared.",
-      "undo": "Undo"
+      "undo": "Undo",
+      "usualApplied": "usual",
+      "usualOther": "Usual for this doctor — click another, or Esc to undo:",
+      "usualHint": "Usual for this doctor — press Tab to use the first:",
+      "usualLabel": "Usual doses of this medicine"
     },
     "fields": {
       "form": "Form",
@@ -2303,6 +2319,50 @@
       "noPhoto": "No photo attached.",
       "verify": "Verify",
       "correctHint": "If something is wrong, tell the assistant: a correction is saved as a new version and comes back here."
+    },
+    "tpl": {
+      "apply": "Apply set",
+      "lineHint": "Type / and a code (e.g. /anc2) to apply an Rx set.",
+      "noneYet": "No Rx sets yet. Type a prescription once and use “Save as Rx set”.",
+      "noMatch": "No Rx set with this code or name.",
+      "matches": "Matching Rx sets",
+      "countMeds": "{count, plural, one {# medicine} other {# medicines}}",
+      "countOrders": "{count, plural, one {# test} other {# tests}}",
+      "followUpDays": "follow-up {n} days",
+      "barLabel": "Rx sets — one click fills medicines, tests and advice",
+      "applied": "Rx set {code} added. Check each row against the paper.",
+      "savedAs": "Saved as Rx set {code}.",
+      "saveAs": "Save as Rx set",
+      "saveTitle": "Save as Rx set",
+      "saveHint": "What is on the screen becomes a set the assistant can add in one step next time.",
+      "code": "Short code",
+      "name": "Name",
+      "namePlaceholder": "e.g. ANC 2nd trimester",
+      "codeHint": "Letters and numbers, up to 10 (e.g. ANC2, PCOS). The doctor can tick this code on the OPD sheet.",
+      "replaces": "Rx set {code} ({name}) already exists. Saving will replace it.",
+      "include": "Include",
+      "partMedicines": "Medicines",
+      "partOrders": "Tests and scans",
+      "partNotes": "Complaints, diagnosis and advice",
+      "partFollowUp": "Follow-up interval",
+      "whose": "For",
+      "onlyDoctor": "Only {doctor}",
+      "allDoctors": "All doctors",
+      "showOnSheet": "Print as a tick box on the OPD sheet",
+      "replace": "Replace Rx set",
+      "save": "Save Rx set",
+      "formIncomplete": "Fill a short code (letters and numbers) and a name.",
+      "manageLink": "Rx sets",
+      "manageTitle": "Rx sets (prescription templates)",
+      "manageHint": "Make a new set from a typed prescription with “Save as Rx set”. Sets ticked for the sheet print as boxes the doctor can tick.",
+      "doctorFilter": "Doctor",
+      "allTemplates": "All sets",
+      "emptyList": "No Rx sets yet. Type a prescription and press “Save as Rx set”.",
+      "drugInactive": "(no longer in the medicine list — added as typed)",
+      "remove": "Remove",
+      "removeReason": "Reason",
+      "removeConfirm": "Remove set",
+      "keep": "Keep"
     }
   },
   "anc": {

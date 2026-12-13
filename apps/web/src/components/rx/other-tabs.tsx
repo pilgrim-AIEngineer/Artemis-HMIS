@@ -237,11 +237,14 @@ export function NotesTab({
   chips,
   onNote,
   required,
+  diagnosisSuggestions = [],
 }: {
   note: RxState['note'];
   chips: { complaints: string[]; advice: string[] };
   onNote: (n: RxState['note']) => void;
   required: boolean;
+  /** The doctor's frequent diagnoses, offered while typing (OPD-08). */
+  diagnosisSuggestions?: readonly string[];
 }) {
   const t = useTranslations('rx');
   const toggle = (list: string[], v: string) =>
@@ -283,9 +286,16 @@ export function NotesTab({
         </label>
         <Input
           id="rx-diagnosis"
+          list="rx-diagnosis-list"
+          autoComplete="off"
           value={note.diagnosis ?? ''}
           onChange={(e) => onNote({ ...note, diagnosis: e.target.value || null })}
         />
+        <datalist id="rx-diagnosis-list">
+          {diagnosisSuggestions.map((d) => (
+            <option key={d} value={d} />
+          ))}
+        </datalist>
       </div>
       <fieldset className="space-y-2">
         <legend className="text-lg font-semibold">{t('notes.advice')}</legend>

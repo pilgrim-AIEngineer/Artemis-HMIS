@@ -246,6 +246,20 @@
       "when": 1797093095295,
       "tag": "0034_consent_notice_version",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797149541229,
+      "tag": "0035_rx_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797149545215,
+      "tag": "0036_rx_templates_audit",
+      "breakpoints": true
     }
   ]
 }

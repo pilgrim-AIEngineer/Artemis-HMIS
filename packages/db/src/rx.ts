@@ -20,6 +20,7 @@ import {
   MAX_QUICK_ORDERS_ON_SHEET,
   needsVerification,
   ORDERABLE_CATEGORIES,
+  RX_HABITS_PER_DRUG,
   rxQuantity,
   rxWarnings,
   saveRxSchema,
@@ -31,9 +32,11 @@ import {
   type OrderStatus,
   type QueueState,
   type RxDraftPayload,
+  type RxHabit,
   type RxItem,
   type RxRoute,
   type RxStatus,
+  type RxTemplateView,
   type RxTiming,
   type RxWarning,
   type SaveRxInput,
@@ -53,6 +56,7 @@ import {
   prescription,
   prescriptionItem,
   rxDraft,
+  rxTemplate,
   service,
   vitals,
 } from '../schema';
@@ -61,6 +65,7 @@ import type { Db } from './client';
 import { runIdempotent } from './idempotency';
 import { paedsRxContext, type PaedsRxContext } from './paeds';
 import { advanceToken } from './queue';
+import { listRxTemplates } from './rx-templates';
 import { readSettings } from './settings';
 import type { Tx } from './tx';
 
@@ -345,6 +350,31 @@ export interface RxContext {
   chips: { complaints: string[]; advice: string[] };
   settings: { requirePhoto: boolean; notesRequired: boolean; hindiPhrases: Record<string, string> };
   hasLastRx: boolean;
+  /** Rx templates of the visit's doctor, then the shared ones (OPD-08). */
+  templates: RxTemplateView[];
+  /** Diagnoses this doctor wrote most often, for type-ahead (OPD-08). */
+  diagnosisSuggestions: string[];
+}
+
+/** Provisional diagnoses of a doctor's saved OPD notes, most frequent first (restricted visits excluded). */
+export async function doctorDiagnoses(
+  q: Queryable,
+  facilityId: string,
+  doctorId: string,
+  limit = 40,
+): Promise<string[]> {
+  const rows = await q.execute<{ text: string }>(sql`
+    select d->>'text' as text
+    from ${clinicalNote} n
+    join ${encounter} e on e.id = n.encounter_id
+    cross join lateral jsonb_array_elements(n.provisional_diagnosis) d
+    where n.facility_id = ${facilityId} and e.doctor_id = ${doctorId}
+      and n.kind = 'opd' and n.status = 'final' and e.is_restricted = false
+      and coalesce(d->>'text', '') <> ''
+    group by 1
+    order by count(*) desc, max(n.created_at) desc
+    limit ${limit}`);
+  return rows.rows.map((r) => r.text);
 }
 
 const num = (v: string | null) => (v === null ? null : Number(v));
@@ -640,6 +670,8 @@ export async function rxContext(
       hindiPhrases: cfg['rx.hindiPhrases'],
     },
     hasLastRx: (await previousRxId(tx, e)) !== null,
+    templates: await listRxTemplates(tx, facilityId, e.doctorId),
+    diagnosisSuggestions: await doctorDiagnoses(tx, facilityId, e.doctorId),
   };
 }
 
@@ -671,6 +703,78 @@ export interface DrugHit {
   defaultDoseText: string | null;
   /** Times this doctor prescribed it (the ranking, docs/11 §2.3). */
   uses: number;
+  /** How this doctor usually writes it, most frequent first (predictive entry, OPD-08). */
+  habits: RxHabit[];
+}
+
+/**
+ * The doctor's usual ways of writing each drug (dose, pattern/code, timing, route, duration),
+ * counted over their current prescriptions, most frequent (then most recent) first.
+ */
+export async function drugHabits(
+  q: Queryable,
+  facilityId: string,
+  doctorId: string,
+  drugIds: readonly string[],
+  perDrug = RX_HABITS_PER_DRUG,
+): Promise<Map<string, RxHabit[]>> {
+  const out = new Map<string, RxHabit[]>();
+  if (drugIds.length === 0) return out;
+  const rows = await q
+    .select({
+      drugId: prescriptionItem.drugId,
+      doseText: prescriptionItem.doseText,
+      frequencyCode: prescriptionItem.frequencyCode,
+      pattern: prescriptionItem.pattern,
+      timing: prescriptionItem.timing,
+      route: prescriptionItem.route,
+      durationValue: prescriptionItem.durationValue,
+      durationUnit: prescriptionItem.durationUnit,
+      uses: sql<number>`count(*)::int`,
+    })
+    .from(prescriptionItem)
+    .innerJoin(prescription, eq(prescription.id, prescriptionItem.prescriptionId))
+    .where(
+      and(
+        eq(prescription.facilityId, facilityId),
+        eq(prescription.doctorId, doctorId),
+        inArray(prescription.status, [...CURRENT_RX]),
+        inArray(prescriptionItem.drugId, [...drugIds]),
+        // A row with nothing about how to take it is no habit.
+        or(
+          sql`${prescriptionItem.frequencyCode} is not null`,
+          sql`${prescriptionItem.pattern} is not null`,
+          sql`${prescriptionItem.durationValue} is not null`,
+        ),
+      ),
+    )
+    .groupBy(
+      prescriptionItem.drugId,
+      prescriptionItem.doseText,
+      prescriptionItem.frequencyCode,
+      prescriptionItem.pattern,
+      prescriptionItem.timing,
+      prescriptionItem.route,
+      prescriptionItem.durationValue,
+      prescriptionItem.durationUnit,
+    )
+    .orderBy(desc(sql`count(*)`), desc(sql`max(${prescription.enteredAt})`));
+  for (const r of rows) {
+    const list = out.get(r.drugId!) ?? [];
+    if (list.length >= perDrug) continue;
+    list.push({
+      doseText: r.doseText,
+      frequencyCode: r.frequencyCode as FrequencyCode | null,
+      pattern: r.pattern,
+      timing: r.timing as RxTiming | null,
+      route: r.route as RxRoute | null,
+      durationValue: r.durationValue,
+      durationUnit: r.durationUnit as DurationUnit | null,
+      uses: Number(r.uses),
+    });
+    out.set(r.drugId!, list);
+  }
+  return out;
 }
 
 /**
@@ -728,7 +832,18 @@ export async function searchDrugs(
       asc(drug.strength),
     )
     .limit(12);
-  return rows.map((r) => ({ ...r, form: r.form as DrugForm, uses: Number(r.uses) }));
+  const habits = await drugHabits(
+    tx,
+    facilityId,
+    e.doctorId,
+    rows.filter((r) => Number(r.uses) > 0).map((r) => r.id),
+  );
+  return rows.map((r) => ({
+    ...r,
+    form: r.form as DrugForm,
+    uses: Number(r.uses),
+    habits: habits.get(r.id) ?? [],
+  }));
 }
 
 /** Orderable services (lab, USG, procedure, cardiology) for the Orders tab search. */
@@ -1066,6 +1181,18 @@ export async function saveRx(
       );
       const rxId = uuidv7();
       const version = (prev?.version ?? 0) + 1;
+      // A template cancelled while the screen was open is simply not linked.
+      const [template] = input.rxTemplateId
+        ? await tx
+            .select({ id: rxTemplate.id })
+            .from(rxTemplate)
+            .where(
+              and(
+                eq(rxTemplate.id, input.rxTemplateId),
+                eq(rxTemplate.facilityId, actor.facilityId),
+              ),
+            )
+        : [];
       await tx.insert(prescription).values({
         id: rxId,
         facilityId: actor.facilityId,
@@ -1078,6 +1205,7 @@ export async function saveRx(
         supersedesId: prev?.id ?? null,
         enteredBy: actor.userId,
         enteredAt: now,
+        rxTemplateId: template?.id ?? null,
         needsVerification: verify,
         warnings,
         paperScanDocumentId: input.scanDocumentId,

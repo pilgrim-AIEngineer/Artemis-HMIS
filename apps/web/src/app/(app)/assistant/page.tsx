@@ -1,5 +1,5 @@
 import { Button } from '@hmis/ui/components/button';
-import { Baby, NotebookPen, Syringe } from 'lucide-react';
+import { Baby, Layers, NotebookPen, Syringe } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { QueueBoard } from '@/components/queue/queue-board';
@@ -25,12 +25,22 @@ export default async function Page() {
           <div className="min-w-72 flex-1">
             <ScanToOpen />
           </div>
-          <Button asChild size="lg">
-            <Link href="/assistant/rx">
-              <NotebookPen aria-hidden />
-              {t('list.title')}
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            {auth.permissions.has('rx.template.manage') && (
+              <Button asChild size="lg" variant="outline">
+                <Link href="/assistant/rx/templates">
+                  <Layers aria-hidden />
+                  {t('tpl.manageLink')}
+                </Link>
+              </Button>
+            )}
+            <Button asChild size="lg">
+              <Link href="/assistant/rx">
+                <NotebookPen aria-hidden />
+                {t('list.title')}
+              </Link>
+            </Button>
+          </div>
         </section>
       )}
       <section

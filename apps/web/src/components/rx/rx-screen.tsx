@@ -6,21 +6,23 @@ import { PatientHeader, type PatientHeaderFlag } from '@hmis/ui/components/patie
 import { cn } from '@hmis/ui/lib/utils';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
-import { CheckCircle2, Eraser, History } from 'lucide-react';
+import { BookmarkPlus, CheckCircle2, Eraser, History, Layers } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { uuidv7 } from 'uuidv7';
 import { FormStatus } from '@/components/form/text-field';
+import { PrintButton } from '@/components/print/print-button';
 import { ShortcutHint } from '@/components/shortcut-hint';
 import { useAgeText } from '@/lib/use-age-text';
 import { useErrorText } from '@/lib/use-error-text';
 import { useShortcut } from '@/lib/use-shortcut';
 import type { AppRouter } from '@/server/trpc/root';
 import { useTRPC } from '@/trpc/client';
-import { MedicinesGrid, ShorthandEntry } from './medicines-tab';
+import { MedicinesGrid, ShorthandEntry, templateSummary } from './medicines-tab';
 import { FollowUpTab, NotesTab, OrdersTab, type ServiceInfo } from './other-tabs';
 import {
+  applyTemplate,
   clearLocalDraft,
   emptyState,
   fromDraft,
@@ -36,6 +38,7 @@ import {
   type StoredDraft,
 } from './rx-state';
 import { ScanPanel } from './scan-panel';
+import { SaveTemplateDialog } from './template-dialog';
 
 type Context = inferRouterOutputs<AppRouter>['rx']['context'];
 type Saved = inferRouterOutputs<AppRouter>['rx']['save'];
@@ -81,7 +84,16 @@ function initialState(ctx: Context): RxState {
  * shorthand line is the fastest path; every parsed field stays editable. The draft is kept in
  * the browser every 5 s and on the server every 20 s and offered back after a reload.
  */
-export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void }) {
+export function RxScreen({
+  ctx,
+  onReload,
+  canManageTemplates = false,
+}: {
+  ctx: Context;
+  onReload: () => void;
+  /** `rx.template.manage`: "Save as template" is offered. */
+  canManageTemplates?: boolean;
+}) {
   const t = useTranslations('rx');
   const tQ = useTranslations('queue');
   const ageText = useAgeText();
@@ -101,6 +113,9 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
     server: null,
   });
   const lineRef = useRef<HTMLInputElement>(null);
+  const [applied, setApplied] = useState<{ code: string; before: RxState } | null>(null);
+  const [tplOpen, setTplOpen] = useState(false);
+  const [tplSaved, setTplSaved] = useState<string | null>(null);
   const tabRefs = useRef(new Map<Tab, HTMLButtonElement>());
 
   // ---- draft restore offer (decided once, on the first render)
@@ -209,6 +224,23 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
     if (!last) return;
     setState((s) => ({ ...s, rows: [...s.rows, ...rowsFromSaved(last.items, phrases)] }));
   };
+  // ---- Rx templates (OPD-08)
+  const applyTpl = (tpl: Context['templates'][number]) => {
+    setKnown((m) => {
+      const next = new Map(m);
+      for (const x of tpl.services) next.set(x.id, x as ServiceInfo);
+      return next;
+    });
+    setApplied({ code: tpl.code, before: state });
+    setState(applyTemplate(state, tpl, new Date()));
+    lineRef.current?.focus();
+  };
+  useEffect(() => {
+    if (!applied) return;
+    const id = setTimeout(() => setApplied(null), 15_000);
+    return () => clearTimeout(id);
+  }, [applied]);
+
   useEffect(() => {
     if (!cleared) return;
     const id = setTimeout(() => setCleared(null), 10_000);
@@ -255,6 +287,12 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
           )}
           {saved.needsVerification && <p className="text-lg">{t('saved.verify')}</p>}
           <div className="flex flex-wrap justify-end gap-3">
+            <PrintButton
+              template="rx-print"
+              entityId={saved.prescriptionId}
+              label={t('saved.print')}
+              variant="outline"
+            />
             <Button type="button" variant="outline" onClick={onReload}>
               {t('saved.editAgain')}
             </Button>
@@ -285,6 +323,21 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
   return (
     <div className="space-y-4">
       {header}
+      {canManageTemplates && tplOpen && (
+        <SaveTemplateDialog
+          open={tplOpen}
+          onOpenChange={setTplOpen}
+          state={state}
+          doctor={ctx.doctor}
+          templates={ctx.templates}
+          onSaved={(code) => {
+            setTplSaved(code);
+            void queryClient.invalidateQueries({
+              queryKey: trpc.rx.context.queryKey({ encounterId }),
+            });
+          }}
+        />
+      )}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-semibold">
           {ctx.current ? t('titleCorrect', { version: ctx.current.version }) : t('title')}
@@ -402,12 +455,65 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
                   phrases={phrases}
                   inputRef={lineRef}
                   disabled={!ctx.encounter.open || !!offer}
+                  templates={ctx.templates}
+                  onApplyTemplate={applyTpl}
                 />
+                {ctx.templates.length > 0 && (
+                  <div className="space-y-1" data-testid="rx-templates">
+                    <p className="flex items-center gap-2 font-medium text-muted-foreground">
+                      <Layers aria-hidden className="size-4" />
+                      {t('tpl.barLabel')}
+                    </p>
+                    <ul className="flex flex-wrap gap-2">
+                      {ctx.templates.slice(0, 16).map((tpl) => (
+                        <li key={tpl.id}>
+                          <button
+                            type="button"
+                            disabled={!ctx.encounter.open || !!offer}
+                            title={`${tpl.name} — ${templateSummary(t, tpl)}`}
+                            onClick={() => applyTpl(tpl)}
+                            className="min-h-11 rounded-md border-2 border-primary/50 bg-background px-3 text-base outline-none hover:bg-primary/10 focus-visible:ring-[3px] focus-visible:ring-ring/60 disabled:opacity-50"
+                          >
+                            <span className="font-mono font-semibold">{tpl.code}</span>
+                            <span className="ml-2">{tpl.name}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {applied && (
+                  <p role="status" className="flex flex-wrap items-center gap-2 text-lg">
+                    {t('tpl.applied', { code: applied.code })}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setState(applied.before);
+                        setApplied(null);
+                      }}
+                    >
+                      {t('med.undo')}
+                    </Button>
+                  </p>
+                )}
+                {tplSaved && (
+                  <p role="status" className="text-lg font-medium text-money">
+                    {t('tpl.savedAs', { code: tplSaved })}
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {ctx.hasLastRx && (
                     <Button type="button" variant="outline" onClick={() => void repeatLast()}>
                       <History aria-hidden />
                       {t('med.repeatLast')}
+                    </Button>
+                  )}
+                  {canManageTemplates && hasContent(state) && (
+                    <Button type="button" variant="outline" onClick={() => setTplOpen(true)}>
+                      <BookmarkPlus aria-hidden />
+                      {t('tpl.saveAs')}
                     </Button>
                   )}
                   {state.rows.length > 0 && (
@@ -468,6 +574,7 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
                 note={state.note}
                 chips={ctx.chips}
                 required={ctx.settings.notesRequired}
+                diagnosisSuggestions={ctx.diagnosisSuggestions}
                 onNote={(note) => setState((s) => ({ ...s, note }))}
               />
             )}
@@ -531,7 +638,13 @@ const hhmm = (d: Date) =>
   });
 
 /** Loads the context of a visit and shows the screen (or why it cannot be shown). */
-export function RxScreenLoader({ encounterId }: { encounterId: string }) {
+export function RxScreenLoader({
+  encounterId,
+  canManageTemplates = false,
+}: {
+  encounterId: string;
+  canManageTemplates?: boolean;
+}) {
   const t = useTranslations('rx');
   const errorText = useErrorText();
   const trpc = useTRPC();
@@ -554,6 +667,7 @@ export function RxScreenLoader({ encounterId }: { encounterId: string }) {
       key={`${ctx.data.encounter.id}:${ctx.data.current?.version ?? 0}`}
       ctx={ctx.data}
       onReload={() => void ctx.refetch()}
+      canManageTemplates={canManageTemplates}
     />
   );
 }

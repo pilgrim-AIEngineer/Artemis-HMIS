@@ -483,6 +483,8 @@ export const saveRxSchema = z.object({
   followUpDate: isoDateSchema.nullish().transform((v) => v ?? null),
   /** The paper photo (`document.kind = rx_scan`) this transcription is read from. */
   scanDocumentId: uuidSchema.nullish().transform((v) => v ?? null),
+  /** The last Rx template applied (OPD-08); kept for reports, ignored if no longer active. */
+  rxTemplateId: uuidSchema.nullish().transform((v) => v ?? null),
 });
 export type SaveRxInput = z.input<typeof saveRxSchema>;
 
@@ -533,6 +535,7 @@ export const rxDraftPayloadSchema = z.object({
   }),
   followUpDate: draftText(10),
   scanDocumentId: uuidSchema.nullish(),
+  rxTemplateId: uuidSchema.nullish(),
 });
 export type RxDraftPayload = z.infer<typeof rxDraftPayloadSchema>;
 

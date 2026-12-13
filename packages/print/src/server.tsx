@@ -12,18 +12,25 @@ import {
   facilityCloseView,
   loadDayClose,
   loadReceipt,
+  ordersOfEncounter,
   readSettings,
+  sheetRxTemplates,
   type Db,
   type Tx,
 } from '@hmis/db';
 import {
+  appUser,
+  clinicalNote,
   doctorProfile,
+  drug,
   encounter,
   facility,
   locality,
   opdToken,
   patient,
   payer,
+  prescription,
+  prescriptionItem,
 } from '@hmis/db/schema';
 import {
   DEFAULT_QUICK_ORDERS,
@@ -32,11 +39,13 @@ import {
   addDays,
   istDateString,
   outstandingDoses,
+  RX_TEMPLATES_ON_SHEET,
   parseIsoDate,
   toIsoDate,
   visitQrPayload,
 } from '@hmis/shared';
-import { and, desc, eq, lt, ne } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { and, asc, desc, eq, inArray, lt, ne } from 'drizzle-orm';
 import type { ReactNode } from 'react';
 import { L } from './labels';
 import { initials, qrSvg } from './doc-utils';
@@ -50,6 +59,7 @@ import {
   type VaccinationData,
 } from './templates/vaccination';
 import { OpdSheet, type OpdSheetData } from './templates/opd-sheet';
+import { RxPrint, type RxPrintData, type RxPrintItem } from './templates/rx-print';
 import { PatientSticker, UhidCard, type PatientLabelData } from './templates/patient-labels';
 import {
   DayCloseSlip,
@@ -71,6 +81,7 @@ import {
   PRINT_TEMPLATE_METAS,
   RECEIPT_A5_TEMPLATE,
   RECEIPT_TEMPLATE,
+  RX_PRINT_TEMPLATE,
   UHID_CARD_TEMPLATE,
 } from './templates/meta';
 import type {
@@ -165,8 +176,13 @@ const opdSheet = impl<OpdSheetData>({
       .from(opdToken)
       .where(eq(opdToken.encounterId, entityId))
       .limit(1);
+    // Restricted (MTP) visits never show as the last visit (AGENTS.md rule 8).
     const [last] = await db
-      .select({ visitDate: encounter.visitDate, doctor: doctorProfile.displayName })
+      .select({
+        id: encounter.id,
+        visitDate: encounter.visitDate,
+        doctor: doctorProfile.displayName,
+      })
       .from(encounter)
       .innerJoin(doctorProfile, eq(doctorProfile.id, encounter.doctorId))
       .where(
@@ -174,11 +190,42 @@ const opdSheet = impl<OpdSheetData>({
           eq(encounter.facilityId, facilityId),
           eq(encounter.patientId, row.patientId),
           ne(encounter.status, 'cancelled'),
+          eq(encounter.isRestricted, false),
           lt(encounter.startedAt, row.startedAt),
         ),
       )
       .orderBy(desc(encounter.startedAt))
       .limit(1);
+    const lastNote = last
+      ? (
+          await db
+            .select({ dx: clinicalNote.provisionalDiagnosis })
+            .from(clinicalNote)
+            .where(
+              and(
+                eq(clinicalNote.encounterId, last.id),
+                eq(clinicalNote.kind, 'opd'),
+                eq(clinicalNote.status, 'final'),
+              ),
+            )
+            .limit(1)
+        )[0]
+      : undefined;
+    const lastDrugs = last
+      ? await db
+          .select({ name: prescriptionItem.drugName })
+          .from(prescriptionItem)
+          .innerJoin(prescription, eq(prescription.id, prescriptionItem.prescriptionId))
+          .where(
+            and(
+              eq(prescription.encounterId, last.id),
+              inArray(prescription.status, ['final', 'verified']),
+            ),
+          )
+          .orderBy(asc(prescriptionItem.seq))
+          .limit(5)
+      : [];
+    const rxSets = await sheetRxTemplates(db, facilityId, row.doctorId);
     const reading = await activeVitals(db, facilityId, entityId);
     const anc = await ancSummary(
       db,
@@ -226,8 +273,16 @@ const opdSheet = impl<OpdSheetData>({
             },
           }
         : {}),
-      lastVisit: last ? { date: formatDate(last.visitDate), doctor: last.doctor } : null,
+      lastVisit: last
+        ? {
+            date: formatDate(last.visitDate),
+            doctor: last.doctor,
+            diagnosis: lastNote?.dx.map((d) => d.text).join('; ') || null,
+            drugs: lastDrugs.map((d) => d.name),
+          }
+        : null,
       quickOrders: configured && configured.length > 0 ? configured : [...DEFAULT_QUICK_ORDERS],
+      rxSets: rxSets.slice(0, RX_TEMPLATES_ON_SHEET),
     };
   },
   body: (data, pm) => <OpdSheet data={data} meta={pm} />,
@@ -561,6 +616,213 @@ const growthChart = impl<GrowthChartData>({
   body: (data, pm) => <GrowthChartSheet data={data} meta={pm} />,
 });
 
+const TIMING_EN: Record<string, string> = {
+  af: 'after food',
+  bf: 'before food',
+  with_food: 'with food',
+  empty_stomach: 'empty stomach',
+  any: '',
+};
+const ROUTE_EN: Record<string, string> = {
+  oral: '',
+  im: 'IM',
+  iv: 'IV',
+  sc: 'SC',
+  sl: 'under the tongue',
+  pv: 'vaginal',
+  pr: 'rectal',
+  topical: 'apply locally',
+  inhalation: 'inhaled',
+  nasal: 'nasal',
+  eye: 'eye',
+  ear: 'ear',
+};
+const UNIT_EN: Record<string, [string, string]> = {
+  d: ['day', 'days'],
+  w: ['week', 'weeks'],
+  m: ['month', 'months'],
+};
+const WEEKDAYS: Bilingual[] = [
+  { hi: 'रविवार', en: 'Sunday' },
+  { hi: 'सोमवार', en: 'Monday' },
+  { hi: 'मंगलवार', en: 'Tuesday' },
+  { hi: 'बुधवार', en: 'Wednesday' },
+  { hi: 'गुरुवार', en: 'Thursday' },
+  { hi: 'शुक्रवार', en: 'Friday' },
+  { hi: 'शनिवार', en: 'Saturday' },
+];
+
+/** `5 days`, `1 month`; null without a duration. */
+export function durationEn(value: number | null, unit: string | null): string | null {
+  if (!value || !unit || !UNIT_EN[unit]) return null;
+  return `${value} ${UNIT_EN[unit][value === 1 ? 0 : 1]}`;
+}
+
+/** The "how to take" cell: dose, pattern (or code), timing and a route other than by mouth. */
+export function howToTakeEn(i: {
+  doseText: string | null;
+  pattern: string | null;
+  frequencyCode: string | null;
+  timing: string | null;
+  route: string | null;
+}): string {
+  return [
+    i.doseText,
+    i.pattern ?? i.frequencyCode,
+    i.timing ? TIMING_EN[i.timing] : null,
+    i.route ? ROUTE_EN[i.route] : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Weekday of a `YYYY-MM-DD` date, Hindi and English. */
+export function weekdayOf(isoDate: string): Bilingual {
+  const [y, m, d] = isoDate.split('-').map(Number) as [number, number, number];
+  return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]!;
+}
+
+const trimQty = (v: string | null) => (v === null ? null : String(Number(Number(v).toFixed(2))));
+
+/**
+ * `/print/rx-print/<prescription id>` (OPD-09): the typed Rx of a visit for the patient. Restricted
+ * (MTP) visits are never printed here (AGENTS.md rule 8); a superseded version prints with a mark.
+ */
+const rxPrint = impl<RxPrintData & { encounterId: string }>({
+  meta: metaOf(RX_PRINT_TEMPLATE),
+  async load({ db, facilityId, entityId }) {
+    const typist = alias(appUser, 'typist');
+    const checker = alias(appUser, 'checker');
+    const [row] = await db
+      .select({
+        encounterId: encounter.id,
+        patientId: patient.id,
+        patientName: patient.fullName,
+        nameHi: patient.nameHi,
+        dob: patient.dob,
+        sex: patient.sex,
+        uhid: patient.uhid,
+        mobile: patient.mobile,
+        number: encounter.number,
+        startedAt: encounter.startedAt,
+        doctorName: doctorProfile.displayName,
+        doctorNameHi: doctorProfile.displayNameHi,
+        qualifications: doctorProfile.qualifications,
+        registrationNo: doctorProfile.registrationNo,
+        status: prescription.status,
+        version: prescription.version,
+        enteredAt: prescription.enteredAt,
+        typedBy: typist.fullName,
+        verifiedBy: checker.fullName,
+      })
+      .from(prescription)
+      .innerJoin(encounter, eq(encounter.id, prescription.encounterId))
+      .innerJoin(patient, eq(patient.id, prescription.patientId))
+      .innerJoin(doctorProfile, eq(doctorProfile.id, prescription.doctorId))
+      .innerJoin(typist, eq(typist.id, prescription.enteredBy))
+      .leftJoin(checker, eq(checker.id, prescription.verifiedBy))
+      .where(
+        and(
+          eq(prescription.id, entityId),
+          eq(prescription.facilityId, facilityId),
+          inArray(prescription.status, ['final', 'verified', 'superseded']),
+          eq(encounter.isRestricted, false),
+        ),
+      )
+      .limit(1);
+    if (!row) return null;
+    const items = await db
+      .select({ item: prescriptionItem, genericName: drug.genericName })
+      .from(prescriptionItem)
+      .leftJoin(drug, eq(drug.id, prescriptionItem.drugId))
+      .where(eq(prescriptionItem.prescriptionId, entityId))
+      .orderBy(asc(prescriptionItem.seq));
+    const [token] = await db
+      .select({ tokenNo: opdToken.tokenNo })
+      .from(opdToken)
+      .where(eq(opdToken.encounterId, row.encounterId))
+      .limit(1);
+    const [note] = await db
+      .select()
+      .from(clinicalNote)
+      .where(
+        and(
+          eq(clinicalNote.encounterId, row.encounterId),
+          eq(clinicalNote.kind, 'opd'),
+          eq(clinicalNote.status, 'final'),
+        ),
+      )
+      .limit(1);
+    const orders = await ordersOfEncounter(db, facilityId, row.encounterId);
+    const admission = orders.find((o) => o.kind === 'admission');
+    const reading = await activeVitals(db, facilityId, row.encounterId);
+    const anc = await ancSummary(
+      db,
+      { facilityId, userId: '', mtp: { view: false, edit: false } },
+      row.patientId,
+      row.startedAt,
+    );
+    const lines: RxPrintItem[] = items.map(({ item: i, genericName }) => ({
+      drugName: i.drugName,
+      genericName:
+        genericName && !i.drugName.toLowerCase().includes(genericName.toLowerCase())
+          ? genericName
+          : null,
+      how: howToTakeEn(i),
+      duration: durationEn(i.durationValue, i.durationUnit),
+      quantity: trimQty(i.quantityCalc),
+      instructionsHi: i.instructionsHi,
+      instructionsEn: i.instructionsEn,
+    }));
+    return {
+      encounterId: row.encounterId,
+      doctor: {
+        name: row.doctorName,
+        nameHi: row.doctorNameHi,
+        qualifications: row.qualifications,
+        registration: row.registrationNo,
+      },
+      patient: {
+        name: row.patientName,
+        nameHi: row.nameHi,
+        ageSex: ageSex(row.dob, row.sex, row.startedAt),
+        uhid: row.uhid,
+        mobileLast4: mobileLast4(row.mobile),
+      },
+      visit: { number: row.number, tokenNo: token?.tokenNo ?? null, startedAt: row.startedAt },
+      vitals: reading ? sheetVitals(reading).vitals : null,
+      pregnancy: anc
+        ? { gaLabel: anc.gaLabel, edd: formatDate(anc.eddFinal), gpal: anc.gpalText }
+        : null,
+      complaints: note ? note.complaints.map((c) => c.text) : [],
+      history: note?.history ?? null,
+      diagnosis: note ? note.provisionalDiagnosis.map((d) => d.text).join('; ') || null : null,
+      items: lines,
+      tests: orders
+        .filter((o) => o.kind !== 'admission' && o.name)
+        .map((o) => ({ en: o.name!, hi: o.nameHi ?? o.name! })),
+      admission: admission
+        ? {
+            expectedDate: admission.expectedDate ? formatDate(admission.expectedDate) : null,
+            note: admission.notes,
+          }
+        : null,
+      advice: (note?.advice ?? '').split('\n').filter((l) => l.trim()),
+      followUp: note?.followUpDate
+        ? { date: formatDate(note.followUpDate), weekday: weekdayOf(note.followUpDate) }
+        : null,
+      typedBy: row.typedBy,
+      typedAt: row.enteredAt,
+      version: row.version,
+      verifiedBy: row.verifiedBy,
+      superseded: row.status === 'superseded',
+    };
+  },
+  body: (data) => <RxPrint data={data} />,
+  qr: (data) => visitQrPayload(data.encounterId),
+  stamp: (data) => (data.superseded ? L.superseded : null),
+});
+
 const IMPLS = new Map<string, TemplateImpl<unknown>>(
   [
     ...sampleTemplates,
@@ -575,6 +837,7 @@ const IMPLS = new Map<string, TemplateImpl<unknown>>(
     vaccinationCard,
     vaccinationCertificate,
     growthChart,
+    rxPrint,
   ].map((t) => [t.meta.key, t]),
 );
 

@@ -37,5 +37,6 @@ export * from './words';
 export * from './rx';
 export * from './rx-hindi';
 export * from './rx-shorthand';
+export * from './rx-template';
 export * from './timeline';
 export * from './reports';

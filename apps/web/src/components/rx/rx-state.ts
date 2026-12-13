@@ -1,5 +1,9 @@
 import {
   buildInstruction,
+  daysBetween,
+  followUpDateAfter,
+  istToday,
+  parseIsoDate,
   rxQuantity,
   rxWarnings,
   type DrugForm,
@@ -12,8 +16,13 @@ import {
   type RxTiming,
   type PaedsCheckContext,
   type RxWarning,
+  type RxTemplateView,
   type SaveRxInput,
 } from '@hmis/shared';
+import type { z } from 'zod';
+import type { rxTemplateBodySchema } from '@hmis/shared';
+
+type RxTemplateBodyInput = z.input<typeof rxTemplateBodySchema>;
 
 /**
  * State of the transcription screen (OPD-02 … OPD-04) and its conversions: from a saved Rx, to and
@@ -63,6 +72,8 @@ export interface RxState {
   };
   followUpDate: string | null;
   scanDocumentId: string | null;
+  /** The last Rx template applied (OPD-08). */
+  rxTemplateId: string | null;
 }
 
 export const emptyState = (scanDocumentId: string | null = null): RxState => ({
@@ -73,6 +84,7 @@ export const emptyState = (scanDocumentId: string | null = null): RxState => ({
   note: { complaints: [], complaintsText: null, diagnosis: null, advice: [], adviceText: null },
   followUpDate: null,
   scanDocumentId,
+  rxTemplateId: null,
 });
 
 let keySeq = 0;
@@ -195,6 +207,7 @@ export function toDraft(s: RxState): RxDraftPayload {
     note: s.note,
     followUpDate: s.followUpDate,
     scanDocumentId: s.scanDocumentId,
+    rxTemplateId: s.rxTemplateId,
   };
 }
 
@@ -236,6 +249,7 @@ export function fromDraft(p: RxDraftPayload): RxState {
     },
     followUpDate: p.followUpDate ?? null,
     scanDocumentId: p.scanDocumentId ?? null,
+    rxTemplateId: p.rxTemplateId ?? null,
   };
 }
 
@@ -351,5 +365,119 @@ export function toSaveInput(
     note: s.note,
     followUpDate: s.followUpDate,
     scanDocumentId: s.scanDocumentId,
+    rxTemplateId: s.rxTemplateId,
+  };
+}
+
+// ---------------------------------------------------------------- Rx templates (OPD-08)
+
+/** What applying a template needs from it (the server's `RxTemplateView`). */
+export type ApplicableTemplate = Pick<
+  RxTemplateView,
+  'id' | 'code' | 'body' | 'inactiveDrugIds' | 'services'
+>;
+
+const sameDrug = (a: Pick<RxRow, 'drugId' | 'drugName'>, b: Pick<RxRow, 'drugId' | 'drugName'>) =>
+  a.drugId && b.drugId
+    ? a.drugId === b.drugId
+    : !a.drugId && !b.drugId && a.drugName.trim().toLowerCase() === b.drugName.trim().toLowerCase();
+
+const union = (a: readonly string[], b: readonly string[]) => [
+  ...a,
+  ...b.filter((x) => !a.includes(x)),
+];
+
+/**
+ * Fills the screen from a template (docs/11 §2.3): its rows are appended (a drug already in the
+ * list is not added twice), orders, complaints and advice are added to what is there, and the
+ * diagnosis, extra advice and follow-up date are filled only when still empty, so applying two
+ * sets (ANC + anaemia) adds up and nothing typed from the paper is overwritten. A drug that left
+ * the master comes in as typed text for the assistant to pick again.
+ */
+export function applyTemplate(s: RxState, t: ApplicableTemplate, now: Date): RxState {
+  const inactive = new Set(t.inactiveDrugIds);
+  const added: RxRow[] = [];
+  for (const i of t.body.items) {
+    const active = i.drugId !== null && !inactive.has(i.drugId);
+    const row: RxRow = {
+      key: newRowKey(),
+      drugId: active ? i.drugId : null,
+      drugName: i.drugName,
+      genericName: null,
+      strength: null,
+      form: i.form,
+      doseText: i.doseText,
+      frequencyCode: i.frequencyCode,
+      pattern: i.pattern,
+      timing: i.timing,
+      route: i.route,
+      durationValue: i.durationValue,
+      durationUnit: i.durationUnit,
+      quantity: null,
+      instructionsHi: i.instructionsHi,
+      instructionsEn: null,
+      sourceLine: `/${t.code}`,
+      extra: null,
+    };
+    if (![...s.rows, ...added].some((r) => sameDrug(r, row))) added.push(row);
+  }
+  const services = t.services.map((x) => x.id);
+  return {
+    ...s,
+    rows: [...s.rows, ...added],
+    orders: union(s.orders, services),
+    note: {
+      complaints: union(s.note.complaints, t.body.complaints),
+      complaintsText: s.note.complaintsText,
+      diagnosis: s.note.diagnosis || t.body.diagnosis,
+      advice: union(s.note.advice, t.body.advice),
+      adviceText: s.note.adviceText || t.body.adviceText,
+    },
+    followUpDate:
+      s.followUpDate ?? (t.body.followUpDays ? followUpDateAfter(now, t.body.followUpDays) : null),
+    rxTemplateId: t.id,
+  };
+}
+
+export interface TemplateParts {
+  medicines: boolean;
+  orders: boolean;
+  notes: boolean;
+  followUp: boolean;
+}
+
+/**
+ * The body of a new template from what is on screen ("Save as template"): the rows without their
+ * quantity (worked out again for each patient), the chosen parts, and the follow-up as a number of
+ * days from today.
+ */
+export function templateBodyFromState(
+  s: RxState,
+  parts: TemplateParts,
+  now: Date,
+): RxTemplateBodyInput {
+  const days = s.followUpDate ? daysBetween(istToday(now), parseIsoDate(s.followUpDate)) : null;
+  return {
+    items: parts.medicines
+      ? s.rows.map((r) => ({
+          drugId: r.drugId,
+          drugName: r.drugName,
+          form: r.form,
+          doseText: r.doseText,
+          frequencyCode: r.frequencyCode,
+          pattern: r.pattern,
+          timing: r.timing,
+          route: r.route,
+          durationValue: r.durationValue,
+          durationUnit: r.durationUnit,
+          instructionsHi: r.instructionsHi,
+        }))
+      : [],
+    orderServiceIds: parts.orders ? s.orders : [],
+    complaints: parts.notes ? s.note.complaints : [],
+    diagnosis: parts.notes ? s.note.diagnosis : null,
+    advice: parts.notes ? s.note.advice : [],
+    adviceText: parts.notes ? s.note.adviceText : null,
+    followUpDays: parts.followUp && days && days > 0 ? days : null,
   };
 }
