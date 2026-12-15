@@ -69,7 +69,8 @@ test('settings: change, save, see it marked Changed, then back to recommended', 
   const row = page.getByTestId('setting-opd.followUpValidityDays');
   const field = row.getByLabel('Follow-up valid for (days)');
   await expect(field).toHaveValue('7');
-  await expect(row.getByText('Recommended')).toBeVisible();
+  // exact: the "Use recommended" button and "Back to the recommended value." also contain the word.
+  await expect(row.getByText('Recommended', { exact: true })).toBeVisible();
 
   await field.fill('9999');
   await field.press('Enter'); // Enter saves a single-line field; the server refuses 9999
@@ -89,7 +90,7 @@ test('settings: change, save, see it marked Changed, then back to recommended', 
     .getByRole('button', { name: 'Use recommended' })
     .click();
   await expect(
-    page.getByTestId('setting-opd.followUpValidityDays').getByText('Recommended'),
+    page.getByTestId('setting-opd.followUpValidityDays').getByText('Recommended', { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByTestId('setting-opd.followUpValidityDays').getByLabel('Follow-up valid for (days)'),
