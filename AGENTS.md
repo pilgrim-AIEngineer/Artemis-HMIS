@@ -151,3 +151,16 @@ docs/             this spec
 | CAG / PTCA | Coronary angiography / angioplasty |
 | UTR | UPI transaction reference number |
 | SAC / HSN | GST codes for services / goods |
+
+## 9. How we build (every change, every agent)
+
+Sumit decides what gets built and what merges; agents do the building and the checking. Full workflow: the "How we build" doc.
+
+1. **Never push to `main`.** Work on a branch (`claude/<task>`) and open a PR. `main` is protected: only PRs with green checks merge.
+2. **Spec first.** Each task is a GitHub issue with five lines: what changes, who uses it, how we will know it works, what is left out, and the rough size. Do not start building until Sumit has said yes on the issue.
+3. **Small PRs.** Keep a PR under about 400 changed lines, not counting `pnpm-lock.yaml`, e2e snapshot images and migration snapshots (the "PR size" check warns above that). Split bigger work into PRs that each ship on their own.
+4. **Two open agent PRs at most.** Finish or close one before opening another.
+5. **Tests first for rules.** Write the tests for business rules (rule 13) before the code. Before pushing, run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm check:forbidden` and `pnpm build`; run `pnpm e2e` when a screen or critical flow changes.
+6. **Red means stop.** Never weaken, skip or delete a test to get green. Fix the cause, or stop and say what is failing.
+7. **Show screens.** When a screen changes, add or update its Playwright snapshot so the PR shows the image diff. CI keeps a screenshot of every e2e test in the `playwright-report` artifact.
+8. **Plain PR text.** Fill the PR template in plain words: Before, After, how to check it in a minute, what you ran, what you could not test, how to undo. Sumit does not read TypeScript, so explain in words, not code.

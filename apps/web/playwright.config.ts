@@ -30,7 +30,14 @@ export default defineConfig({
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL, trace: 'retain-on-failure', locale: 'en-IN', timezoneId: 'Asia/Kolkata' },
+  use: {
+    baseURL,
+    trace: 'retain-on-failure',
+    // CI keeps a screenshot of every test so screens can be checked without clicking through.
+    screenshot: isCI ? 'on' : 'only-on-failure',
+    locale: 'en-IN',
+    timezoneId: 'Asia/Kolkata',
+  },
   projects: [
     {
       name: 'desktop',
