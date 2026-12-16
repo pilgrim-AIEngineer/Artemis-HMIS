@@ -2,21 +2,28 @@
 
 import { formatINR, URGENT_PRIORITIES, type QueuePriority, type QueueState } from '@hmis/shared';
 import { Button } from '@hmis/ui/components/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@hmis/ui/components/dropdown-menu';
 import { cn } from '@hmis/ui/lib/utils';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
 import {
+  ArrowRightLeft,
   BellRing,
   Check,
-  Megaphone,
-  SkipForward,
-  UserX,
-  ArrowRightLeft,
+  Ellipsis,
   Flag,
-  Undo2,
-  Ticket,
   HeartPulse,
+  Megaphone,
   NotebookPen,
+  SkipForward,
+  Ticket,
+  Undo2,
+  UserX,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
@@ -176,7 +183,7 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
     const pending = PENDING.includes(c.queueState);
     const calling = c.queueState === 'with_doctor';
     return (
-      <div className="flex flex-wrap gap-2 sm:pl-16">
+      <div className="flex flex-wrap items-center gap-1.5">
         {canVitals && c.queueState === 'waiting' && (
           <Button
             size="sm"
@@ -217,7 +224,12 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
           />
         )}
         {canCall && pending && (
-          <Button size="sm" disabled={busy} onClick={() => sendIn.mutate({ tokenId: c.tokenId })}>
+          <Button
+            size="sm"
+            variant={canVitals && c.queueState === 'waiting' ? 'outline' : 'default'}
+            disabled={busy}
+            onClick={() => sendIn.mutate({ tokenId: c.tokenId })}
+          >
             <Megaphone aria-hidden />
             {t('sendIn')}
           </Button>
@@ -230,7 +242,7 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
             </Button>
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost"
               disabled={busy}
               onClick={() => recall.mutate({ tokenId: c.tokenId })}
             >
@@ -242,7 +254,7 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
         {canCall && (pending || calling) && (
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost"
             disabled={busy}
             onClick={() => skip.mutate({ tokenId: c.tokenId })}
           >
@@ -262,37 +274,37 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
           </Button>
         )}
         {canManage && (pending || calling) && (
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => setDialogue({ kind: 'transfer', card: c, doctorId: doctor })}
-            >
-              <ArrowRightLeft aria-hidden />
-              {t('transfer')}
-            </Button>
-            {pending && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setDialogue({ kind: 'priority', card: c, doctorId: doctor })}
-              >
-                <Flag aria-hidden />
-                {t('priority')}
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="ghost" disabled={busy} aria-label={t('more')}>
+                <Ellipsis aria-hidden />
+                <span className="sr-only sm:not-sr-only">{t('moreShort')}</span>
               </Button>
-            )}
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => setDialogue({ kind: 'noShow', card: c, doctorId: doctor })}
-            >
-              <UserX aria-hidden />
-              {t('noShow')}
-            </Button>
-          </>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem
+                onSelect={() => setDialogue({ kind: 'transfer', card: c, doctorId: doctor })}
+              >
+                <ArrowRightLeft aria-hidden />
+                {t('transfer')}
+              </DropdownMenuItem>
+              {pending && (
+                <DropdownMenuItem
+                  onSelect={() => setDialogue({ kind: 'priority', card: c, doctorId: doctor })}
+                >
+                  <Flag aria-hidden />
+                  {t('priority')}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                className="text-destructive data-[highlighted]:bg-red-50 [&_svg]:text-destructive"
+                onSelect={() => setDialogue({ kind: 'noShow', card: c, doctorId: doctor })}
+              >
+                <UserX aria-hidden />
+                {t('noShow')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
         {canManage && c.queueState === 'no_show' && (
           <Button
@@ -316,12 +328,12 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
         data-testid={`token-${c.tokenNo}`}
         data-state={c.queueState}
         className={cn(
-          'space-y-3 rounded-xl border bg-card p-3 shadow-card transition-shadow duration-150 hover:shadow-raised',
+          'space-y-2 rounded-xl border bg-card p-3 shadow-card transition-shadow duration-150 hover:shadow-raised',
           urgent && 'border-destructive/50 bg-red-50/60',
           c.queueState === 'with_doctor' && 'border-emerald-600/50 ring-1 ring-emerald-600/20',
         )}
       >
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p
             className={cn(
               'grid size-12 shrink-0 place-items-center rounded-xl text-xl font-bold tabular-nums',
@@ -378,9 +390,9 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
               </span>
             </div>
           </div>
+          <div className="w-full sm:pl-16">{actions(c, doctor)}</div>
         </div>
         {c.stateReason && <p className="text-sm text-muted-foreground sm:pl-16">{c.stateReason}</p>}
-        {actions(c, doctor)}
       </li>
     );
   };

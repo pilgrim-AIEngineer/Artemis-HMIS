@@ -22,7 +22,7 @@ import { PatientHeader, type PatientHeaderFlag } from '@hmis/ui/components/patie
 import { cn } from '@hmis/ui/lib/utils';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
-import { CheckCircle2, Keyboard } from 'lucide-react';
+import { CheckCircle2, Keyboard, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type KeyboardEvent } from 'react';
@@ -78,8 +78,8 @@ const flagLabel = (t: VitalsT, f: Pick<VitalsFlag, 'code' | 'level'>) =>
   t(`flags.${f.code}.${f.level}` as Parameters<VitalsT>[0]);
 
 const toneClass = {
-  amber: 'border-amber-600 bg-amber-50 text-amber-950',
-  red: 'border-destructive bg-red-50 text-red-950',
+  amber: 'border-amber-500 bg-amber-50 text-amber-950 ring-1 ring-amber-500/30',
+  red: 'border-destructive bg-red-50 text-red-950 ring-1 ring-destructive/30',
 } as const;
 
 /** A typed string → number, undefined when blank, NaN when it is not a number. */
@@ -244,7 +244,7 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
     return (
       <div key={f} className="space-y-1">
         <Label htmlFor={`v-${f}`}>{t(`fields.${f}`)}</Label>
-        <div className="flex items-center gap-2">
+        <div className="relative">
           <Input
             id={`v-${f}`}
             ref={(el) => {
@@ -255,13 +255,18 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
             autoComplete="off"
             aria-invalid={!!msg || undefined}
             aria-describedby={msg ? `v-${f}-err` : undefined}
-            className={cn('h-14 text-2xl font-semibold tabular-nums', level && toneClass[level])}
+            className={cn(
+              'h-14 pr-16 text-2xl font-semibold tracking-tight tabular-nums',
+              level && toneClass[level],
+            )}
             data-level={level}
             onFocus={() => setActive(f)}
             onChange={(e) => setText((s) => ({ ...s, [f]: e.target.value }))}
             onKeyDown={onKey(f)}
           />
-          <span className="w-14 text-muted-foreground">{unitOf(f)}</span>
+          <span className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-sm text-muted-foreground">
+            {unitOf(f)}
+          </span>
         </div>
         {msg && (
           <p id={`v-${f}-err`} role="alert" className="text-sm font-medium text-destructive">
@@ -276,8 +281,8 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
     const options = f === 'oedema' ? OEDEMA_GRADES : DIPSTICK_GRADES;
     return (
       <fieldset key={f} className="space-y-1">
-        <legend className="text-base font-medium">{t(`fields.${f}`)}</legend>
-        <div className="flex flex-wrap gap-2">
+        <legend className="mb-1 text-sm font-medium">{t(`fields.${f}`)}</legend>
+        <div className="flex flex-wrap gap-1.5">
           {options.map((o) => (
             <button
               key={o}
@@ -285,10 +290,10 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
               aria-pressed={text[f] === o}
               onClick={() => setText((s) => ({ ...s, [f]: s[f] === o ? '' : o }))}
               className={cn(
-                'min-h-12 min-w-14 rounded-md border px-3 text-lg font-semibold outline-none focus-visible:ring-4 focus-visible:ring-ring/25',
+                'min-h-12 min-w-14 pressable rounded-lg border px-3 text-lg font-semibold shadow-xs outline-none focus-visible:ring-4 focus-visible:ring-ring/25',
                 text[f] === o
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-input bg-card',
+                  ? 'border-primary bg-accent text-accent-foreground ring-1 ring-primary'
+                  : 'border-border-strong bg-card hover:bg-muted',
               )}
             >
               {o === 'none' ? t('grades.none') : GRADE_SYMBOL[o]}
@@ -324,10 +329,10 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
         <section
           aria-live="polite"
           data-testid="vitals-saved"
-          className="space-y-4 rounded-xl border border-money bg-card p-5 shadow-card"
+          className="space-y-4 rounded-2xl border bg-card p-6 shadow-card"
         >
-          <h2 className="flex items-center gap-2 text-2xl font-semibold text-money">
-            <CheckCircle2 aria-hidden className="size-7" />
+          <h2 className="flex items-center gap-3 text-xl font-semibold tracking-tight">
+            <CheckCircle2 aria-hidden className="size-7 text-emerald-600" />
             {t('saved', { no: saved.tokenNo })}
           </h2>
           {saved.flags.length === 0 ? (
@@ -338,7 +343,7 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
                 <li
                   key={f.code}
                   className={cn(
-                    'rounded-md border px-3 py-2 text-lg font-semibold',
+                    'rounded-lg border px-3 py-2 font-semibold',
                     f.level === 'red' ? toneClass.red : toneClass.amber,
                   )}
                 >
@@ -375,15 +380,18 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
         </p>
       )}
       {ctx.current && (
-        <p className="rounded-xl border bg-muted p-3" data-testid="vitals-correction">
+        <p
+          className="rounded-xl bg-indigo-50 px-4 py-3 text-indigo-950 ring-1 ring-indigo-600/20 ring-inset"
+          data-testid="vitals-correction"
+        >
           {t('correction')}
         </p>
       )}
 
       {ctx.allowedGroups.length > 1 && (
         <fieldset className="space-y-1">
-          <legend className="text-base font-medium">{t('formFor')}</legend>
-          <div className="flex flex-wrap gap-2">
+          <legend className="mb-1 text-sm font-medium text-muted-foreground">{t('formFor')}</legend>
+          <div className="inline-flex flex-wrap gap-0.5 rounded-lg bg-muted p-0.5 ring-1 ring-border ring-inset">
             {ctx.allowedGroups.map((g) => (
               <button
                 key={g}
@@ -391,10 +399,10 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
                 aria-pressed={group === g}
                 onClick={() => setGroup(g)}
                 className={cn(
-                  'min-h-12 rounded-md border px-4 text-lg font-semibold outline-none focus-visible:ring-4 focus-visible:ring-ring/25',
+                  'min-h-11 pressable rounded-md px-5 text-base font-semibold outline-none focus-visible:ring-4 focus-visible:ring-ring/25',
                   group === g
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-input bg-card',
+                    ? 'bg-card text-foreground shadow-xs ring-1 ring-border'
+                    : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 {t(`groups.${g}`)}
@@ -408,15 +416,16 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
         <p
           role="status"
           data-testid="alert-raised-bp"
-          className="rounded-xl border border-destructive bg-red-50 p-3 text-lg font-semibold text-red-950"
+          className="flex items-center gap-3 rounded-xl bg-red-50 px-4 py-3 text-lg font-semibold text-red-950 ring-1 ring-red-600/30 ring-inset"
         >
-          ▲ {t('flags.raised_bp_pregnancy.alert')}
+          <TriangleAlert aria-hidden className="size-6 shrink-0 text-destructive" />
+          {t('flags.raised_bp_pregnancy.alert')}
         </p>
       )}
 
       {showHeight && ctx.heightDue && (
         <p
-          className="rounded-xl border border-amber-600 bg-amber-50 p-3 text-amber-950"
+          className="rounded-xl bg-amber-50 px-4 py-3 text-amber-950 ring-1 ring-amber-600/25 ring-inset"
           data-testid="height-prompt"
         >
           {t('heightDue')}
@@ -437,36 +446,43 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
       )}
 
       <form
-        className="grid gap-6 lg:grid-cols-[1fr_20rem]"
+        className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-4">
           {has('bpSys') && (
-            <div className="space-y-1">
-              <p className="text-base font-medium">{t('fields.bp')}</p>
+            <section className="space-y-3 rounded-2xl border bg-card p-5 shadow-card">
+              <h2 className="eyebrow">{t('fields.bp')}</h2>
               <div className="grid grid-cols-2 gap-4">{BP_FIELDS.map((f) => numberInput(f))}</div>
               {flagText('bp')}
-            </div>
+            </section>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
-            {numeric.map((n) => (
-              <div key={n.key} className="space-y-1">
-                {numberInput(n.key, n.flag)}
-                {n.flag && flagText(n.flag)}
-              </div>
-            ))}
-          </div>
+          <section className="rounded-2xl border bg-card p-5 shadow-card">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {numeric.map((n) => (
+                <div key={n.key} className="space-y-1">
+                  {numberInput(n.key, n.flag)}
+                  {n.flag && flagText(n.flag)}
+                </div>
+              ))}
+            </div>
+          </section>
           {GRADE_FIELDS.filter(has).length > 0 && (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <section className="grid gap-5 rounded-2xl border bg-card p-5 shadow-card sm:grid-cols-2">
               {GRADE_FIELDS.filter(has).map(gradeInput)}
-            </div>
+            </section>
           )}
-
           <FormStatus error={error} />
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        </div>
+
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          <div className="grid gap-2 rounded-2xl border bg-card p-4 shadow-card">
+            <Button id="vitals-save" type="submit" size="lg" disabled={!canSave || save.isPending}>
+              {t('save')}
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -476,24 +492,11 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
               <Keyboard aria-hidden />
               {padOn ? t('padHide') : t('padShow')}
             </Button>
-            <div className="flex items-center gap-3">
-              <Button asChild variant="outline">
-                <Link href="/nursing/vitals">{t('cancel')}</Link>
-              </Button>
-              <Button
-                id="vitals-save"
-                type="submit"
-                size="lg"
-                disabled={!canSave || save.isPending}
-              >
-                {t('save')}
-              </Button>
-            </div>
+            <Button asChild variant="ghost">
+              <Link href="/nursing/vitals">{t('cancel')}</Link>
+            </Button>
           </div>
-        </div>
-
-        {padOn && (
-          <div className="lg:sticky lg:top-24 lg:self-start">
+          {padOn && (
             <NumberPad
               allowDecimal={!!active && !NO_DECIMAL.has(active)}
               disabled={!active || (GRADE_FIELDS as readonly string[]).includes(active)}
@@ -507,8 +510,8 @@ export function VitalsForm({ ctx }: { ctx: Context }) {
                 next: t('pad.next'),
               }}
             />
-          </div>
-        )}
+          )}
+        </aside>
       </form>
     </div>
   );

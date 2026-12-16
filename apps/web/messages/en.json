@@ -1679,7 +1679,9 @@
     "enterVitals": "Enter vitals",
     "editVitals": "Correct vitals",
     "enterRx": "Type Rx",
-    "editRx": "Correct Rx"
+    "editRx": "Correct Rx",
+    "more": "More actions",
+    "moreShort": "More"
   },
   "visit": {
     "title": "New visit",
