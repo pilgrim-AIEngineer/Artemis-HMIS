@@ -132,7 +132,7 @@ export function NewUserForm() {
   return (
     <div className="max-w-3xl space-y-5">
       <BackLink />
-      <h1 className="text-3xl font-semibold">{t('titleNew')}</h1>
+      <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('titleNew')}</h1>
       <form
         noValidate
         className="space-y-5"
@@ -219,7 +219,9 @@ export function EditUser({ userId }: { userId: string }) {
     <div className="max-w-4xl space-y-5">
       <BackLink />
       <div>
-        <h1 className="text-3xl font-semibold">{user.fullName}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+          {user.fullName}
+        </h1>
         <p className="font-mono text-muted-foreground">
           {user.username} · {user.isActive ? tu('active') : tu('inactive')}
           {user.isLockedOut && ` · ${tu('lockedOut')}`}

@@ -74,7 +74,9 @@ export function FacilityCloseScreen({ initialDate }: { initialDate?: string }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-3xl font-semibold">{t('facilityTitle')}</h1>
+          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+            {t('facilityTitle')}
+          </h1>
           <p className="text-lg text-muted-foreground">
             {v.lastClosedDate ? t('lastClosed', { date: v.lastClosedDate }) : t('neverClosed')}
           </p>
@@ -98,7 +100,7 @@ export function FacilityCloseScreen({ initialDate }: { initialDate?: string }) {
 
       {v.close && (
         <section
-          className="space-y-3 rounded-xl border border-money p-4"
+          className="space-y-3 rounded-2xl bg-emerald-50 p-5 text-emerald-950 ring-1 ring-emerald-600/25 ring-inset"
           role="status"
           data-testid="facility-closed"
         >

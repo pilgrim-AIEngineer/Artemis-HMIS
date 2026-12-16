@@ -145,7 +145,9 @@ export function ImportReview({ batchId }: { batchId: string }) {
         <Link href="/admin/import" className="text-sm underline">
           {t('review.back')}
         </Link>
-        <h1 className="text-3xl font-semibold">{t('review.title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+          {t('review.title')}
+        </h1>
         <p className="text-lg">
           {b.fileName}{' '}
           <span className="text-muted-foreground">

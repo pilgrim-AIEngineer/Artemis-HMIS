@@ -87,7 +87,7 @@ export function ReportShell({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 print:hidden">
-        <h1 className="text-3xl font-semibold">{title}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{title}</h1>
         <div className="flex flex-wrap gap-3">
           {csv && (
             <Button

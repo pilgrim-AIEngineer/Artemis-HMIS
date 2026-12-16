@@ -164,7 +164,7 @@ export function QueueDisplay({
       data-status={status}
     >
       <header className="mb-6 flex items-baseline justify-between border-b border-slate-700 pb-3">
-        <h1 className="text-3xl font-semibold">
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
           {labels.title.hi} · {labels.title.en}
         </h1>
         <p

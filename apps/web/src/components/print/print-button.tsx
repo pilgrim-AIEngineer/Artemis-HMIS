@@ -63,13 +63,13 @@ export function PrintButton({
   useShortcut('Ctrl+P', start, shortcut);
 
   return (
-    <div className="space-y-1">
+    <div className="inline-flex flex-col gap-1">
       <Button onClick={start} disabled={begin.isPending} variant={variant} size={size}>
         <Printer aria-hidden />
         {label ?? t('print')}
         {shortcut && <ShortcutHint keys="Ctrl+P" />}
       </Button>
-      <FormStatus error={error} />
+      {error && <FormStatus error={error} />}
     </div>
   );
 }

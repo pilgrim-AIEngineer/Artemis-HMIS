@@ -132,9 +132,9 @@ export function DayCloseScreen() {
   if (done) {
     return (
       <div className="space-y-5">
-        <h1 className="text-3xl font-semibold">{t('title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
         <section
-          className="space-y-3 rounded-xl border border-money p-4"
+          className="space-y-3 rounded-2xl bg-emerald-50 p-5 text-emerald-950 ring-1 ring-emerald-600/25 ring-inset"
           role="status"
           data-testid="close-done"
         >
@@ -162,7 +162,7 @@ export function DayCloseScreen() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{t('title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
         <p className="text-lg text-muted-foreground" data-testid="close-period">
           {open.lastClosedAt
             ? t('since', { at: formatDateTime(open.lastClosedAt) })

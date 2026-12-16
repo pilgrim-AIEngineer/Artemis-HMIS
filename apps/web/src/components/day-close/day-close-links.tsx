@@ -7,9 +7,9 @@ export async function DayCloseLinks({ own, facility }: { own: boolean; facility:
   if (!own && !facility) return null;
   const t = await getTranslations('dayClose');
   return (
-    <nav aria-label={t('linksLabel')} className="flex flex-wrap gap-3">
+    <nav aria-label={t('linksLabel')} className="flex flex-wrap gap-2">
       {own && (
-        <Button asChild variant="outline" size="lg">
+        <Button asChild variant="outline">
           <Link href="/billing/day-close" data-testid="link-day-close">
             {t('title')}
           </Link>
@@ -17,12 +17,12 @@ export async function DayCloseLinks({ own, facility }: { own: boolean; facility:
       )}
       {facility && (
         <>
-          <Button asChild variant="outline" size="lg">
+          <Button asChild variant="outline">
             <Link href="/billing/day-close/facility" data-testid="link-facility-close">
               {t('facilityTitle')}
             </Link>
           </Button>
-          <Button asChild variant="outline" size="lg">
+          <Button asChild variant="outline">
             <Link href="/billing/upi-reconciliation" data-testid="link-upi-recon">
               {t('upiTitle')}
             </Link>

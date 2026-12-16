@@ -40,7 +40,9 @@ export function VerificationQueue() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{t('verify.title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+          {t('verify.title')}
+        </h1>
         <p className="text-lg text-muted-foreground">{t('verify.hint')}</p>
       </div>
       <FormStatus error={error} />

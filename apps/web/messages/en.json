@@ -1515,6 +1515,22 @@
         "required": "Read the notice to the patient, then tick this box to register.",
         "whatsapp": "The patient agrees to get prescriptions, bills, reports and reminders on WhatsApp.",
         "whatsappNeedsMobile": "Needs a mobile number."
+      },
+      "preview": {
+        "title": "Patient card",
+        "namePlaceholder": "Name appears here",
+        "checklist": "Before saving",
+        "ready": "All set. Press Save patient.",
+        "stillNeeded": "{count, plural, one {# thing} other {# things}} still needed (see the checklist).",
+        "done": "done",
+        "notDone": "still needed",
+        "items": {
+          "name": "Name",
+          "sex": "Sex",
+          "age": "Age or date of birth",
+          "mobile": "Mobile number (or No mobile)",
+          "consent": "Consent notice heard"
+        }
       }
     },
     "summary": {
@@ -1699,7 +1715,8 @@
     "paid": "{amount} received. Receipt {receipt}.",
     "stillDue": "Still due: {amount}. The token is given when the bill is paid.",
     "printReceipt": "Print receipt",
-    "openBill": "Open bill"
+    "openBill": "Open bill",
+    "pickDoctorForFee": "Pick a doctor to see the fee."
   },
   "display": {
     "title": "Waiting hall queue",
@@ -1883,7 +1900,8 @@
       "title": "Orders from the doctor",
       "add": "{count, plural, one {Add # order to the bill} other {Add # orders to the bill}}",
       "skipped": "{count, plural, one {# order was not added (no rate, or already billed).} other {# orders were not added (no rate, or already billed).}}"
-    }
+    },
+    "deskSummary": "{count, plural, one {# bill} other {# bills}} waiting · {amount} to collect"
   },
   "dayClose": {
     "title": "Day close",

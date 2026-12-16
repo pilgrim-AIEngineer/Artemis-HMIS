@@ -174,7 +174,7 @@ function PrintSettingsForm({
         </Link>
       </Button>
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{t('title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
         <p className="max-w-3xl text-muted-foreground">{t('help')}</p>
       </div>
 

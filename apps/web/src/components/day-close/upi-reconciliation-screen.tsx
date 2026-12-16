@@ -46,7 +46,9 @@ export function UpiReconciliationScreen({ initialDate }: { initialDate: string }
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-3xl font-semibold">{t('upiTitle')}</h1>
+          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+            {t('upiTitle')}
+          </h1>
           <p className="text-lg text-muted-foreground">{t('upiHelp')}</p>
         </div>
         <div className="space-y-1">
@@ -248,7 +250,7 @@ function UpiForm({ date, view }: { date: string; view: View }) {
             rows={5}
             data-testid="upi-paste"
             aria-label={t('pasteTitle')}
-            className="w-full rounded-md border border-input bg-card px-3 py-2 font-mono text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
+            className="w-full rounded-md border border-input bg-card px-3 py-2 font-mono text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/40"
             value={paste}
             placeholder={'412345678901  500.00\n512345678902  1,250.00'}
             onChange={(e) => setPaste(e.target.value)}

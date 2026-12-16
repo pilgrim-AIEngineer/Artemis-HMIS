@@ -15,7 +15,7 @@ import { PatientHeader } from '@hmis/ui/components/patient-header';
 import { Select } from '@hmis/ui/components/select';
 import { cn } from '@hmis/ui/lib/utils';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { IndianRupee, ListChecks, ReceiptText, Ticket } from 'lucide-react';
+import { CircleCheck, IndianRupee, ListChecks, ReceiptText, Ticket } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
@@ -174,35 +174,48 @@ export function VisitForm({ patientId }: { patientId: string }) {
         {header}
         <section
           aria-labelledby="visit-done"
-          className="space-y-4 rounded-xl border border-money p-5"
+          className="space-y-5 rounded-2xl border bg-card p-6 shadow-card"
           data-testid="visit-created"
         >
-          <h1 id="visit-done" className="text-2xl font-semibold">
+          <h1
+            id="visit-done"
+            className="flex items-center gap-3 text-xl font-semibold tracking-tight"
+          >
+            <CircleCheck aria-hidden className="size-7 shrink-0 text-emerald-600" />
             {t('created', { number: created.number })}
           </h1>
           {created.tokenNo !== null ? (
-            <p className="text-6xl font-bold tabular-nums" role="status">
-              <span className="text-2xl font-semibold text-muted-foreground">
+            <p
+              className="inline-flex items-baseline gap-3 rounded-2xl border-2 border-dashed border-primary/40 bg-accent/50 px-6 py-3 text-6xl font-bold text-primary tabular-nums"
+              role="status"
+            >
+              <span className="text-xl font-semibold text-muted-foreground">
                 {t('tokenLabel')}{' '}
               </span>
               {created.tokenNo}
             </p>
           ) : paid ? null : (
-            <p className="text-xl" role="status">
+            <p className="text-lg" role="status">
               {feeMissing ? t('feeMissing') : t('collectThenToken', { amount: formatINR(fee) })}
             </p>
           )}
           {paid && (
             <div className="space-y-2" data-testid="visit-paid">
-              <p className="text-xl font-semibold" role="status">
+              <p
+                className="flex items-center gap-2 text-lg font-semibold text-emerald-800"
+                role="status"
+              >
                 {t('paid', {
                   amount: formatINR(BigInt(paid.totalPaise)),
                   receipt: paid.receiptNumber,
                 })}
               </p>
               {paid.tokenNo !== null ? (
-                <p className="text-6xl font-bold tabular-nums" role="status">
-                  <span className="text-2xl font-semibold text-muted-foreground">
+                <p
+                  className="inline-flex items-baseline gap-3 rounded-2xl border-2 border-dashed border-primary/40 bg-accent/50 px-6 py-3 text-6xl font-bold text-primary tabular-nums"
+                  role="status"
+                >
+                  <span className="text-xl font-semibold text-muted-foreground">
                     {t('tokenLabel')}{' '}
                   </span>
                   {paid.tokenNo}
@@ -220,8 +233,11 @@ export function VisitForm({ patientId }: { patientId: string }) {
             </div>
           )}
           {issue.data && (
-            <p className="text-6xl font-bold tabular-nums" role="status">
-              <span className="text-2xl font-semibold text-muted-foreground">
+            <p
+              className="inline-flex items-baseline gap-3 rounded-2xl border-2 border-dashed border-primary/40 bg-accent/50 px-6 py-3 text-6xl font-bold text-primary tabular-nums"
+              role="status"
+            >
+              <span className="text-xl font-semibold text-muted-foreground">
                 {t('tokenLabel')}{' '}
               </span>
               {issue.data.tokenNo}
@@ -235,7 +251,7 @@ export function VisitForm({ patientId }: { patientId: string }) {
           {(created.printSheet || issue.data?.printSheet) && !paid && (
             <PrintOnMount template="opd-sheet" entityId={created.encounterId} />
           )}
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap items-start gap-3 border-t pt-5">
             <PrintButton
               template="opd-sheet"
               entityId={created.encounterId}
@@ -293,7 +309,7 @@ export function VisitForm({ patientId }: { patientId: string }) {
                 {t('openQueue')}
               </Link>
             </Button>
-            <Button asChild size="lg" autoFocus={!canPay}>
+            <Button asChild size="lg" variant={canPay ? 'ghost' : 'default'} autoFocus={!canPay}>
               <Link href="/reception">{tR('summary.backToSearch')}</Link>
             </Button>
           </div>
@@ -319,149 +335,190 @@ export function VisitForm({ patientId }: { patientId: string }) {
     <div className="space-y-5">
       {header}
       <form
-        className="space-y-5"
+        className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
-        <h1 className="text-3xl font-semibold">{t('title')}</h1>
+        <div className="min-w-0 space-y-6">
+          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+            {t('title')}
+          </h1>
 
-        <fieldset className="space-y-3">
-          <legend className="text-xl font-semibold">{t('doctor')}</legend>
-          {list.length === 0 && <p className="text-muted-foreground">{t('noDoctors')}</p>}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {list.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                aria-pressed={chosen === d.id}
-                onClick={() => {
-                  setDoctorId(d.id);
-                  setVisitType(null);
-                  setError(null);
-                }}
-                className={cn(
-                  'min-h-20 rounded-xl border p-4 text-left outline-none focus-visible:ring-4 focus-visible:ring-ring/25',
-                  chosen === d.id
-                    ? 'border-primary bg-primary/10'
-                    : 'border-input bg-card hover:bg-accent',
-                )}
-              >
-                <span className="block text-xl font-semibold">
-                  {locale === 'hi' && d.displayNameHi ? d.displayNameHi : d.displayName}
-                </span>
-                {d.qualifications && (
-                  <span className="block text-muted-foreground">{d.qualifications}</span>
-                )}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        {chosen && (
-          <>
-            <fieldset className="space-y-3">
-              <legend className="text-xl font-semibold">{t('visitType')}</legend>
-              <div className="flex flex-wrap gap-3">
-                {VISIT_TYPES.map((v) => (
-                  <label
-                    key={v}
+          <fieldset className="space-y-3">
+            <legend className="mb-3 eyebrow">{t('doctor')}</legend>
+            {list.length === 0 && <p className="text-muted-foreground">{t('noDoctors')}</p>}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {list.map((d) => {
+                const name = locale === 'hi' && d.displayNameHi ? d.displayNameHi : d.displayName;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    aria-pressed={chosen === d.id}
+                    onClick={() => {
+                      setDoctorId(d.id);
+                      setVisitType(null);
+                      setError(null);
+                    }}
                     className={cn(
-                      'flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2',
-                      effectiveType === v ? 'border-primary bg-primary/10' : 'border-input',
+                      'flex min-h-20 pressable items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-card outline-none focus-visible:ring-4 focus-visible:ring-ring/25',
+                      chosen === d.id
+                        ? 'border-primary bg-accent/60 ring-1 ring-primary'
+                        : 'hover:border-primary/35 hover:shadow-raised',
                     )}
                   >
-                    <input
-                      type="radio"
-                      name="visitType"
-                      value={v}
-                      className="size-5 accent-[var(--primary)]"
-                      checked={effectiveType === v}
-                      onChange={() => setVisitType(v)}
-                    />
-                    {tQ(`visitTypes.${v}`)}
-                    {p?.suggestedVisitType === v && (
-                      <span className="rounded-full bg-secondary px-2 text-sm">
-                        {t('suggested')}
-                      </span>
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'grid size-11 shrink-0 place-items-center rounded-full text-sm font-semibold',
+                        chosen === d.id
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-primary/10 text-primary',
+                      )}
+                    >
+                      {d.displayName
+                        .replace(/^Dr\.?\s*/i, '')
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((w) => w[0])
+                        .join('')}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-lg font-semibold tracking-tight">{name}</span>
+                      {d.qualifications && (
+                        <span className="block truncate text-sm text-muted-foreground">
+                          {d.qualifications}
+                        </span>
+                      )}
+                    </span>
+                    {chosen === d.id && (
+                      <CircleCheck aria-hidden className="size-6 shrink-0 text-primary" />
                     )}
-                  </label>
-                ))}
-              </div>
-              {followUpLine && <p className="text-muted-foreground">{followUpLine}</p>}
-            </fieldset>
-
-            <section aria-live="polite" className="rounded-xl border bg-card p-4 shadow-card">
-              <p className="text-muted-foreground">{t('fee')}</p>
-              {preview.isPending || !p ? (
-                <div className="mt-1 h-9 w-40 animate-pulse rounded bg-muted" aria-busy="true" />
-              ) : feeMissing ? (
-                <p className="text-xl font-semibold text-destructive">{t('feeNotSet')}</p>
-              ) : (
-                <p className="text-3xl font-bold tabular-nums" data-testid="visit-fee">
-                  {fee === 0n ? t('feeFree') : formatINR(fee)}
-                </p>
-              )}
-              {p?.fee.serviceName && <p className="text-muted-foreground">{p.fee.serviceName}</p>}
-            </section>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="visit-priority">{t('priority')}</Label>
-                <Select
-                  id="visit-priority"
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value as QueuePriority)}
-                >
-                  {QUEUE_PRIORITIES.map((q) => (
-                    <option key={q} value={q}>
-                      {tQ(`priorities.${q}`)}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="visit-complaint">{t('complaint')}</Label>
-                <Input
-                  id="visit-complaint"
-                  value={complaint}
-                  maxLength={200}
-                  onChange={(e) => setComplaint(e.target.value)}
-                />
-              </div>
+                  </button>
+                );
+              })}
             </div>
-          </>
-        )}
+          </fieldset>
 
-        {error && (
-          <div role="alert" className="space-y-3 rounded-xl border border-destructive p-4">
-            <p className="font-medium text-destructive">{error.text}</p>
-            {error.key === 'errors.visit.alreadyToday' && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setAllowRepeat(true);
-                  idempotencyKey.current = crypto.randomUUID();
-                  setError(null);
-                }}
-              >
-                {t('allowRepeat')}
-              </Button>
-            )}
-          </div>
-        )}
-        {allowRepeat && <p className="font-medium">{t('repeatConfirmed')}</p>}
+          {chosen && (
+            <>
+              <fieldset className="space-y-3">
+                <legend className="mb-3 eyebrow">{t('visitType')}</legend>
+                <div className="flex flex-wrap gap-2">
+                  {VISIT_TYPES.map((v) => (
+                    <label
+                      key={v}
+                      className={cn(
+                        'flex min-h-11 pressable cursor-pointer items-center gap-2 rounded-lg border bg-card px-4 py-2 font-medium shadow-xs has-focus-visible:ring-4 has-focus-visible:ring-ring/25',
+                        effectiveType === v
+                          ? 'border-primary bg-accent text-accent-foreground ring-1 ring-primary'
+                          : 'border-border-strong hover:bg-muted',
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="visitType"
+                        value={v}
+                        className="size-4 accent-[var(--primary)]"
+                        checked={effectiveType === v}
+                        onChange={() => setVisitType(v)}
+                      />
+                      {tQ(`visitTypes.${v}`)}
+                      {p?.suggestedVisitType === v && (
+                        <span className="rounded-full bg-emerald-50 px-2 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-600/25 ring-inset">
+                          {t('suggested')}
+                        </span>
+                      )}
+                    </label>
+                  ))}
+                </div>
+                {followUpLine && <p className="text-muted-foreground">{followUpLine}</p>}
+              </fieldset>
 
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" size="lg" disabled={!chosen || !p || create.isPending}>
-            {create.isPending ? t('saving') : t('save')}
-          </Button>
-          <Button asChild variant="outline" size="lg">
-            <Link href={`/reception/patients/${patientId}`}>{t('cancel')}</Link>
-          </Button>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="visit-priority">{t('priority')}</Label>
+                  <Select
+                    id="visit-priority"
+                    value={priority}
+                    onChange={(e) => setPriority(e.target.value as QueuePriority)}
+                  >
+                    {QUEUE_PRIORITIES.map((q) => (
+                      <option key={q} value={q}>
+                        {tQ(`priorities.${q}`)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="visit-complaint">{t('complaint')}</Label>
+                  <Input
+                    id="visit-complaint"
+                    value={complaint}
+                    maxLength={200}
+                    onChange={(e) => setComplaint(e.target.value)}
+                  />
+                </div>
+              </div>
+            </>
+          )}
+
+          {error && (
+            <div
+              role="alert"
+              className="space-y-3 rounded-xl bg-red-50 p-4 ring-1 ring-red-600/25 ring-inset"
+            >
+              <p className="font-medium text-destructive">{error.text}</p>
+              {error.key === 'errors.visit.alreadyToday' && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setAllowRepeat(true);
+                    idempotencyKey.current = crypto.randomUUID();
+                    setError(null);
+                  }}
+                >
+                  {t('allowRepeat')}
+                </Button>
+              )}
+            </div>
+          )}
+          {allowRepeat && <p className="font-medium">{t('repeatConfirmed')}</p>}
         </div>
+
+        <aside className="space-y-3 lg:sticky lg:top-20">
+          <section aria-live="polite" className="rounded-2xl border bg-card p-5 shadow-card">
+            <p className="eyebrow">{t('fee')}</p>
+            {!chosen ? (
+              <p className="mt-2 text-muted-foreground">{t('pickDoctorForFee')}</p>
+            ) : preview.isPending || !p ? (
+              <div className="mt-2 h-10 w-40 animate-pulse rounded-lg bg-muted" aria-busy="true" />
+            ) : feeMissing ? (
+              <p className="mt-1 text-lg font-semibold text-destructive">{t('feeNotSet')}</p>
+            ) : (
+              <p
+                className="mt-1 text-4xl font-bold tracking-tight tabular-nums"
+                data-testid="visit-fee"
+              >
+                {fee === 0n ? t('feeFree') : formatINR(fee)}
+              </p>
+            )}
+            {p?.fee.serviceName && (
+              <p className="mt-1 text-sm text-muted-foreground">{p.fee.serviceName}</p>
+            )}
+            <div className="mt-5 grid gap-2">
+              <Button type="submit" size="lg" disabled={!chosen || !p || create.isPending}>
+                {create.isPending ? t('saving') : t('save')}
+              </Button>
+              <Button asChild variant="ghost">
+                <Link href={`/reception/patients/${patientId}`}>{t('cancel')}</Link>
+              </Button>
+            </div>
+          </section>
+        </aside>
       </form>
     </div>
   );

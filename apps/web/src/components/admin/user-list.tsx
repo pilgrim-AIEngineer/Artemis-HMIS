@@ -46,7 +46,7 @@ export function UserList() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">{t('title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
         <Button asChild>
           <Link href="/admin/users/new">
             <Plus aria-hidden />

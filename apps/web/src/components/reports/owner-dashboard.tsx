@@ -79,7 +79,9 @@ export function OwnerDashboard() {
     <div className="mx-auto max-w-xl space-y-6" data-testid="owner-dashboard">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-semibold">{t('title')}</h1>
+          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+            {t('title')}
+          </h1>
           <p className="text-muted-foreground" data-testid="dashboard-date">
             {formatDate(d.today)}
           </p>

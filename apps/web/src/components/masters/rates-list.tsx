@@ -171,7 +171,9 @@ export function RatesList({ tariffId, tariffName }: { tariffId: string; tariffNa
         </Link>
       </Button>
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{t('rates.title', { tariff: tariffName })}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+          {t('rates.title', { tariff: tariffName })}
+        </h1>
         <p className="max-w-3xl text-muted-foreground">{t('rates.help')}</p>
       </div>
 

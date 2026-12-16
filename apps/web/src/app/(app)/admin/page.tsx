@@ -23,7 +23,7 @@ export default async function AdminHomePage() {
   }));
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-semibold">{tNav('admin')}</h1>
+      <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{tNav('admin')}</h1>
       <TileGrid tiles={tiles} />
     </div>
   );

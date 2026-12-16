@@ -69,7 +69,7 @@ export function PatientSearch({ canCreate }: { canCreate: boolean }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="text-3xl font-semibold">{t('title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
         <div className="flex flex-wrap gap-3">
           <Button asChild variant="outline">
             <Link href="/reception/queue">
@@ -90,10 +90,10 @@ export function PatientSearch({ canCreate }: { canCreate: boolean }) {
       </div>
 
       <div className="space-y-2">
-        <div className="relative max-w-2xl">
+        <div className="relative max-w-3xl">
           <Search
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3 size-6 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
           />
           <Input
             ref={input}
@@ -106,20 +106,26 @@ export function PatientSearch({ canCreate }: { canCreate: boolean }) {
             aria-controls={listId}
             aria-activedescendant={rows[active] ? `${listId}-${rows[active].id}` : undefined}
             placeholder={t('search.placeholder')}
-            className="min-h-14 pl-12 text-xl"
+            className="min-h-14 rounded-xl pl-12 text-lg shadow-sm"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onKeyDown}
           />
         </div>
-        <p className="max-w-3xl text-muted-foreground">{t('search.hint')}</p>
+        <p className="max-w-3xl text-sm text-muted-foreground">{t('search.hint')}</p>
       </div>
 
       <div aria-live="polite">
         {!debounced ? (
-          <p className="max-w-3xl rounded-xl border bg-card p-6 text-lg shadow-card">
-            {t('search.start')}
-          </p>
+          <div className="flex max-w-3xl items-center gap-4 rounded-2xl border border-dashed border-border-strong bg-card/60 p-6">
+            <span
+              aria-hidden
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/8 text-primary ring-1 ring-primary/15 ring-inset"
+            >
+              <Search className="size-5" />
+            </span>
+            <p className="text-muted-foreground">{t('search.start')}</p>
+          </div>
         ) : search.isError ? (
           <p role="alert" className="rounded-xl border border-destructive p-4 text-destructive">
             {t('search.failed')}
@@ -127,13 +133,19 @@ export function PatientSearch({ canCreate }: { canCreate: boolean }) {
         ) : search.isPending ? (
           <div className="space-y-2" aria-busy="true">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-16 animate-pulse rounded-md bg-muted" />
+              <div key={i} className="h-16 animate-pulse rounded-xl bg-muted" />
             ))}
           </div>
         ) : rows.length === 0 ? (
-          <p className="max-w-3xl rounded-xl border bg-card p-6 text-lg shadow-card">
-            {t('search.none')}
-          </p>
+          <div className="flex max-w-3xl items-center gap-4 rounded-2xl border border-dashed border-border-strong bg-card/60 p-6">
+            <span
+              aria-hidden
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground ring-1 ring-border ring-inset"
+            >
+              <UserRoundPlus className="size-5" />
+            </span>
+            <p className="text-muted-foreground">{t('search.none')}</p>
+          </div>
         ) : (
           <div className="space-y-3">
             {family ? (
@@ -155,13 +167,13 @@ export function PatientSearch({ canCreate }: { canCreate: boolean }) {
                 )}
               </div>
             ) : (
-              <p className="text-muted-foreground">{t('search.results', { count: rows.length })}</p>
+              <p className="eyebrow">{t('search.results', { count: rows.length })}</p>
             )}
             <ul
               id={listId}
               role="listbox"
               aria-label={t('search.list')}
-              className="divide-y overflow-hidden rounded-xl border bg-card shadow-card"
+              className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card"
             >
               {rows.map((r, i) => (
                 <li
@@ -172,29 +184,48 @@ export function PatientSearch({ canCreate }: { canCreate: boolean }) {
                   onClick={() => open(r.id)}
                   onMouseMove={() => i !== active && setActive(i)}
                   className={cn(
-                    'grid min-h-16 cursor-pointer grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 md:grid-cols-[2fr_1fr_1.5fr_auto]',
-                    i === active && 'bg-accent outline-2 -outline-offset-2 outline-ring',
+                    'relative grid min-h-16 cursor-pointer grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors duration-100 md:grid-cols-[auto_2fr_1fr_1.5fr_auto]',
+                    i === active &&
+                      'bg-accent/70 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-primary',
                     r.isDeceased && 'text-muted-foreground',
                   )}
                 >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'grid size-10 place-items-center rounded-full text-sm font-semibold',
+                      i === active
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-primary/10 text-primary',
+                    )}
+                  >
+                    {r.fullName
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((w) => w[0]!.toUpperCase())
+                      .join('')}
+                  </span>
                   <div className="min-w-0">
-                    <p className="truncate text-lg font-semibold">
+                    <p className="truncate text-[1.0625rem] font-semibold tracking-tight">
                       {r.fullName}
                       {r.isDeceased && (
-                        <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-sm font-medium">
+                        <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-sm font-medium text-slate-700 ring-1 ring-slate-500/20 ring-inset">
                           {t('search.deceased')}
                         </span>
                       )}
                     </p>
-                    {r.nameHi && <p className="truncate text-muted-foreground">{r.nameHi}</p>}
+                    {r.nameHi && (
+                      <p className="truncate text-sm text-muted-foreground">{r.nameHi}</p>
+                    )}
                   </div>
-                  <p className="text-lg tabular-nums">
+                  <p className="hidden text-[0.9375rem] tabular-nums md:block">
                     {ageText(r.dob)} / {t(`sexShort.${r.sex as 'F' | 'M' | 'O'}`)}
                   </p>
-                  <p className="hidden truncate md:block">
+                  <p className="hidden truncate text-[0.9375rem] text-muted-foreground md:block">
                     {[r.guardianName, r.localityName].filter(Boolean).join(' · ')}
                   </p>
-                  <p className="text-right text-lg font-medium tabular-nums">
+                  <p className="text-right font-semibold tabular-nums">
                     {r.uhid}
                     {r.mobile && (
                       <span className="block text-sm font-normal text-muted-foreground">

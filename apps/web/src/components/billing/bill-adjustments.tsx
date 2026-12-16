@@ -303,7 +303,7 @@ function DiscountForm({
                 <label
                   key={k}
                   className={cn(
-                    'flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 font-semibold focus-within:ring-[3px] focus-within:ring-ring/60',
+                    'flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 font-semibold focus-within:ring-4 focus-within:ring-ring/25',
                     kind === k ? 'border-primary bg-primary/10' : 'border-input bg-card',
                   )}
                 >
@@ -537,7 +537,7 @@ function CancelForm({
             <label
               key={String(p)}
               className={cn(
-                'flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-3 font-semibold focus-within:ring-[3px] focus-within:ring-ring/60',
+                'flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-3 font-semibold focus-within:ring-4 focus-within:ring-ring/25',
                 partial === p ? 'border-primary bg-primary/10' : 'border-input bg-card',
               )}
             >
@@ -586,7 +586,7 @@ function CancelForm({
                   <label
                     key={m}
                     className={cn(
-                      'flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-3 text-lg font-semibold focus-within:ring-[3px] focus-within:ring-ring/60',
+                      'flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-3 text-lg font-semibold focus-within:ring-4 focus-within:ring-ring/25',
                       mode === m ? 'border-money bg-money/10' : 'border-input bg-card',
                     )}
                   >

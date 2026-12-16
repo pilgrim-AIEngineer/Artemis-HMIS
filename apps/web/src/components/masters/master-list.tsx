@@ -127,7 +127,9 @@ export function MasterList({ kind }: { kind: MasterKind }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-3xl font-semibold">{t(`kinds.${kind}.title`)}</h1>
+          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+            {t(`kinds.${kind}.title`)}
+          </h1>
           <p className="max-w-3xl text-muted-foreground">{t(`kinds.${kind}.help`)}</p>
         </div>
         <Button onClick={() => setEditing('new')}>

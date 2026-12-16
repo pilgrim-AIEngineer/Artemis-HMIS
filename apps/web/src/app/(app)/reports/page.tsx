@@ -42,7 +42,7 @@ export default async function Page() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{t('title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
         <p className="text-lg text-muted-foreground">{t('hint')}</p>
       </div>
       <TileGrid tiles={tiles} />

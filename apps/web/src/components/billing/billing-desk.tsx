@@ -4,10 +4,10 @@ import { formatINR } from '@hmis/shared';
 import { Input } from '@hmis/ui/components/input';
 import { cn } from '@hmis/ui/lib/utils';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { ReceiptIndianRupee, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useDebounced } from '@/lib/use-debounced';
 import { useTRPC } from '@/trpc/client';
 import { BillStatusChip } from './bill-screen';
@@ -16,7 +16,7 @@ import { BillStatusChip } from './bill-screen';
  * Billing desk (BIL-01, docs/05 §1.5): bills waiting for money, newest first, with a search box
  * focused on load (UHID, mobile, name or visit number). ↑/↓ move, Enter opens the bill.
  */
-export function BillingDesk() {
+export function BillingDesk({ actions }: { actions?: ReactNode }) {
   const t = useTranslations('billing');
   const locale = useLocale();
   const trpc = useTRPC();
@@ -51,11 +51,27 @@ export function BillingDesk() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-3xl font-semibold">{t('deskTitle')}</h1>
-      <div className="relative max-w-2xl">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+            {t('deskTitle')}
+          </h1>
+          {/* The desk lists at most 50 bills (pendingBills): a fuller list would undercount. */}
+          {!debounced && rows.length > 0 && rows.length < 50 && (
+            <p className="text-muted-foreground tabular-nums" data-testid="desk-summary">
+              {t('deskSummary', {
+                count: rows.length,
+                amount: formatINR(rows.reduce((sum, r) => sum + BigInt(r.balancePaise), 0n)),
+              })}
+            </p>
+          )}
+        </div>
+        {actions}
+      </div>
+      <div className="relative max-w-3xl">
         <Search
           aria-hidden
-          className="pointer-events-none absolute top-1/2 left-3 size-6 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
         />
         <Input
           ref={input}
@@ -67,7 +83,7 @@ export function BillingDesk() {
           aria-controls={listId}
           aria-activedescendant={rows[active] ? `${listId}-${rows[active].id}` : undefined}
           placeholder={t('searchPlaceholder')}
-          className="min-h-14 pl-12 text-xl"
+          className="min-h-14 rounded-xl pl-12 text-lg shadow-sm"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -80,19 +96,27 @@ export function BillingDesk() {
         {pending.isPending ? (
           <div className="space-y-2" aria-busy="true">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-16 animate-pulse rounded-md bg-muted" />
+              <div key={i} className="h-16 animate-pulse rounded-xl bg-muted" />
             ))}
           </div>
         ) : rows.length === 0 ? (
-          <p className="max-w-3xl rounded-xl border bg-card p-6 text-lg shadow-card">
-            {debounced ? t('noMatch') : t('nothingPending')}
-          </p>
+          <div className="flex max-w-3xl items-center gap-4 rounded-2xl border border-dashed border-border-strong bg-card/60 p-6">
+            <span
+              aria-hidden
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20 ring-inset"
+            >
+              <ReceiptIndianRupee className="size-5" />
+            </span>
+            <p className="text-muted-foreground">
+              {debounced ? t('noMatch') : t('nothingPending')}
+            </p>
+          </div>
         ) : (
           <ul
             id={listId}
             role="listbox"
             aria-label={t('pendingList')}
-            className="divide-y overflow-hidden rounded-xl border bg-card shadow-card"
+            className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card"
           >
             {rows.map((r, i) => (
               <li
@@ -103,27 +127,28 @@ export function BillingDesk() {
                 onClick={() => open(r.id)}
                 onMouseMove={() => i !== active && setActive(i)}
                 className={cn(
-                  'grid min-h-16 cursor-pointer grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 md:grid-cols-[2fr_1.5fr_auto_auto]',
-                  i === active && 'bg-accent outline-2 -outline-offset-2 outline-ring',
+                  'relative grid min-h-16 cursor-pointer grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors duration-100 md:grid-cols-[2fr_1.5fr_auto_auto]',
+                  i === active &&
+                    'bg-accent/70 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-primary',
                 )}
               >
                 <div className="min-w-0">
-                  <p className="truncate text-lg font-semibold">
+                  <p className="truncate text-[1.0625rem] font-semibold tracking-tight">
                     {locale === 'hi' && r.patientNameHi ? r.patientNameHi : r.patientName}
                   </p>
-                  <p className="text-muted-foreground tabular-nums">
+                  <p className="text-sm text-muted-foreground tabular-nums">
                     {r.uhid}
                     {r.mobile && ` · ••••${r.mobile.slice(-4)}`}
                   </p>
                 </div>
-                <p className="hidden md:block">
+                <p className="hidden truncate text-[0.9375rem] text-muted-foreground md:block">
                   {r.encounterNumber} · {r.doctorName}
                   {r.tokenNo !== null && ` · ${t('tokenNo', { token: r.tokenNo })}`}
                 </p>
                 <BillStatusChip status={r.status} />
-                <p className="text-right text-xl font-bold tabular-nums">
+                <p className="text-right text-lg font-bold tracking-tight tabular-nums">
                   {formatINR(r.balancePaise)}
-                  <span className="block text-sm font-normal text-muted-foreground">
+                  <span className="block text-xs font-medium tracking-wide text-muted-foreground uppercase">
                     {t('due')}
                   </span>
                 </p>

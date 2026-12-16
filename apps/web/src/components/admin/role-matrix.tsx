@@ -46,7 +46,7 @@ export function RoleMatrix() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-semibold">{t('title')}</h1>
+      <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
       <div className="max-w-md space-y-2">
         <Label htmlFor={selectId}>{t('role')}</Label>
         <select

@@ -37,10 +37,10 @@ export function BillStatusChip({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        'rounded-full border px-3 py-0.5 text-sm font-semibold',
-        status === 'final' && 'border-money text-money',
-        status === 'draft' && 'border-primary text-primary',
-        status === 'cancelled' && 'border-destructive text-destructive',
+        'rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset',
+        status === 'final' && 'bg-emerald-50 text-emerald-800 ring-emerald-600/25',
+        status === 'draft' && 'bg-amber-50 text-amber-900 ring-amber-600/25',
+        status === 'cancelled' && 'bg-red-50 text-red-800 ring-red-600/25',
       )}
     >
       {t(status as 'draft' | 'final' | 'cancelled')}
@@ -143,7 +143,7 @@ export function BillScreen({ billId }: { billId: string }) {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="flex flex-wrap items-center gap-3 text-3xl font-semibold">
+          <h1 className="flex flex-wrap items-center gap-3 text-[1.75rem] leading-tight font-semibold tracking-tight">
             {b.number ? t('billNo', { number: b.number }) : t('draftTitle')}
             <BillStatusChip status={b.status} />
           </h1>
@@ -163,7 +163,7 @@ export function BillScreen({ billId }: { billId: string }) {
       {b.status === 'cancelled' && b.cancelNote && (
         <p
           role="status"
-          className="rounded-xl border border-destructive p-3 text-lg font-medium text-destructive"
+          className="rounded-xl bg-red-50 px-4 py-3 font-medium text-red-900 ring-1 ring-red-600/25 ring-inset"
           data-testid="cancelled-banner"
         >
           {t('adj.cancelledBanner', { note: b.cancelNote })}
@@ -172,12 +172,12 @@ export function BillScreen({ billId }: { billId: string }) {
 
       {cancelled && (
         <section
-          className="space-y-2 rounded-xl border border-money p-4"
+          className="space-y-2 rounded-2xl bg-emerald-50 p-5 text-emerald-950 ring-1 ring-emerald-600/25 ring-inset"
           role="status"
           data-testid="cancel-done"
         >
-          <p className="flex items-center gap-2 text-2xl font-semibold">
-            <CheckCircle2 aria-hidden className="size-7 text-money" />
+          <p className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+            <CheckCircle2 aria-hidden className="size-7 text-emerald-600" />
             {BigInt(cancelled.refundPaise) > 0n
               ? t('adj.doneRefund', {
                   number: cancelled.creditNoteNumber,
@@ -197,12 +197,12 @@ export function BillScreen({ billId }: { billId: string }) {
 
       {paid && (
         <section
-          className="space-y-3 rounded-xl border border-money p-4"
+          className="space-y-3 rounded-2xl bg-emerald-50 p-5 text-emerald-950 ring-1 ring-emerald-600/25 ring-inset"
           role="status"
           data-testid="payment-done"
         >
-          <p className="flex items-center gap-2 text-2xl font-semibold">
-            <CheckCircle2 aria-hidden className="size-7 text-money" />
+          <p className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+            <CheckCircle2 aria-hidden className="size-7 text-emerald-600" />
             {t('paidDone', {
               amount: formatINR(BigInt(paid.totalPaise)),
               receipt: paid.receiptNumber,
@@ -228,21 +228,23 @@ export function BillScreen({ billId }: { billId: string }) {
       )}
 
       <section aria-labelledby="bill-lines" className="space-y-3">
-        <h2 id="bill-lines" className="text-xl font-semibold">
+        <h2 id="bill-lines" className="eyebrow">
           {t('lines')}
         </h2>
         {b.lines.length === 0 ? (
-          <p className="rounded-xl border bg-card p-4 text-lg shadow-card">{t('noLines')}</p>
+          <p className="rounded-2xl border border-dashed border-border-strong bg-card/60 p-6 text-center text-muted-foreground">
+            {t('noLines')}
+          </p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
+          <div className="overflow-x-auto rounded-2xl border bg-card shadow-card">
             <table className="w-full text-base">
-              <thead className="sticky top-0 bg-muted text-left">
+              <thead className="sticky top-0 border-b bg-muted/60 text-left text-sm text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2">{t('cols.item')}</th>
-                  <th className="px-3 py-2 text-right">{t('cols.qty')}</th>
-                  <th className="px-3 py-2 text-right">{t('cols.rate')}</th>
-                  <th className="px-3 py-2 text-right">{t('cols.gst')}</th>
-                  <th className="px-3 py-2 text-right">{t('cols.amount')}</th>
+                  <th className="px-4 py-2.5 font-semibold">{t('cols.item')}</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">{t('cols.qty')}</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">{t('cols.rate')}</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">{t('cols.gst')}</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">{t('cols.amount')}</th>
                   {draft && (
                     <th className="px-3 py-2">
                       <span className="sr-only">{t('cols.actions')}</span>
@@ -250,10 +252,10 @@ export function BillScreen({ billId }: { billId: string }) {
                   )}
                 </tr>
               </thead>
-              <tbody className="[&>tr:nth-child(even)]:bg-muted/40">
+              <tbody className="divide-y [&>tr:hover]:bg-muted/40">
                 {b.lines.map((l) => (
                   <tr key={l.id} data-testid="bill-line">
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-3 font-medium">
                       {name(l)}
                       {l.discountPaise > 0n && (
                         <span
@@ -264,16 +266,16 @@ export function BillScreen({ billId }: { billId: string }) {
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <td className="px-4 py-3 text-right tabular-nums">
                       {l.qty.replace(/\.?0+$/, '')}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <td className="px-4 py-3 text-right tabular-nums">
                       {formatINR(l.unitRatePaise)}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <td className="px-4 py-3 text-right tabular-nums">
                       {l.gstRateBp === 0 ? t('exempt') : `${bpToPercent(l.gstRateBp)}%`}
                     </td>
-                    <td className="px-3 py-2 text-right font-medium tabular-nums">
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums">
                       {formatINR(l.patientSharePaise)}
                     </td>
                     {draft && (
@@ -320,7 +322,7 @@ export function BillScreen({ billId }: { billId: string }) {
 
       <section
         aria-labelledby="bill-totals"
-        className="ml-auto max-w-md space-y-1 rounded-xl border bg-card p-4 text-lg tabular-nums shadow-card"
+        className="ml-auto w-full max-w-md space-y-1.5 rounded-2xl border bg-card p-5 tabular-nums shadow-card"
       >
         <h2 id="bill-totals" className="sr-only">
           {t('totals')}
@@ -345,9 +347,14 @@ export function BillScreen({ billId }: { billId: string }) {
           />
         )}
         <Row label={t('paid')} value={formatINR(b.paidPaise)} testId="bill-paid" />
-        <div className="flex items-baseline justify-between border-t-2 pt-2">
+        <div
+          className={cn(
+            '-mx-5 mt-3 -mb-5 flex items-baseline justify-between rounded-b-2xl border-t px-5 py-4',
+            b.balancePaise > 0n ? 'bg-amber-50/70' : 'bg-emerald-50/70',
+          )}
+        >
           <span className="font-semibold">{t('balance')}</span>
-          <span className="text-3xl font-bold" data-testid="bill-balance">
+          <span className="text-3xl font-bold tracking-tight" data-testid="bill-balance">
             {formatINR(b.balancePaise)}
           </span>
         </div>
@@ -355,7 +362,7 @@ export function BillScreen({ billId }: { billId: string }) {
 
       {b.discounts.length > 0 && (
         <section aria-labelledby="bill-discounts" className="space-y-2">
-          <h2 id="bill-discounts" className="text-xl font-semibold">
+          <h2 id="bill-discounts" className="eyebrow">
             {t('adj.discounts')}
           </h2>
           <ul
@@ -408,67 +415,61 @@ export function BillScreen({ billId }: { billId: string }) {
         </p>
       )}
 
-      <div className="flex flex-wrap justify-end gap-3">
-        {canDiscount && (
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={() => setDiscounting({})}
-            data-testid="discount-open"
-          >
-            <Percent aria-hidden />
-            {t('adj.discountButton')}
-          </Button>
-        )}
-        {canVoid && (
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={() => setVoiding(true)}
-            data-testid="void-open"
-          >
-            <Ban aria-hidden />
-            {t('adj.voidButton')}
-          </Button>
-        )}
-        {canCancel && (
-          <Button
-            variant="destructive"
-            size="lg"
-            onClick={() => {
-              setCancelled(null);
-              setCancelling(true);
-            }}
-            data-testid="cancel-open"
-          >
-            <Ban aria-hidden />
-            {t('adj.cancelButton')}
-          </Button>
-        )}
-        {draft && b.balancePaise === 0n && b.lines.length > 0 && can('billing.bill.finalize') && (
-          <Button
-            size="lg"
-            disabled={finalize.isPending}
-            onClick={() => finalize.mutate({ billId, idempotencyKey: crypto.randomUUID() })}
-          >
-            {t('finalize')}
-          </Button>
-        )}
-        {canPay && (
-          <Button variant="money" size="lg" onClick={() => setPaying(true)} data-testid="collect">
-            <IndianRupee aria-hidden />
-            {t('collect', { amount: formatINR(b.balancePaise) })}
-            <ShortcutHint keys="F8" />
-          </Button>
-        )}
+      <div className="hidden flex-wrap items-center justify-between gap-3 has-[button]:flex">
+        <div className="flex flex-wrap gap-1">
+          {canDiscount && (
+            <Button variant="ghost" onClick={() => setDiscounting({})} data-testid="discount-open">
+              <Percent aria-hidden />
+              {t('adj.discountButton')}
+            </Button>
+          )}
+          {canVoid && (
+            <Button variant="ghost" onClick={() => setVoiding(true)} data-testid="void-open">
+              <Ban aria-hidden />
+              {t('adj.voidButton')}
+            </Button>
+          )}
+          {canCancel && (
+            <Button
+              variant="ghost"
+              className="text-destructive hover:bg-red-50 hover:text-destructive"
+              onClick={() => {
+                setCancelled(null);
+                setCancelling(true);
+              }}
+              data-testid="cancel-open"
+            >
+              <Ban aria-hidden />
+              {t('adj.cancelButton')}
+            </Button>
+          )}
+        </div>
+        <div className="ml-auto flex flex-wrap gap-3">
+          {draft && b.balancePaise === 0n && b.lines.length > 0 && can('billing.bill.finalize') && (
+            <Button
+              size="lg"
+              disabled={finalize.isPending}
+              onClick={() => finalize.mutate({ billId, idempotencyKey: crypto.randomUUID() })}
+            >
+              {t('finalize')}
+            </Button>
+          )}
+          {canPay && (
+            <Button variant="money" size="lg" onClick={() => setPaying(true)} data-testid="collect">
+              <IndianRupee aria-hidden />
+              {t('collect', { amount: formatINR(b.balancePaise) })}
+              <ShortcutHint keys="F8" />
+            </Button>
+          )}
+        </div>
       </div>
 
       {collections.length > 0 && (
         <section aria-labelledby="bill-payments" className="space-y-2">
-          <h2 id="bill-payments" className="text-xl font-semibold">
+          <h2 id="bill-payments" className="eyebrow">
             {t('payments')}
           </h2>
-          <ul className="divide-y rounded-xl border bg-card shadow-card">
+          <ul className="divide-y rounded-2xl border bg-card shadow-card">
             {collections.map((c) => {
               const rows = b.payments.filter((p) => p.collectionId === c.collectionId);
               return (
@@ -520,7 +521,7 @@ export function BillScreen({ billId }: { billId: string }) {
 
       {b.creditNotes.length > 0 && (
         <section aria-labelledby="bill-credit-notes" className="space-y-2">
-          <h2 id="bill-credit-notes" className="text-xl font-semibold">
+          <h2 id="bill-credit-notes" className="eyebrow">
             {t('adj.creditNotes')}
           </h2>
           <ul
