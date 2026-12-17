@@ -44,21 +44,38 @@ export function ReportTable<T>({
 }) {
   if (rows.length === 0) {
     return (
-      <section aria-label={caption} className="space-y-2" data-testid={`${id}-section`}>
-        <h2 className="text-xl font-semibold">{caption}</h2>
-        <p className="rounded-xl border bg-card p-4 text-lg shadow-card">{empty}</p>
+      <section
+        aria-label={caption}
+        className="overflow-hidden rounded-2xl border bg-card shadow-card"
+        data-testid={`${id}-section`}
+      >
+        <h2 className="border-b px-4 py-3 text-lg font-semibold tracking-tight">{caption}</h2>
+        <p className="px-4 py-6 text-center text-muted-foreground">{empty}</p>
       </section>
     );
   }
   return (
-    <section aria-label={caption} className="space-y-2" data-testid={`${id}-section`}>
-      <h2 className="text-xl font-semibold">{caption}</h2>
-      <div className="overflow-x-auto rounded-xl border bg-card shadow-card print:overflow-visible print:border-0">
+    <section
+      aria-label={caption}
+      className="overflow-hidden rounded-2xl border bg-card shadow-card print:overflow-visible print:rounded-none print:border-0 print:shadow-none"
+      data-testid={`${id}-section`}
+    >
+      <h2 className="border-b px-4 py-3 text-lg font-semibold tracking-tight print:border-0 print:px-0">
+        {caption}
+      </h2>
+      <div className="overflow-x-auto print:overflow-visible">
         <table className="w-full text-base print:text-xs" data-testid={id}>
           <thead>
-            <tr className="border-b text-left text-sm text-muted-foreground print:text-xs">
+            <tr className="border-b bg-muted/40 text-left text-sm text-muted-foreground print:bg-transparent print:text-xs">
               {columns.map((c) => (
-                <th key={c.key} scope="col" className={cn('px-3 py-2', c.right && 'text-right')}>
+                <th
+                  key={c.key}
+                  scope="col"
+                  className={cn(
+                    'px-3 py-2 font-medium first:pl-4 last:pr-4',
+                    c.right && 'text-right',
+                  )}
+                >
                   {c.header}
                 </th>
               ))}
@@ -66,9 +83,19 @@ export function ReportTable<T>({
           </thead>
           <tbody>
             {rows.map((r, i) => (
-              <tr key={rowKey(r, i)} className="border-b last:border-0" data-testid={`${id}-row`}>
+              <tr
+                key={rowKey(r, i)}
+                className="border-b last:border-0 hover:bg-muted/30"
+                data-testid={`${id}-row`}
+              >
                 {columns.map((c) => (
-                  <td key={c.key} className={cn('px-3 py-2', c.right && 'text-right tabular-nums')}>
+                  <td
+                    key={c.key}
+                    className={cn(
+                      'px-3 py-2 first:pl-4 last:pr-4',
+                      c.right && 'text-right tabular-nums',
+                    )}
+                  >
                     {c.cell(r)}
                   </td>
                 ))}
@@ -77,9 +104,15 @@ export function ReportTable<T>({
           </tbody>
           {footer && (
             <tfoot>
-              <tr className="border-t-2 font-bold" data-testid={`${id}-total`}>
+              <tr className="border-t bg-muted/40 font-semibold" data-testid={`${id}-total`}>
                 {columns.map((c, i) => (
-                  <td key={c.key} className={cn('px-3 py-2', c.right && 'text-right tabular-nums')}>
+                  <td
+                    key={c.key}
+                    className={cn(
+                      'px-3 py-2.5 first:pl-4 last:pr-4',
+                      c.right && 'text-right tabular-nums',
+                    )}
+                  >
                     {i === 0 ? footer.label : (footer.cells[c.key]?.cell ?? '')}
                   </td>
                 ))}
@@ -125,14 +158,21 @@ export function Tile({
   return (
     <div
       className={cn(
-        'rounded-xl border bg-card p-4 shadow-card',
-        strong && 'border',
-        tone === 'alert' && 'border-destructive',
+        'rounded-2xl border bg-card px-4 py-3.5 shadow-card',
+        strong && 'bg-accent/40',
+        tone === 'alert' && 'border-red-200 bg-red-50/70',
       )}
       data-testid={testId}
     >
-      <p className="text-muted-foreground">{label}</p>
-      <p className="text-3xl font-bold tabular-nums">{value}</p>
+      <p className={cn('eyebrow', tone === 'alert' && 'text-red-800')}>{label}</p>
+      <p
+        className={cn(
+          'mt-1 text-2xl font-semibold tracking-tight tabular-nums sm:text-[1.75rem]',
+          tone === 'alert' && 'text-red-900',
+        )}
+      >
+        {value}
+      </p>
     </div>
   );
 }

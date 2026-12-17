@@ -3091,7 +3091,8 @@
       "netCollection": "शुद्ध कलेक्शन",
       "refundNote": "वसूली {collected}, रिफ़ंड {refunded}।",
       "reversedNote": "{count, plural, one {# रसीद उलटी गई} other {# रसीदें उलटी गईं}} ({amount})। उलटी हुई रसीदें ऊपर की गिनती में नहीं हैं।",
-      "truncated": "सिर्फ़ पहली {count} रसीदें दिखाई गई हैं। सब देखने के लिए छोटी अवधि चुनें। ऊपर के कुल में सभी रसीदें शामिल हैं।"
+      "truncated": "सिर्फ़ पहली {count} रसीदें दिखाई गई हैं। सब देखने के लिए छोटी अवधि चुनें। ऊपर के कुल में सभी रसीदें शामिल हैं।",
+      "noUser": "उपयोगकर्ता दर्ज नहीं"
     },
     "opd": {
       "doctor": "डॉक्टर",
@@ -3197,8 +3198,13 @@
       "monthOpd": "OPD मरीज़",
       "monthRevenue": "वसूली",
       "monthCompare": "पिछले महीने इन्हीं दिनों में: {opd} मरीज़ ({opdChange}), {revenue} ({revenueChange})।",
-      "lastMonthTotal": "पूरा पिछला महीना: {opd} मरीज़, {revenue}।"
-    }
+      "lastMonthTotal": "पूरा पिछला महीना: {opd} मरीज़, {revenue}।",
+      "alertUpiMany": "{count} दिनों का UPI बैंक स्टेटमेंट से मिलाया नहीं गया ({from} – {to})।",
+      "openUpi": "UPI मिलान खोलें",
+      "openDayClose": "दिन का क्लोज़ खोलें",
+      "todayValue": "आज {value}"
+    },
+    "quickLabel": "जल्दी चुनें"
   },
   "import": {
     "title": "डेटा आयात",

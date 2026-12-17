@@ -3091,7 +3091,8 @@
       "netCollection": "Net collection",
       "refundNote": "Collected {collected}, refunded {refunded}.",
       "reversedNote": "{count, plural, one {# receipt was reversed} other {# receipts were reversed}} ({amount}). Reversed receipts are not counted above.",
-      "truncated": "Only the first {count} receipts are listed. Choose a shorter period to see all of them. The totals above include every receipt."
+      "truncated": "Only the first {count} receipts are listed. Choose a shorter period to see all of them. The totals above include every receipt.",
+      "noUser": "User not recorded"
     },
     "opd": {
       "doctor": "Doctor",
@@ -3197,8 +3198,13 @@
       "monthOpd": "OPD visits",
       "monthRevenue": "Collected",
       "monthCompare": "Same days last month: {opd} visits ({opdChange}), {revenue} ({revenueChange}).",
-      "lastMonthTotal": "Whole of last month: {opd} visits, {revenue}."
-    }
+      "lastMonthTotal": "Whole of last month: {opd} visits, {revenue}.",
+      "alertUpiMany": "UPI is not reconciled with the bank statement on {count} days ({from} – {to}).",
+      "openUpi": "Open UPI reconciliation",
+      "openDayClose": "Open the day close",
+      "todayValue": "Today {value}"
+    },
+    "quickLabel": "Quick periods"
   },
   "import": {
     "title": "Import data",
