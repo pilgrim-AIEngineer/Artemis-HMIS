@@ -2551,7 +2551,8 @@
       "done": "Done",
       "doneFor": "Mark {name} as done",
       "skip": "Skip",
-      "skipFor": "Skip {name}"
+      "skipFor": "Skip {name}",
+      "counts": "{overdue} overdue · {due} due · {done} done"
     },
     "state": {
       "upcoming": "Later",
@@ -2617,7 +2618,15 @@
       "placenta_praevia": "Placenta praevia",
       "iugr": "Growth restriction (IUGR)",
       "other": "Other"
-    }
+    },
+    "trimester": {
+      "1": "1st trimester",
+      "2": "2nd trimester",
+      "3": "3rd trimester"
+    },
+    "daysToEdd": "{count, plural, =0 {Due today} one {# day to EDD} other {# days to EDD}}",
+    "daysPastEdd": "{count, plural, one {# day past EDD} other {# days past EDD}}",
+    "overdueCount": "{count, plural, one {# visit overdue} other {# visits overdue}}"
   },
   "paeds": {
     "deskTitle": "Paediatrics: vaccines and growth",
@@ -2656,7 +2665,10 @@
       "waitingFor": "after {code}",
       "record": "Record",
       "recordFor": "Record {name}",
-      "closedTitle": "{count, plural, one {# dose no longer applies} other {# doses no longer apply}}"
+      "closedTitle": "{count, plural, one {# dose no longer applies} other {# doses no longer apply}}",
+      "counts": "{overdue} overdue · {due} due",
+      "laterTitle": "{count, plural, one {Show # later vaccine} other {Show # later vaccines}}",
+      "nothingSoon": "Nothing is due in the next {count} days."
     },
     "col": {
       "vaccine": "Vaccine",
@@ -2788,7 +2800,8 @@
       "lt_neg2": "below −2",
       "gt_pos2": "above +2",
       "gt_pos3": "above +3"
-    }
+    },
+    "childrenOverdue": "{count, plural, one {# child overdue} other {# children overdue}}"
   },
   "timeline": {
     "title": "Patient timeline",

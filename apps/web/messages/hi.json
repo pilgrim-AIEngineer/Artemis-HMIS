@@ -2551,7 +2551,8 @@
       "done": "हो गया",
       "doneFor": "{name} हो गया, चिह्नित करें",
       "skip": "छोड़ें",
-      "skipFor": "{name} छोड़ें"
+      "skipFor": "{name} छोड़ें",
+      "counts": "{overdue} छूटे · {due} बाकी · {done} हो गए"
     },
     "state": {
       "upcoming": "आगे",
@@ -2617,7 +2618,15 @@
       "placenta_praevia": "प्लेसेंटा प्रीविया",
       "iugr": "बच्चे की कम वृद्धि (IUGR)",
       "other": "अन्य"
-    }
+    },
+    "trimester": {
+      "1": "पहली तिमाही",
+      "2": "दूसरी तिमाही",
+      "3": "तीसरी तिमाही"
+    },
+    "daysToEdd": "{count, plural, =0 {आज EDD है} one {EDD में # दिन} other {EDD में # दिन}}",
+    "daysPastEdd": "{count, plural, one {EDD से # दिन ऊपर} other {EDD से # दिन ऊपर}}",
+    "overdueCount": "{count, plural, one {# विज़िट छूटी} other {# विज़िट छूटीं}}"
   },
   "paeds": {
     "deskTitle": "बाल रोग: टीके और वृद्धि",
@@ -2656,7 +2665,10 @@
       "waitingFor": "{code} के बाद",
       "record": "दर्ज करें",
       "recordFor": "{name} दर्ज करें",
-      "closedTitle": "{count, plural, one {# खुराक अब लागू नहीं} other {# खुराकें अब लागू नहीं}}"
+      "closedTitle": "{count, plural, one {# खुराक अब लागू नहीं} other {# खुराकें अब लागू नहीं}}",
+      "counts": "{overdue} छूटे · {due} बाकी",
+      "laterTitle": "{count, plural, one {बाद का # टीका दिखाएँ} other {बाद के # टीके दिखाएँ}}",
+      "nothingSoon": "अगले {count} दिनों में कोई टीका नहीं है।"
     },
     "col": {
       "vaccine": "टीका",
@@ -2788,7 +2800,8 @@
       "lt_neg2": "−2 से नीचे",
       "gt_pos2": "+2 से ऊपर",
       "gt_pos3": "+3 से ऊपर"
-    }
+    },
+    "childrenOverdue": "{count, plural, one {# बच्चे का टीका छूटा} other {# बच्चों के टीके छूटे}}"
   },
   "timeline": {
     "title": "मरीज़ की टाइमलाइन",

@@ -24,13 +24,20 @@ export function PaedsRecord({ patientId, canEdit }: { patientId: string; canEdit
 
   if (card.isError || growth.isError) {
     return (
-      <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
+      <p
+        role="alert"
+        className="rounded-2xl bg-red-50 p-4 text-lg text-red-950 ring-1 ring-red-600/25 ring-inset"
+      >
         {t('loadFailed')}
       </p>
     );
   }
   if (!card.data || !growth.data) {
-    return <p className="text-lg text-muted-foreground">{t('loading')}</p>;
+    return (
+      <div className="h-64 animate-pulse rounded-2xl bg-muted" aria-busy>
+        <span className="sr-only">{t('loading')}</span>
+      </div>
+    );
   }
   const c = card.data;
   const flags: PatientHeaderFlag[] = [];

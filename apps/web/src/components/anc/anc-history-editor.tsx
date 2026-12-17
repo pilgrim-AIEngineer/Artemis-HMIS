@@ -85,7 +85,7 @@ export function HistoryEditor({
       {rows.map((r, i) => (
         <fieldset
           key={i}
-          className="grid grid-cols-2 items-end gap-3 rounded-xl border p-3 md:grid-cols-4 lg:grid-cols-7"
+          className="grid grid-cols-2 items-end gap-3 rounded-xl border bg-card p-4 md:grid-cols-4 lg:grid-cols-7"
           disabled={disabled}
         >
           <legend className="px-1 text-sm font-semibold">{t('history.row', { n: i + 1 })}</legend>
@@ -148,7 +148,8 @@ export function HistoryEditor({
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
+            className="text-destructive hover:text-destructive"
             onClick={() => onChange(rows.filter((_, j) => j !== i))}
             aria-label={t('history.remove', { n: i + 1 })}
           >
@@ -159,7 +160,7 @@ export function HistoryEditor({
       ))}
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         disabled={disabled || rows.length >= 20}
         onClick={() => onChange([...rows, emptyHistoryRow()])}
       >

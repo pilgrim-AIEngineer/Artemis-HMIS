@@ -22,10 +22,10 @@ type Measurement = GrowthOverview['measurements'][number];
 const INDICATORS: readonly GrowthIndicator[] = ['wfa', 'lhfa', 'hcfa', 'wfh'];
 
 const BAND_TONE: Record<string, string> = {
-  lt_neg3: 'border-destructive bg-red-50 text-red-950',
-  lt_neg2: 'border-amber-600 bg-amber-50 text-amber-950',
-  gt_pos2: 'border-amber-600 bg-amber-50 text-amber-950',
-  gt_pos3: 'border-destructive bg-red-50 text-red-950',
+  lt_neg3: 'bg-red-50 text-red-900 ring-red-600/30',
+  lt_neg2: 'bg-amber-50 text-amber-900 ring-amber-600/30',
+  gt_pos2: 'bg-amber-50 text-amber-900 ring-amber-600/30',
+  gt_pos3: 'bg-red-50 text-red-900 ring-red-600/30',
 };
 
 function Z({ m, k }: { m: Measurement; k: GrowthIndicator }) {
@@ -38,8 +38,8 @@ function Z({ m, k }: { m: Measurement; k: GrowthIndicator }) {
     <span
       data-testid={`paeds-z-${k}`}
       className={cn(
-        'inline-block rounded-md border px-2 py-0.5 tabular-nums',
-        bad ? (BAND_TONE[band] ?? '') : 'border-transparent',
+        'inline-block rounded-md px-2 py-0.5 whitespace-nowrap tabular-nums',
+        bad ? cn('ring-1 ring-inset', BAND_TONE[band]) : '',
       )}
     >
       {bad ? '▲ ' : ''}
@@ -133,7 +133,7 @@ export function GrowthSection({ growth, canEdit }: { growth: GrowthOverview; can
     >
       {canEdit && (
         <form
-          className="space-y-3 rounded-xl border border-dashed p-3"
+          className="space-y-3 rounded-xl bg-muted/40 p-4 ring-1 ring-border ring-inset"
           aria-label={t('growth.add')}
           onSubmit={(e) => {
             e.preventDefault();
@@ -177,51 +177,52 @@ export function GrowthSection({ growth, canEdit }: { growth: GrowthOverview; can
           </p>
         </form>
       )}
-      <FormStatus error={error} />
+      <FormStatus error={error} className="empty:hidden" />
 
       {growth.measurements.length === 0 ? (
         <p className="text-muted-foreground" data-testid="paeds-growth-empty">
           {t('growth.none')}
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="-mx-5 overflow-x-auto border-y">
           <table
             className="w-full min-w-[44rem] border-collapse text-base"
             data-testid="paeds-growth-table"
           >
             <thead>
-              <tr className="border-b-2 text-left">
+              <tr className="border-b bg-muted/40 text-left text-sm text-muted-foreground">
                 {(['date', 'weight', 'lengthHeight', 'head'] as const).map((c) => (
-                  <th key={c} scope="col" className="px-2 py-2 font-semibold">
+                  <th key={c} scope="col" className="px-3 py-2 font-medium first:pl-5">
                     {t(`growth.col.${c}`)}
                   </th>
                 ))}
                 {INDICATORS.map((k) => (
-                  <th key={k} scope="col" className="px-2 py-2 font-semibold">
+                  <th key={k} scope="col" className="px-3 py-2 font-medium first:pl-5">
                     {t(`growth.z.${k}`)}
                   </th>
                 ))}
-                {canEdit && <th scope="col" className="px-2 py-2" />}
+                {canEdit && <th scope="col" className="pr-5" />}
               </tr>
             </thead>
             <tbody>
               {growth.measurements.map((m) => (
-                <tr key={m.id} className="border-b" data-date={m.measuredOn}>
-                  <td className="px-2 py-2">{formatDate(m.measuredOn)}</td>
-                  <td className="px-2 py-2 tabular-nums">{m.weightKg ?? '—'}</td>
-                  <td className="px-2 py-2 tabular-nums">{m.lengthHeightCm ?? '—'}</td>
-                  <td className="px-2 py-2 tabular-nums">{m.headCircCm ?? '—'}</td>
+                <tr key={m.id} className="border-b last:border-0" data-date={m.measuredOn}>
+                  <td className="py-2 pr-3 pl-5 whitespace-nowrap">{formatDate(m.measuredOn)}</td>
+                  <td className="px-3 py-2 tabular-nums">{m.weightKg ?? '—'}</td>
+                  <td className="px-3 py-2 tabular-nums">{m.lengthHeightCm ?? '—'}</td>
+                  <td className="px-3 py-2 tabular-nums">{m.headCircCm ?? '—'}</td>
                   {INDICATORS.map((k) => (
-                    <td key={k} className="px-2 py-2">
+                    <td key={k} className="px-3 py-2">
                       <Z m={m} k={k} />
                     </td>
                   ))}
                   {canEdit && (
-                    <td className="px-2 py-2">
+                    <td className="py-1.5 pr-5 text-right">
                       <Button
                         type="button"
                         size="sm"
-                        variant="outline"
+                        variant="ghost"
+                        className="text-muted-foreground hover:text-destructive"
                         onClick={() => setCancelling(m.id)}
                         aria-label={t('growth.cancelFor', { date: formatDate(m.measuredOn) })}
                       >
@@ -243,7 +244,7 @@ export function GrowthSection({ growth, canEdit }: { growth: GrowthOverview; can
       )}
       {cancelling && (
         <form
-          className="flex flex-wrap items-end gap-3 rounded-xl border border-dashed p-3"
+          className="flex flex-wrap items-end gap-3 rounded-xl bg-red-50/60 p-4 ring-1 ring-red-600/20 ring-inset"
           onSubmit={(e) => {
             e.preventDefault();
             cancel.mutate({ id: cancelling, reason });
@@ -258,10 +259,14 @@ export function GrowthSection({ growth, canEdit }: { growth: GrowthOverview; can
               autoFocus
             />
           </div>
-          <Button type="submit" disabled={reason.trim().length < 3 || cancel.isPending}>
+          <Button
+            type="submit"
+            variant="destructive"
+            disabled={reason.trim().length < 3 || cancel.isPending}
+          >
             {t('given.cancelConfirm')}
           </Button>
-          <Button type="button" variant="outline" onClick={() => setCancelling(null)}>
+          <Button type="button" variant="ghost" onClick={() => setCancelling(null)}>
             {t('dialog.cancel')}
           </Button>
         </form>

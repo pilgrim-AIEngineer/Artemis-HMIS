@@ -1,10 +1,10 @@
 'use client';
 
 import { formatDate } from '@hmis/shared';
-import { Button } from '@hmis/ui/components/button';
+import { cn } from '@hmis/ui/lib/utils';
 import { Input } from '@hmis/ui/components/input';
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
-import { Syringe, Search } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -12,6 +12,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useAgeText } from '@/lib/use-age-text';
 import { useDebounced } from '@/lib/use-debounced';
 import { useTRPC } from '@/trpc/client';
+import { Monogram } from '@/components/anc/anc-common';
 import { SignOffBanner } from './paeds-common';
 
 /**
@@ -53,24 +54,26 @@ export function PaedsDesk() {
     }
   };
 
+  const overdue = due.data?.filter((c) => c.daysFromToday < 0).length ?? 0;
+
   return (
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
           {t('deskTitle')}
         </h1>
-        <p className="text-lg text-muted-foreground">{t('deskHint')}</p>
+        <p className="text-muted-foreground">{t('deskHint')}</p>
       </div>
       {rules.data && <SignOffBanner signedOff={rules.data.signedOff} />}
 
       <div className="space-y-2">
-        <label htmlFor="paeds-search" className="text-lg font-medium">
+        <label htmlFor="paeds-search" className="font-medium">
           {t('search')}
         </label>
         <div className="relative">
           <Search
             aria-hidden
-            className="absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground"
+            className="absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
           />
           <Input
             id="paeds-search"
@@ -82,29 +85,38 @@ export function PaedsDesk() {
             }}
             onKeyDown={onKeyDown}
             autoComplete="off"
-            className="h-14 pl-11 text-xl"
+            className="h-14 rounded-xl pl-12 text-lg shadow-card"
             placeholder={t('searchHint')}
           />
         </div>
         {debounced && search.data && rows.length === 0 && (
-          <p className="text-muted-foreground">{t('noPatient')}</p>
+          <p className="rounded-xl border border-dashed bg-card px-4 py-3 text-muted-foreground">
+            {t('noPatient')}
+          </p>
         )}
         {rows.length > 0 && (
-          <ul className="space-y-2" data-testid="paeds-search-results">
+          <ul
+            className="divide-y overflow-hidden rounded-2xl border bg-card shadow-raised"
+            data-testid="paeds-search-results"
+          >
             {rows.map((r, i) => (
               <li key={r.id}>
                 <button
                   type="button"
                   onClick={() => open(r.id)}
                   aria-current={i === active || undefined}
-                  className="flex min-h-14 w-full flex-wrap items-center gap-x-4 rounded-xl border bg-card px-4 py-2 text-left shadow-card outline-none hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring/25 aria-[current]:border-primary"
+                  className="relative flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-muted/50 focus-visible:bg-accent/70 aria-[current]:bg-accent/70 aria-[current]:before:absolute aria-[current]:before:inset-y-0 aria-[current]:before:left-0 aria-[current]:before:w-1 aria-[current]:before:bg-primary"
                 >
-                  <span className="text-xl font-semibold">
-                    {locale === 'hi' && r.nameHi ? r.nameHi : r.fullName}
+                  <Monogram name={r.fullName} tone="sky" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">
+                      {locale === 'hi' && r.nameHi ? r.nameHi : r.fullName}
+                    </span>
+                    <span className="block text-sm text-muted-foreground">
+                      {ageText(r.dob)} · {r.uhid}
+                    </span>
                   </span>
-                  <span className="text-muted-foreground">
-                    {ageText(r.dob)} · {r.uhid}
-                  </span>
+                  <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
                 </button>
               </li>
             ))}
@@ -113,49 +125,90 @@ export function PaedsDesk() {
       </div>
 
       <section aria-labelledby="paeds-due" className="space-y-3">
-        <h2 id="paeds-due" className="text-2xl font-semibold">
-          {t('dueTitle')}
-          {due.data && <span className="ml-2 text-muted-foreground">({due.data.length})</span>}
-        </h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="paeds-due" className="text-xl font-semibold tracking-tight">
+            {t('dueTitle')}
+            {due.data && (
+              <span className="ml-2 rounded-full bg-muted px-2 py-0.5 align-middle text-sm font-medium text-muted-foreground tabular-nums">
+                {due.data.length}
+              </span>
+            )}
+          </h2>
+          {overdue > 0 && (
+            <p className="text-sm font-medium text-red-700">
+              {t('childrenOverdue', { count: overdue })}
+            </p>
+          )}
+        </div>
         {due.isError && (
-          <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
+          <p
+            role="alert"
+            className="rounded-2xl bg-red-50 p-4 text-red-950 ring-1 ring-red-600/25 ring-inset"
+          >
             {t('loadFailed')}
           </p>
         )}
+        {due.isPending && <div className="h-48 animate-pulse rounded-2xl bg-muted" aria-busy />}
         {due.data && due.data.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-lg text-muted-foreground">
+          <p className="rounded-2xl border border-dashed bg-card p-8 text-center text-muted-foreground">
             {t('nobodyDue')}
           </p>
         ) : (
-          <ul className="space-y-3" data-testid="paeds-due-list">
-            {due.data?.map((c) => (
-              <li
-                key={c.patientId}
-                className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card p-4 shadow-card"
-              >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="truncate text-xl font-semibold">{c.name}</p>
-                  <p className="text-muted-foreground">
-                    {c.uhid} · {ageText(c.dob)}
-                  </p>
-                  <p className={c.daysFromToday < 0 ? 'font-semibold text-destructive' : ''}>
-                    {t('nextDue')}: {formatDate(c.nextDueDate)}
-                    {c.daysFromToday < 0
-                      ? ` · ${t('overdueBy', { count: -c.daysFromToday })}`
-                      : c.daysFromToday === 0
-                        ? ` · ${t('dueToday')}`
-                        : ` · ${t('dueIn', { count: c.daysFromToday })}`}
-                  </p>
-                </div>
-                <Button asChild size="lg" variant="outline">
-                  <Link href={`/assistant/paeds/${c.patientId}`}>
-                    <Syringe aria-hidden />
-                    {t('openCard')}
-                  </Link>
-                </Button>
-              </li>
-            ))}
-          </ul>
+          due.data && (
+            <ul
+              className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card"
+              data-testid="paeds-due-list"
+            >
+              {due.data.map((c) => {
+                const late = c.daysFromToday < 0;
+                return (
+                  <li key={c.patientId}>
+                    <Link
+                      href={`/assistant/paeds/${c.patientId}`}
+                      className="group flex items-center gap-4 px-4 py-3.5 outline-none hover:bg-muted/40 focus-visible:bg-accent/70"
+                    >
+                      <Monogram name={c.name} tone="sky" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-lg font-semibold">{c.name}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {ageText(c.dob)} · {c.uhid}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-xs text-muted-foreground">{t('nextDue')}</p>
+                        <p
+                          className={cn('text-sm font-medium tabular-nums', late && 'text-red-700')}
+                        >
+                          {formatDate(c.nextDueDate)}
+                        </p>
+                        <span
+                          className={cn(
+                            'mt-0.5 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset',
+                            late
+                              ? 'bg-red-50 text-red-800 ring-red-600/25'
+                              : c.daysFromToday === 0
+                                ? 'bg-amber-50 text-amber-900 ring-amber-600/30'
+                                : 'bg-card text-muted-foreground ring-border',
+                          )}
+                        >
+                          {late
+                            ? t('overdueBy', { count: -c.daysFromToday })
+                            : c.daysFromToday === 0
+                              ? t('dueToday')
+                              : t('dueIn', { count: c.daysFromToday })}
+                        </span>
+                      </div>
+                      <span className="sr-only">{t('openCard')}</span>
+                      <ChevronRight
+                        aria-hidden
+                        className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                      />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )
         )}
       </section>
     </div>

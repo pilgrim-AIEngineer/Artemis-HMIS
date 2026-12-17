@@ -78,7 +78,10 @@ function WeightSparkline({ series }: { series: PregnancyView['weightSeries'] }) 
   const py = (y: number) => h - 4 - ((y - y0) / Math.max(0.1, y1 - y0)) * (h - 8);
   const gain = (ys[ys.length - 1]! - ys[0]!).toFixed(1);
   return (
-    <figure className="flex items-center gap-3" data-testid="anc-weight-chart">
+    <figure
+      className="flex items-center gap-3 rounded-xl bg-muted/50 py-1 pr-3 pl-2 text-primary"
+      data-testid="anc-weight-chart"
+    >
       <svg
         width={w}
         height={h}
@@ -95,7 +98,9 @@ function WeightSparkline({ series }: { series: PregnancyView['weightSeries'] }) 
           <circle key={p.date} cx={px(p.gaDays)} cy={py(p.weightKg)} r="3" fill="currentColor" />
         ))}
       </svg>
-      <figcaption className="text-sm text-muted-foreground">{t('weightGain', { gain })}</figcaption>
+      <figcaption className="text-sm font-medium text-foreground">
+        {t('weightGain', { gain })}
+      </figcaption>
     </figure>
   );
 }
@@ -170,18 +175,19 @@ export function VisitsSection({ v, canEdit }: { v: PregnancyView; canEdit: boole
     <Section
       id="anc-visits"
       title={t('visits.title')}
+      note={v.visits.length > 0 ? String(v.visits.length) : undefined}
       aside={<WeightSparkline series={v.weightSeries} />}
     >
       {v.visits.length === 0 ? (
         <p className="text-muted-foreground">{t('visits.none')}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="-mx-5 -mt-5 overflow-x-auto">
           <table
             className="w-full min-w-[56rem] border-collapse text-base"
             data-testid="anc-visit-table"
           >
             <thead>
-              <tr className="border-b-2 text-left">
+              <tr className="border-b bg-muted/40 text-left text-sm text-muted-foreground">
                 {(
                   [
                     'date',
@@ -197,53 +203,53 @@ export function VisitsSection({ v, canEdit }: { v: PregnancyView; canEdit: boole
                     'remarks',
                   ] as const
                 ).map((c) => (
-                  <th key={c} scope="col" className="px-2 py-2 font-semibold">
+                  <th key={c} scope="col" className="px-2 py-1.5 font-medium first:pl-5 last:pr-5">
                     {t(`visits.col.${c}`)}
                   </th>
                 ))}
-                {canEdit && <th scope="col" className="px-2 py-2" />}
+                {canEdit && <th scope="col" className="w-14 pr-3" />}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y">
               {v.visits.map((x) => (
-                <tr key={x.id} className="border-b" data-date={x.visitDate}>
-                  <td className="px-2 py-2">{formatDate(x.visitDate)}</td>
-                  <td className="px-2 py-2 tabular-nums">{x.gaLabel}</td>
-                  <td className="px-2 py-2 tabular-nums">{x.weightKg ?? '—'}</td>
-                  <td className="px-2 py-2 tabular-nums">
+                <tr key={x.id} className="hover:bg-muted/30" data-date={x.visitDate}>
+                  <td className="py-1.5 pr-2 pl-5 whitespace-nowrap">{formatDate(x.visitDate)}</td>
+                  <td className="px-2 py-1.5 tabular-nums">{x.gaLabel}</td>
+                  <td className="px-2 py-1.5 tabular-nums">{x.weightKg ?? '—'}</td>
+                  <td className="px-2 py-1.5 tabular-nums">
                     {x.bpSys === null ? '—' : `${x.bpSys}/${x.bpDia}`}
                   </td>
-                  <td className="px-2 py-2 tabular-nums">{x.fundalHeightCm ?? '—'}</td>
-                  <td className="px-2 py-2 tabular-nums">{x.fhr ?? '—'}</td>
-                  <td className="px-2 py-2">
+                  <td className="px-2 py-1.5 tabular-nums">{x.fundalHeightCm ?? '—'}</td>
+                  <td className="px-2 py-1.5 tabular-nums">{x.fhr ?? '—'}</td>
+                  <td className="px-2 py-1.5">
                     {x.presentation ? t(`presentation.${x.presentation as 'cephalic'}`) : '—'}
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="px-2 py-1.5">
                     {x.oedema ? GRADE_SYMBOL[x.oedema as keyof typeof GRADE_SYMBOL] : '—'}
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="px-2 py-1.5">
                     {x.urineProtein
                       ? GRADE_SYMBOL[x.urineProtein as keyof typeof GRADE_SYMBOL]
                       : '—'}
                     {' / '}
                     {x.urineSugar ? GRADE_SYMBOL[x.urineSugar as keyof typeof GRADE_SYMBOL] : '—'}
                   </td>
-                  <td className="px-2 py-2 tabular-nums">{x.hb ?? '—'}</td>
-                  <td className="px-2 py-2">{x.remarks ?? ''}</td>
+                  <td className="px-2 py-1.5 tabular-nums">{x.hb ?? '—'}</td>
+                  <td className="px-2 py-1.5">{x.remarks ?? ''}</td>
                   {canEdit && (
-                    <td className="px-2 py-2">
+                    <td className="py-1 pr-3 text-right">
                       <Button
                         type="button"
-                        variant="outline"
-                        size="sm"
+                        variant="ghost"
+                        size="icon"
                         onClick={() => {
                           setDraft(fromVisit(x));
                           document.getElementById('anc-v-visitDate')?.focus();
                         }}
+                        title={t('visits.editShort')}
                         aria-label={t('visits.edit', { date: formatDate(x.visitDate) })}
                       >
                         <Pencil aria-hidden />
-                        {t('visits.editShort')}
                       </Button>
                     </td>
                   )}
@@ -256,14 +262,14 @@ export function VisitsSection({ v, canEdit }: { v: PregnancyView; canEdit: boole
 
       {canEdit && v.active && (
         <form
-          className="space-y-3 rounded-xl border border-dashed p-3"
+          className="space-y-3 rounded-xl bg-muted/40 p-4 ring-1 ring-border ring-inset"
           aria-label={t('visits.add')}
           onSubmit={(e) => {
             e.preventDefault();
             submit();
           }}
         >
-          <h3 className="text-lg font-semibold">{t('visits.add')}</h3>
+          <h3 className="font-semibold">{t('visits.add')}</h3>
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
               <Label htmlFor="anc-v-visitDate">{t('visits.col.date')}</Label>
@@ -353,8 +359,12 @@ export function VisitsSection({ v, canEdit }: { v: PregnancyView; canEdit: boole
               />
             </div>
           </div>
-          <FormStatus error={error} success={saved ? t('visits.saved') : null} />
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <FormStatus
+              error={error}
+              success={saved ? t('visits.saved') : null}
+              className="mr-auto empty:hidden"
+            />
             <Button type="submit" size="lg" disabled={save.isPending}>
               <Save aria-hidden />
               {t('visits.save')}
