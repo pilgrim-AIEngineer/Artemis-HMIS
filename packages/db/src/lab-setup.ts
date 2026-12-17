@@ -11,6 +11,7 @@ import {
   type LabOption,
   type LabRangeSex,
   type LabResultType,
+  type LabTrimester,
 } from '@hmis/shared';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
@@ -53,7 +54,7 @@ export interface LabRangeView {
   sex: LabRangeSex;
   ageMinDays: number;
   ageMaxDays: number | null;
-  trimester: number | null;
+  trimester: LabTrimester | null;
   low: number | null;
   high: number | null;
   criticalLow: number | null;
@@ -231,7 +232,8 @@ export async function getLabTestSetup(
           sex: r.sex as LabRangeSex,
           ageMinDays: r.ageMinDays,
           ageMaxDays: r.ageMaxDays,
-          trimester: r.trimester,
+          // The table's check constraint keeps it to 1, 2 or 3.
+          trimester: r.trimester as LabTrimester | null,
           low: r.low,
           high: r.high,
           criticalLow: r.criticalLow,
