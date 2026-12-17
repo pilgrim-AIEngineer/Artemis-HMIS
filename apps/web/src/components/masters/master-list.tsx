@@ -203,7 +203,7 @@ export function MasterList({ kind }: { kind: MasterKind }) {
       ) : (
         <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
           <table className="w-full text-left">
-            <thead className="sticky top-0 bg-secondary">
+            <thead className="sticky top-0 z-10 bg-muted text-sm text-muted-foreground">
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
                   {hg.headers.map((h) => {
@@ -216,7 +216,7 @@ export function MasterList({ kind }: { kind: MasterKind }) {
                           dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'
                         }
                         className={cn(
-                          'px-4 py-2 font-semibold',
+                          'px-4 py-1 font-medium',
                           secondaryIds.has(h.column.id) && 'hidden md:table-cell',
                         )}
                       >
@@ -243,9 +243,10 @@ export function MasterList({ kind }: { kind: MasterKind }) {
                   aria-selected={i === active}
                   onDoubleClick={() => setEditing(r.original)}
                   className={cn(
-                    'border-t even:bg-muted/40',
+                    'border-t even:bg-muted/30 hover:bg-muted/50',
                     r.original.status === 'cancelled' && 'text-muted-foreground',
-                    i === active && 'outline-2 -outline-offset-2 outline-ring',
+                    i === active &&
+                      'bg-accent/70 shadow-[inset_3px_0_0_var(--primary)] even:bg-accent/70',
                   )}
                 >
                   {r.getAllCells().map((c) => (

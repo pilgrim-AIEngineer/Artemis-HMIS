@@ -87,7 +87,7 @@ function Control({
           {editor.options.map((o) => (
             <label
               key={o}
-              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 has-[:checked]:border-primary"
+              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-accent/60"
             >
               <input
                 type="radio"
@@ -107,7 +107,7 @@ function Control({
           id={id}
           rows={4}
           maxLength={editor.maxLength ?? undefined}
-          className="w-full rounded-md border border-input bg-card px-3 py-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/40"
+          className="w-full rounded-lg border border-input bg-card px-3 py-2 text-base shadow-xs outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15"
           value={String(draft)}
           aria-describedby={describedBy}
           onChange={(e) => onChange(e.target.value)}
@@ -132,7 +132,7 @@ function Control({
           {editor.options.map((o) => (
             <label
               key={o}
-              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 has-[:checked]:border-primary"
+              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-accent/60"
             >
               <input
                 type="checkbox"
@@ -155,7 +155,7 @@ function Control({
           id={id}
           rows={editor.kind === 'json' ? 8 : 4}
           spellCheck={false}
-          className="w-full rounded-md border border-input bg-card px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/40"
+          className="w-full rounded-lg border border-input bg-card px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15"
           value={String(draft)}
           aria-describedby={describedBy}
           onChange={(e) => onChange(e.target.value)}
@@ -218,7 +218,7 @@ function SettingRow({
 
   return (
     <li
-      className="space-y-3 p-5"
+      className="space-y-3 px-5 py-4"
       data-testid={`setting-${item.key}`}
       onKeyDown={(e) => {
         // Enter saves from single-line fields; textareas keep Enter for new lines.
@@ -237,18 +237,18 @@ function SettingRow({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-1">
-          <Label id={`${id}-label`} htmlFor={id} className="text-lg leading-snug">
+          <Label id={`${id}-label`} htmlFor={id} className="text-base leading-snug font-semibold">
             {label}
           </Label>
-          <p id={hintId} className="max-w-3xl text-muted-foreground">
+          <p id={hintId} className="max-w-3xl text-sm text-muted-foreground">
             {t(`items.${item.key}.hint`)}
           </p>
         </div>
         <span
           className={
             item.isDefault
-              ? 'rounded bg-secondary px-2 py-0.5 text-sm font-medium'
-              : 'rounded border border-primary px-2 py-0.5 text-sm font-medium'
+              ? 'rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-border ring-inset'
+              : 'rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-foreground ring-1 ring-primary/25 ring-inset'
           }
         >
           {item.isDefault ? t('recommended') : t('changed')}
@@ -274,28 +274,35 @@ function SettingRow({
         </FieldMessage>
       )}
       {item.locked ? (
-        <p className="text-muted-foreground">{t('ownerOnlyNote')}</p>
+        <p className="text-sm text-muted-foreground">{t('ownerOnlyNote')}</p>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            disabled={!dirty || !parsed.ok || save.isPending}
-            onClick={() =>
-              parsed.ok && save.mutate({ key: item.key as never, value: parsed.value })
-            }
-          >
-            {t('save')}
-          </Button>
-          {!item.isDefault && (
-            <Button
-              variant="outline"
-              disabled={reset.isPending}
-              onClick={() => reset.mutate({ key: item.key as never })}
-            >
-              {t('reset')}
-            </Button>
-          )}
-          <FormStatus success={done} />
-        </div>
+        (dirty || !item.isDefault || done) && (
+          // Save appears once the value is changed; each setting is saved (and audited) on its own.
+          <div className="flex flex-wrap items-center gap-2">
+            {dirty && (
+              <Button
+                size="sm"
+                disabled={!parsed.ok || save.isPending}
+                onClick={() =>
+                  parsed.ok && save.mutate({ key: item.key as never, value: parsed.value })
+                }
+              >
+                {t('save')}
+              </Button>
+            )}
+            {!item.isDefault && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={reset.isPending}
+                onClick={() => reset.mutate({ key: item.key as never })}
+              >
+                {t('reset')}
+              </Button>
+            )}
+            <FormStatus success={done} className="empty:hidden" />
+          </div>
+        )
       )}
     </li>
   );
@@ -313,6 +320,10 @@ export function SettingsEditor() {
   const q = filter.trim().toLowerCase();
   const shown = (key: string) =>
     !q || t(`items.${key}.label`).toLowerCase().includes(q) || key.toLowerCase().includes(q);
+  const groups = SETTING_GROUPS.map((g) => {
+    const rows = items.filter((i) => i.group === g && shown(i.key));
+    return { g, rows, changed: rows.filter((i) => !i.isDefault).length };
+  }).filter((x) => x.rows.length > 0);
 
   return (
     <div className="space-y-6">
@@ -328,38 +339,72 @@ export function SettingsEditor() {
         <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
         <p className="max-w-3xl text-muted-foreground">{t('help')}</p>
       </div>
-      <div className="max-w-md space-y-2">
-        <Label htmlFor="settings-filter">{t('search')}</Label>
-        <Input
-          id="settings-filter"
-          type="search"
-          autoFocus
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-      </div>
       {list.isPending ? (
-        <div className="h-40 animate-pulse rounded-lg bg-muted" aria-busy="true" />
+        <div className="h-40 animate-pulse rounded-2xl bg-muted" aria-busy="true" />
       ) : (
-        SETTING_GROUPS.map((g) => {
-          const rows = items.filter((i) => i.group === g && shown(i.key));
-          if (rows.length === 0) return null;
-          return (
-            <section key={g} aria-labelledby={`group-${g}`} className="space-y-3">
-              <h2 id={`group-${g}`} className="text-2xl font-semibold">
-                {t(`groups.${g}`)}
-              </h2>
-              <ul className="divide-y rounded-xl border bg-card shadow-card">
-                {rows.map((item) => (
-                  <SettingRow key={item.key} item={item} roleNames={list.data?.roleNames ?? {}} />
-                ))}
-              </ul>
-            </section>
-          );
-        })
-      )}
-      {!list.isPending && items.every((i) => !shown(i.key)) && (
-        <p className="rounded-xl border bg-card p-6 text-lg shadow-card">{t('noMatch')}</p>
+        <div className="grid items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
+          <nav
+            aria-label={t('sections')}
+            className="hidden overflow-hidden rounded-2xl border bg-card shadow-card lg:sticky lg:top-20 lg:block"
+          >
+            <ul className="max-h-[calc(100vh-7rem)] overflow-y-auto py-1">
+              {groups.map(({ g, rows, changed }) => (
+                <li key={g}>
+                  <a
+                    href={`#group-${g}`}
+                    className="flex min-h-10 items-center justify-between gap-2 px-4 py-1.5 text-sm outline-none hover:bg-muted/50 focus-visible:bg-accent/70"
+                  >
+                    <span className="truncate">{t(`groups.${g}`)}</span>
+                    <span
+                      className={
+                        changed > 0
+                          ? 'rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-foreground tabular-nums'
+                          : 'text-xs text-muted-foreground tabular-nums'
+                      }
+                      title={changed > 0 ? t('changedCount', { count: changed }) : undefined}
+                    >
+                      {changed > 0 ? changed : rows.length}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="min-w-0 space-y-6">
+            <div className="max-w-md space-y-2">
+              <Label htmlFor="settings-filter">{t('search')}</Label>
+              <Input
+                id="settings-filter"
+                type="search"
+                autoFocus
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+            </div>
+            {groups.map(({ g, rows }) => (
+              <section
+                key={g}
+                aria-labelledby={`group-${g}`}
+                className="scroll-mt-24 overflow-hidden rounded-2xl border bg-card shadow-card"
+              >
+                <h2
+                  id={`group-${g}`}
+                  className="scroll-mt-24 border-b bg-muted/40 px-5 py-3 text-lg font-semibold tracking-tight"
+                >
+                  {t(`groups.${g}`)}
+                </h2>
+                <ul className="divide-y">
+                  {rows.map((item) => (
+                    <SettingRow key={item.key} item={item} roleNames={list.data?.roleNames ?? {}} />
+                  ))}
+                </ul>
+              </section>
+            ))}
+            {groups.length === 0 && (
+              <p className="rounded-2xl border bg-card p-6 text-lg shadow-card">{t('noMatch')}</p>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
