@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSession } from '@/components/auth/session-provider';
 import { PrintButton } from '@/components/print/print-button';
 import { PrintOnMount } from '@/components/print/print-on-mount';
@@ -68,7 +68,17 @@ const stateTone: Record<QueueState, string> = {
  * adds the one-doctor picker and the big "Call next" for a doctor-room tablet. The server checks
  * every action again; the buttons shown here follow the session's permissions only for tidiness.
  */
-export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
+export function QueueBoard({
+  mode,
+  ownDoctorId,
+  headerActions,
+}: {
+  mode: 'desk' | 'room';
+  /** The signed-in user's own doctor profile: a doctor opens on their own column. */
+  ownDoctorId?: string | null;
+  /** Extra controls beside the title (the doctor's "Check typed prescriptions"). */
+  headerActions?: ReactNode;
+}) {
   const t = useTranslations('queue');
   const errorText = useErrorText();
   const ageText = useAgeText();
@@ -89,7 +99,8 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
 
   // The doctor last chosen on this workstation; read only once the board has loaded (client only).
   const [picked, setPicked] = useState<string | null>(null);
-  const doctorId = picked ?? (board.data ? window.localStorage.getItem(DOCTOR_KEY) : null) ?? 'all';
+  const doctorId =
+    picked ?? (board.data ? window.localStorage.getItem(DOCTOR_KEY) : null) ?? ownDoctorId ?? 'all';
   const chooseDoctor = (id: string) => {
     setPicked(id);
     window.localStorage.setItem(DOCTOR_KEY, id);
@@ -403,25 +414,28 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
         <h1 className="text-2xl font-semibold tracking-tight">
           {mode === 'room' ? t('roomTitle') : t('deskTitle')}
         </h1>
-        <p
-          className={cn(
-            'inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset',
-            live
-              ? 'bg-emerald-50 text-emerald-800 ring-emerald-600/25'
-              : 'bg-muted text-muted-foreground ring-border',
-          )}
-          role="status"
-          data-testid="live-status"
-        >
-          <span
-            aria-hidden
+        <div className="flex flex-wrap items-center gap-3">
+          <p
             className={cn(
-              'size-2 rounded-full',
-              live ? 'animate-pulse bg-emerald-500' : 'bg-muted-foreground/50',
+              'inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset',
+              live
+                ? 'bg-emerald-50 text-emerald-800 ring-emerald-600/25'
+                : 'bg-muted text-muted-foreground ring-border',
             )}
-          />
-          {live ? t('live') : t('polling')}
-        </p>
+            role="status"
+            data-testid="live-status"
+          >
+            <span
+              aria-hidden
+              className={cn(
+                'size-2 rounded-full',
+                live ? 'animate-pulse bg-emerald-500' : 'bg-muted-foreground/50',
+              )}
+            />
+            {live ? t('live') : t('polling')}
+          </p>
+          {headerActions}
+        </div>
       </div>
 
       {mode === 'room' && (
@@ -514,7 +528,13 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
         </section>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
+      <div
+        className={cn(
+          'grid gap-5',
+          // One doctor in the room: her column takes the width and its cards sit two abreast.
+          !singleDoctor && 'lg:grid-cols-2 2xl:grid-cols-3',
+        )}
+      >
         {columns.map((col) => {
           const waiting = col.active.filter((x) => PENDING.includes(x.queueState)).length;
           return (
@@ -566,12 +586,47 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
                 </p>
               ) : (
                 <ul
-                  className="space-y-2"
+                  className={cn(
+                    singleDoctor ? 'grid items-start gap-2 lg:grid-cols-2' : 'space-y-2',
+                  )}
                   aria-label={t('queueOf', { name: doctorName(col.doctor) })}
                 >
-                  {col.active.map((c) => (
-                    <Fragment key={c.tokenId}>{tokenCard(c, col.doctor.id)}</Fragment>
-                  ))}
+                  {mode === 'room'
+                    ? // In the room: who is in now, then who is next, then who still needs the Rx typed.
+                      (
+                        [
+                          [
+                            'withDoctorNow',
+                            col.active.filter((x) => x.queueState === 'with_doctor'),
+                          ],
+                          ['upNext', col.active.filter((x) => PENDING.includes(x.queueState))],
+                          [
+                            'afterConsult',
+                            col.active.filter(
+                              (x) =>
+                                x.queueState !== 'with_doctor' && !PENDING.includes(x.queueState),
+                            ),
+                          ],
+                        ] as const
+                      )
+                        .filter(([, cards]) => cards.length > 0)
+                        .map(([group, cards]) => (
+                          <Fragment key={group}>
+                            <li
+                              aria-hidden
+                              className="col-span-full flex items-center justify-between px-1 pt-2 eyebrow first:pt-0"
+                            >
+                              <span>{t(`group.${group}`)}</span>
+                              <span className="tabular-nums">{cards.length}</span>
+                            </li>
+                            {cards.map((c) => (
+                              <Fragment key={c.tokenId}>{tokenCard(c, col.doctor.id)}</Fragment>
+                            ))}
+                          </Fragment>
+                        ))
+                    : col.active.map((c) => (
+                        <Fragment key={c.tokenId}>{tokenCard(c, col.doctor.id)}</Fragment>
+                      ))}
                 </ul>
               )}
               {col.finished.length > 0 && (

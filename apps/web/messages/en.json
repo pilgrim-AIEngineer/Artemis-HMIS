@@ -1775,7 +1775,12 @@
     "enterRx": "Type Rx",
     "editRx": "Correct Rx",
     "more": "More actions",
-    "moreShort": "More"
+    "moreShort": "More",
+    "group": {
+      "withDoctorNow": "With the doctor now",
+      "upNext": "Waiting",
+      "afterConsult": "Seen: Rx to type or close"
+    }
   },
   "visit": {
     "title": "New visit",
@@ -2451,7 +2456,15 @@
       "typedBy": "typed by {name}",
       "noPhoto": "No photo attached.",
       "verify": "Verify",
-      "correctHint": "If something is wrong, tell the assistant: a correction is saved as a new version and comes back here."
+      "correctHint": "If something is wrong, tell the assistant: a correction is saved as a new version and comes back here.",
+      "toCheck": "{count, plural, one {# to check} other {# to check}}",
+      "medicines": "{count, plural, one {# medicine} other {# medicines}}",
+      "warnings": "{count, plural, one {# warning} other {# warnings}}",
+      "position": "{n} of {total}",
+      "openPhoto": "Open full size",
+      "verifyNext": "Verify and open the next",
+      "allDone": "{count, plural, one {Checked. Nothing else is waiting.} other {All # checked. Nothing else is waiting.}}",
+      "listLabel": "Prescriptions to check"
     },
     "tpl": {
       "apply": "Apply set",

@@ -1775,7 +1775,12 @@
     "enterRx": "पर्चा टाइप करें",
     "editRx": "पर्चा ठीक करें",
     "more": "और विकल्प",
-    "moreShort": "और"
+    "moreShort": "और",
+    "group": {
+      "withDoctorNow": "अभी डॉक्टर के पास",
+      "upNext": "इंतज़ार में",
+      "afterConsult": "देखे गए: पर्चा टाइप करना या बंद करना"
+    }
   },
   "visit": {
     "title": "नई विज़िट",
@@ -2451,7 +2456,15 @@
       "typedBy": "{name} ने टाइप किया",
       "noPhoto": "फ़ोटो नहीं लगी।",
       "verify": "सही है",
-      "correctHint": "कुछ गलत हो तो सहायक को बताएँ: सुधार नए संस्करण के रूप में सेव होकर यहाँ फिर आएगा।"
+      "correctHint": "कुछ गलत हो तो सहायक को बताएँ: सुधार नए संस्करण के रूप में सेव होकर यहाँ फिर आएगा।",
+      "toCheck": "{count, plural, other {# जाँचने हैं}}",
+      "medicines": "{count, plural, one {# दवा} other {# दवाएँ}}",
+      "warnings": "{count, plural, one {# चेतावनी} other {# चेतावनियाँ}}",
+      "position": "{total} में से {n}",
+      "openPhoto": "पूरे आकार में खोलें",
+      "verifyNext": "सही है, अगला खोलें",
+      "allDone": "{count, plural, one {जाँच हो गई। और कुछ बाकी नहीं।} other {सभी # जाँच लिए। और कुछ बाकी नहीं।}}",
+      "listLabel": "जाँचने वाले पर्चे"
     },
     "tpl": {
       "apply": "सेट लगाएँ",

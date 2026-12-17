@@ -19,6 +19,8 @@ export const E2E_USERS = {
   // A cashier nobody else uses: its counter starts empty, so the day-close figures are exact (flow 5).
   counter: { username: 'e2e_counter', fullName: 'E2E Counter', pin: '7531', roles: ['cashier'] },
   admin: { username: 'e2e_admin', fullName: 'E2E Admin', pin: '1357', roles: ['admin'] },
+  // Linked to Dr. Sunita Verma's doctor profile: her verification queue (OPD-02, docs/11 §2.7).
+  doctor: { username: 'e2e_doctor', fullName: 'E2E Doctor', pin: '8642', roles: ['doctor'] },
   // Holds queue.display.manage (the waiting-room TV link); admins do not by default.
   owner: { username: 'e2e_owner', fullName: 'E2E Owner', pin: '3691', roles: ['owner'] },
 } as const;
