@@ -28,11 +28,11 @@ export function AppHeader({ navLabels }: { navLabels: NavLabels }) {
   const { me, lock, switchUser } = useSession();
   return (
     <header className="sticky top-0 z-30 border-b bg-card/90 backdrop-blur supports-[backdrop-filter]:bg-card/75 print:hidden">
-      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 sm:px-6 lg:px-8">
+      <div className="flex w-full flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2 sm:px-6 lg:flex-nowrap lg:px-8">
         <Link
           href="/"
           aria-label={t('home')}
-          className="flex min-h-11 pressable items-center gap-2.5 rounded-lg pr-1 outline-none focus-visible:ring-4 focus-visible:ring-ring/25"
+          className="flex min-h-11 shrink-0 pressable items-center gap-2.5 rounded-lg pr-1 outline-none focus-visible:ring-4 focus-visible:ring-ring/25"
         >
           <span
             aria-hidden
@@ -45,7 +45,7 @@ export function AppHeader({ navLabels }: { navLabels: NavLabels }) {
 
         <AppNav labels={navLabels} />
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2 lg:shrink-0">
           <LocaleSwitcher signedIn />
           <span aria-hidden className="mx-1 hidden h-6 w-px bg-border sm:block" />
           <Link
@@ -62,7 +62,7 @@ export function AppHeader({ navLabels }: { navLabels: NavLabels }) {
             </span>
             <span className="flex min-w-0 flex-col leading-tight">
               <span
-                className="max-w-40 truncate text-sm font-semibold sm:max-w-56"
+                className="max-w-40 truncate text-sm font-semibold sm:max-w-48"
                 data-testid="current-user"
               >
                 {me.fullName}
@@ -81,9 +81,9 @@ export function AppHeader({ navLabels }: { navLabels: NavLabels }) {
               </span>
             </span>
           </Link>
-          <Button variant="ghost" onClick={lock}>
+          <Button variant="ghost" onClick={lock} title={t('lock')} className="px-3 2xl:px-4">
             <Lock aria-hidden />
-            {t('lock')}
+            <span className="sr-only 2xl:not-sr-only">{t('lock')}</span>
           </Button>
           <Button variant="outline" onClick={switchUser}>
             <UserRoundCog aria-hidden />

@@ -1331,7 +1331,8 @@
       "usg": "Ultrasound",
       "reports": "Reports",
       "admin": "Administration"
-    }
+    },
+    "more": "More"
   },
   "groups": {
     "comingSoon": "The screens for this work area arrive in the next releases.",
