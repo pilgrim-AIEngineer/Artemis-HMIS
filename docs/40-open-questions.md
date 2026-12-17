@@ -10,7 +10,6 @@ Answered on 23-Oct-2026: USG and MTP are in-house; pharmacy and lab are in-house
 | 2 | Does the hospital have a GSTIN (for taxable lines like room rent > ₹5,000 and pharmacy)? | Invoice format | Assume yes |
 | 3 | Is Form F currently filed on the UP online portal or on paper? Exact format the district uses? | `13` | Build official form; add export once format known |
 | 4 | How many MTP-certified doctors; which MTP services (medical/surgical) and gestation range? | `14` | Configurable |
-| 5 | Who verifies lab reports (in-house pathologist or visiting/remote)? | `16` | Remote verification supported |
 | 6 | Exact consultation fees, follow-up validity days and free follow-up counts per doctor | `10`, `12` | Setting defaults 7 days, 1 free follow-up |
 | 7 | Package list with inclusions/exclusions and rates by room category | `12` | Seeds without rates |
 | 8 | Bed-day rule (midnight vs 24 h) and checkout time | `12`, `17` | Midnight |
@@ -28,6 +27,16 @@ Answered on 23-Oct-2026: USG and MTP are in-house; pharmacy and lab are in-house
 | 20 | Hospital brand name/logo/colours for prints and UI accent | `05` | Neutral |
 | 21 | Who at the hospital is the day-to-day decision maker for software questions? | process | Owner |
 | 22 | Our product's commercial name (replace "HMIS (working name)") | branding | — |
+
+## Answered by the owner on 17-Dec-2026 (Lab module, `16`)
+
+| # | Question | Answer | Effect |
+| --- | --- | --- | --- |
+| 5 | Who verifies lab reports? | **In-house pathologist** | Reports are released only after the pathologist verifies them; nothing unverified is printed for a patient |
+| L-1 | Barcode label printer for sample tubes? | **None for now; tubes are labelled by hand** | Collection shows a short sample number in large type for the tech to write on the tube; label printing stays available behind a setting for when a printer is bought |
+| L-2 | When may a sample be collected? | **After the bill is paid, except emergencies** | OPD samples need a paid bill; emergency, labour-room and IPD samples may be collected first and billed later |
+| L-3 | Send lab reports on WhatsApp? | **No** | Reports are printed only; WhatsApp sending stays off by setting |
+| L-4 | Which tests are outsourced? | **Cultures only (urine culture and sensitivity)**; all other tests in-house | Only culture tests carry the outsourced flag by default; partner lab name still to be given |
 
 ## Decided by Hermes on Sumit's behalf (delegation 25 Oct – 1 Nov 2026)
 
