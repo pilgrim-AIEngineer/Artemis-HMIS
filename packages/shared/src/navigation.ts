@@ -68,7 +68,7 @@ export const ROUTE_GROUP_DEFS: Record<RouteGroup, RouteGroupDef> = {
   lab: {
     group: 'lab',
     href: '/lab',
-    anyOf: ['lab.sample.collect', 'lab.result.enter', 'lab.result.verify'],
+    anyOf: ['lab.sample.collect', 'lab.result.enter', 'lab.result.verify', 'lab.master.manage'],
   },
   usg: {
     group: 'usg',

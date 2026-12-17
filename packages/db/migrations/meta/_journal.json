@@ -260,6 +260,20 @@
       "when": 1797149545215,
       "tag": "0036_rx_templates_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797506968004,
+      "tag": "0037_lab_setup",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797506970091,
+      "tag": "0038_lab_setup_audit",
+      "breakpoints": true
     }
   ]
 }

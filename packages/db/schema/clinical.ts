@@ -40,6 +40,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { billLine } from './billing';
+import { labPanel } from './lab';
 import { auditColumns, cancelChecks, cancelColumns, idColumn, sqlIn } from './columns';
 import { doctorProfile, drug, labTest, service, usgProcedure } from './masters';
 import { patient } from './patient';
@@ -189,8 +190,7 @@ export const clinicalOrder = pgTable(
     /** The billing service; null only for admission advice (no charge of its own). */
     serviceId: uuid().references(() => service.id),
     labTestId: uuid().references(() => labTest.id),
-    /** `lab_panel` arrives with LAB-01; no FK until then. */
-    labPanelId: uuid(),
+    labPanelId: uuid().references(() => labPanel.id),
     usgProcedureId: uuid().references(() => usgProcedure.id),
     priority: text().notNull().default('routine'),
     notes: text(),

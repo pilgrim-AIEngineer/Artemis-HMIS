@@ -64,6 +64,7 @@ export const PERMISSIONS = [
   'lab.sample.collect',
   'lab.result.enter',
   'lab.result.verify',
+  'lab.master.manage',
   'ipd.admit',
   'ipd.transfer',
   'ipd.discharge',

@@ -20,6 +20,7 @@ export * from './billing-adjustments';
 export * from './vitals';
 export * from './rx';
 export * from './rx-templates';
+export * from './lab-setup';
 export * from './anc';
 export * from './paeds';
 export * from './consent';

@@ -21,6 +21,7 @@ import { seedImmunisationSchedule } from '../src/paeds';
 import { ensureNumberSeriesRows } from '../src/number-series';
 import type { Tx } from '../src/tx';
 import { DEPARTMENTS } from './data/departments';
+import { seedLabSetup } from './lab';
 import { STARTER_DRUGS } from './data/drugs';
 import { LAB_TESTS } from './data/lab-tests';
 import { REASON_CODES } from './data/reasons';
@@ -310,6 +311,11 @@ export async function seedMasters(
 
   // Draft IAP / UIP immunisation schedules (docs/33 §5); the paediatrician edits and signs them off (OPD-06).
   count('immunisation_schedule', await seedImmunisationSchedule(tx, facilityId));
+
+  // Lab result lines and panels (LAB-01, docs/33 §6); units and ranges are the pathologist's.
+  const lab = await seedLabSetup(tx, facilityId);
+  count('lab_parameter', lab.lab_parameter);
+  count('lab_panel', lab.lab_panel);
 
   return { inserted, defaultTariffId, selfPayerId };
 }

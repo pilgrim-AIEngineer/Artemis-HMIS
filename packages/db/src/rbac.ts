@@ -97,7 +97,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     'rx.view',
   ],
   lab_tech: ['lab.sample.collect', 'lab.result.enter'],
-  pathologist: ['lab.sample.collect', 'lab.result.enter', 'lab.result.verify'],
+  pathologist: ['lab.sample.collect', 'lab.result.enter', 'lab.result.verify', 'lab.master.manage'],
   usg_doctor: [...byPrefix('usg.'), ...byPrefix('pcpndt.')],
   usg_assistant: ['usg.report.edit', 'pcpndt.formf.edit'],
   mtp_doctor: [...PERMISSIONS.filter((p) => p.startsWith('mtp.')), 'patient.view.restricted'],

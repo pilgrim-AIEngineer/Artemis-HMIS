@@ -6,6 +6,7 @@ import { billingRouter } from './routers/billing';
 import { dayCloseRouter } from './routers/billing/day-close';
 import { healthRouter } from './routers/health';
 import { importerRouter } from './routers/importer';
+import { labSetupRouter } from './routers/lab';
 import { mastersRouter } from './routers/masters';
 import { paedsRouter } from './routers/paeds';
 import { patientsRouter } from './routers/patients';
@@ -37,6 +38,7 @@ export const appRouter = router({
   dayClose: dayCloseRouter,
   reports: reportsRouter,
   importer: importerRouter,
+  labSetup: labSetupRouter,
 });
 
 export type AppRouter = typeof appRouter;

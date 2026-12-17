@@ -21,6 +21,13 @@ export const E2E_USERS = {
   admin: { username: 'e2e_admin', fullName: 'E2E Admin', pin: '1357', roles: ['admin'] },
   // Linked to Dr. Sunita Verma's doctor profile: her verification queue (OPD-02, docs/11 §2.7).
   doctor: { username: 'e2e_doctor', fullName: 'E2E Doctor', pin: '8642', roles: ['doctor'] },
+  // Lab test setup (LAB-01): edits ranges and marks a test's setup as checked.
+  pathologist: {
+    username: 'e2e_pathologist',
+    fullName: 'E2E Pathologist',
+    pin: '9173',
+    roles: ['pathologist'],
+  },
   // Holds queue.display.manage (the waiting-room TV link); admins do not by default.
   owner: { username: 'e2e_owner', fullName: 'E2E Owner', pin: '3691', roles: ['owner'] },
 } as const;
