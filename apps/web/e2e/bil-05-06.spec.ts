@@ -129,6 +129,10 @@ test('flow 5: UPI payment with UTR → counter close with denominations → faci
 
   // The first field has focus; Enter moves down the list (keyboard only on desktop).
   await expect(page.getByTestId('count-500')).toBeFocused();
+  // Nothing typed yet: no "short" alarm, and the counter cannot close uncounted.
+  await expect(page.getByTestId('difference')).toHaveText('Not counted yet');
+  await expect(page.getByTestId('difference-reason')).toHaveCount(0);
+  await expect(page.getByTestId('close-submit')).toBeDisabled();
   await page.getByTestId('count-500').fill('2');
   if (desktop) {
     await page.getByTestId('count-500').press('Enter');
@@ -249,6 +253,10 @@ test('flow 5: UPI payment with UTR → counter close with denominations → faci
   await expect(mine.first()).toContainText('412345674321');
 
   const systemPaise = paiseOf(await page.getByTestId('upi-system').innerText());
+  // No statement total yet: nothing to compare, so no difference, no reason, no completing.
+  await expect(page.getByTestId('upi-difference')).toHaveText('—');
+  await expect(page.getByTestId('upi-reason')).toHaveCount(0);
+  await expect(page.getByTestId('upi-complete')).toBeDisabled();
   if (desktop) {
     // The statement is ₹10 short of the system (bank charge): a reason is needed.
     await page.getByTestId('upi-statement').fill(rupeeText(systemPaise - 1000));

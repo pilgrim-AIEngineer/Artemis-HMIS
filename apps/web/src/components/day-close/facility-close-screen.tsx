@@ -6,7 +6,7 @@ import { ConfirmMoneyDialog } from '@hmis/ui/components/confirm-money-dialog';
 import { Input } from '@hmis/ui/components/input';
 import { Label } from '@hmis/ui/components/label';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, TriangleAlert } from 'lucide-react';
+import { ArrowRight, CheckCircle2, CircleAlert, CircleCheck, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -15,7 +15,8 @@ import { PrintButton } from '@/components/print/print-button';
 import { PrintOnMount } from '@/components/print/print-on-mount';
 import { useErrorText } from '@/lib/use-error-text';
 import { useTRPC } from '@/trpc/client';
-import { amountWords, DifferenceText, ModeTiles } from './parts';
+import { cn } from '@hmis/ui/lib/utils';
+import { amountWords, CardHead, DifferenceText, ModeTiles } from './parts';
 
 /**
  * Facility day close (admin / owner, BIL-06, docs/12 §6): every cashier's close of the day with
@@ -50,7 +51,7 @@ export function FacilityCloseScreen({ initialDate }: { initialDate?: string }) {
   );
 
   const v = view.data;
-  if (view.isPending) return <div className="h-64 animate-pulse rounded-lg bg-muted" aria-busy />;
+  if (view.isPending) return <div className="h-64 animate-pulse rounded-2xl bg-muted" aria-busy />;
   if (!v) return <FormStatus error={errorText(view.error)} />;
 
   const hasPending = v.pending.length > 0;
@@ -70,6 +71,15 @@ export function FacilityCloseScreen({ initialDate }: { initialDate?: string }) {
     close.mutate({ ...input, idempotencyKey: key.current.key });
   };
 
+  const upiDone = v.upiStatus === 'reconciled';
+  const blockedBy = v.close
+    ? null
+    : hasPending && !acknowledge
+      ? t('ackFirst')
+      : noteMissing
+        ? t('noteFirst')
+        : null;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -77,7 +87,7 @@ export function FacilityCloseScreen({ initialDate }: { initialDate?: string }) {
           <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
             {t('facilityTitle')}
           </h1>
-          <p className="text-lg text-muted-foreground">
+          <p className="text-muted-foreground">
             {v.lastClosedDate ? t('lastClosed', { date: v.lastClosedDate }) : t('neverClosed')}
           </p>
         </div>
@@ -104,8 +114,8 @@ export function FacilityCloseScreen({ initialDate }: { initialDate?: string }) {
           role="status"
           data-testid="facility-closed"
         >
-          <p className="flex items-center gap-2 text-2xl font-semibold">
-            <CheckCircle2 aria-hidden className="size-7 text-money" />
+          <p className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+            <CheckCircle2 aria-hidden className="size-7 shrink-0 text-money" />
             {t('facilityClosed', {
               at: formatDateTime(v.close.closedAt),
               name: v.close.closedByName ?? '',
@@ -125,174 +135,233 @@ export function FacilityCloseScreen({ initialDate }: { initialDate?: string }) {
         </section>
       )}
 
-      {hasPending && !v.close && (
-        <section
-          className="space-y-3 rounded-xl border border-destructive bg-card p-4 shadow-card"
-          role="alert"
-          data-testid="pending-counters"
-        >
-          <p className="flex items-center gap-2 text-xl font-semibold text-destructive">
-            <TriangleAlert aria-hidden className="size-6" />
-            {t('pendingTitle')}
-          </p>
-          <ul className="divide-y">
-            {v.pending.map((p) => (
-              <li key={p.userId} className="flex justify-between gap-4 py-2 text-lg">
-                <span className="font-semibold">{p.userName}</span>
-                <span className="tabular-nums">
-                  {t('pendingLine', { count: p.paymentCount, cash: formatINR(p.cashPaise) })}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p>{t('pendingHelp')}</p>
-        </section>
-      )}
-
       <ModeTiles totals={v.totals} />
 
-      <section aria-labelledby="users-h" className="space-y-2">
-        <h2 id="users-h" className="text-xl font-semibold">
-          {t('counters')}
-        </h2>
-        {v.userCloses.length === 0 ? (
-          <p className="rounded-xl border bg-card p-4 text-lg shadow-card">{t('noCounters')}</p>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
-            <table className="w-full" data-testid="user-closes">
-              <thead>
-                <tr className="border-b text-left text-sm text-muted-foreground">
-                  <th className="px-4 py-2">{t('counter')}</th>
-                  <th className="px-4 py-2">{t('closedAt')}</th>
-                  <th className="px-4 py-2 text-right">{t('expectedCash')}</th>
-                  <th className="px-4 py-2 text-right">{t('countedCash')}</th>
-                  <th className="px-4 py-2 text-right">{t('difference')}</th>
-                  <th className="px-4 py-2">{t('reason')}</th>
-                  <th className="px-4 py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {v.userCloses.map((c) => (
-                  <tr key={c.id} className="border-b last:border-0" data-testid="user-close-row">
-                    <th scope="row" className="px-4 py-2 text-left font-semibold">
-                      {c.userName}
-                    </th>
-                    <td className="px-4 py-2">{formatDateTime(c.closedAt)}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">
-                      {formatINR(c.totals.cashPaise)}
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums">
-                      {formatINR(c.cashCountedPaise)}
-                    </td>
-                    <td className="px-4 py-2 text-right">
-                      <DifferenceText paise={c.differencePaise} />
-                    </td>
-                    <td className="px-4 py-2">{c.differenceReason}</td>
-                    <td className="px-4 py-2 text-right">
-                      <PrintButton
-                        template="day-close"
-                        entityId={c.id}
-                        label={t('printSlip')}
-                        variant="outline"
-                        shortcut={false}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t-2 font-semibold">
-                  <td className="px-4 py-2" colSpan={2}>
-                    {t('total')}
-                  </td>
-                  <td className="px-4 py-2 text-right tabular-nums">
-                    {formatINR(v.totals.cashPaise)}
-                  </td>
-                  <td className="px-4 py-2 text-right tabular-nums">
-                    {formatINR(v.cashCountedPaise)}
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    <DifferenceText paise={v.differencePaise} testId="facility-difference" />
-                  </td>
-                  <td colSpan={2} />
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Breakdown title={t('byDepartment')} rows={v.byDepartment} />
-        <Breakdown title={t('byDoctor')} rows={v.byDoctor} />
-      </div>
-
-      <section
-        aria-labelledby="upi-h"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-card"
-      >
-        <div>
-          <h2 id="upi-h" className="text-xl font-semibold">
-            {t('upiStatus')}
-          </h2>
-          <p className="text-lg" data-testid="upi-status">
-            {t(`upiState.${v.upiStatus}`)}
-            {v.upiDifferencePaise !== null && v.upiDifferencePaise !== 0n && (
-              <>
-                {' · '}
-                <DifferenceText paise={v.upiDifferencePaise} />
-              </>
-            )}
-          </p>
-        </div>
-        <Button asChild variant="outline" size="lg">
-          <Link href={`/billing/upi-reconciliation?date=${v.date}`}>{t('openUpi')}</Link>
-        </Button>
-      </section>
-
-      {!v.close && (
-        <section className="max-w-xl space-y-3">
-          {hasPending && (
-            <div className="space-y-2">
-              <label className="flex items-start gap-3 text-lg">
-                <input
-                  type="checkbox"
-                  className="mt-1 size-6"
-                  data-testid="acknowledge-pending"
-                  checked={acknowledge}
-                  onChange={(e) => setAcknowledge(e.target.checked)}
-                />
-                <span>{t('acknowledge')}</span>
-              </label>
-              {acknowledge && (
-                <div className="space-y-2">
-                  <Label htmlFor="pending-note">{t('noteLabel')}</Label>
-                  <Input
-                    id="pending-note"
-                    data-testid="pending-note"
-                    maxLength={200}
-                    value={note}
-                    aria-invalid={noteMissing || undefined}
-                    onChange={(e) => setNote(e.target.value)}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-          <FormStatus error={confirming ? null : error} />
-          <Button
-            size="lg"
-            data-testid="facility-close-submit"
-            disabled={!canClose || close.isPending}
-            onClick={() => {
-              setError(null);
-              setConfirming(true);
-            }}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-6">
+          <section
+            aria-labelledby="users-h"
+            className="overflow-hidden rounded-2xl border bg-card shadow-card"
           >
-            {t('closeDay')}
-          </Button>
-        </section>
-      )}
+            <CardHead
+              id="users-h"
+              title={t('counters')}
+              note={t('countersClosed', { count: v.userCloses.length })}
+            />
+            {v.userCloses.length === 0 ? (
+              <p className="px-5 py-6 text-center text-muted-foreground">{t('noCounters')}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full" data-testid="user-closes">
+                  <thead>
+                    <tr className="border-b bg-muted/40 text-left text-sm text-muted-foreground">
+                      <th className="px-5 py-2 font-medium">{t('counter')}</th>
+                      <th className="px-3 py-2 text-right font-medium">{t('expectedCash')}</th>
+                      <th className="px-3 py-2 text-right font-medium">{t('countedCash')}</th>
+                      <th className="px-3 py-2 text-right font-medium">{t('difference')}</th>
+                      <th className="px-3 py-2">
+                        <span className="sr-only">{t('printSlip')}</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {v.userCloses.map((c) => (
+                      <tr key={c.id} className="align-top" data-testid="user-close-row">
+                        <th scope="row" className="px-5 py-3 text-left font-normal">
+                          <span className="block font-semibold">{c.userName}</span>
+                          <span className="block text-sm text-muted-foreground">
+                            {t('closedAtLine', { at: formatDateTime(c.closedAt) })}
+                          </span>
+                          {c.differenceReason && (
+                            <span className="mt-1 block text-sm">
+                              <span className="text-muted-foreground">{t('reason')}: </span>
+                              {c.differenceReason}
+                            </span>
+                          )}
+                        </th>
+                        <td className="px-3 py-3 text-right tabular-nums">
+                          {formatINR(c.totals.cashPaise)}
+                        </td>
+                        <td className="px-3 py-3 text-right tabular-nums">
+                          {formatINR(c.cashCountedPaise)}
+                        </td>
+                        <td className="px-3 py-3 text-right">
+                          <DifferenceText paise={c.differencePaise} />
+                        </td>
+                        <td className="px-3 py-1.5 text-right">
+                          <PrintButton
+                            template="day-close"
+                            entityId={c.id}
+                            label={t('printSlip')}
+                            variant="ghost"
+                            shortcut={false}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t bg-muted/40 font-semibold">
+                      <td className="px-5 py-3">{t('total')}</td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {formatINR(v.totals.cashPaise)}
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {formatINR(v.cashCountedPaise)}
+                      </td>
+                      <td className="px-3 py-3 text-right">
+                        <DifferenceText paise={v.differencePaise} testId="facility-difference" />
+                      </td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            <Breakdown title={t('byDepartment')} rows={v.byDepartment} />
+            <Breakdown title={t('byDoctor')} rows={v.byDoctor} />
+          </div>
+        </div>
+
+        <aside className="space-y-4 lg:sticky lg:top-20">
+          <section
+            aria-labelledby="ready-h"
+            className="overflow-hidden rounded-2xl border bg-card shadow-raised"
+          >
+            <h2 id="ready-h" className="px-5 pt-4 eyebrow">
+              {v.close ? t('dayChecks') : t('beforeClose')}
+            </h2>
+            <ul className="divide-y">
+              <li className="flex gap-3 px-5 py-3.5">
+                {hasPending ? (
+                  <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-amber-600" />
+                ) : (
+                  <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-money" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">
+                    {hasPending
+                      ? t('countersOpen', { count: v.pending.length })
+                      : t('allCountersClosed')}
+                  </p>
+                  {hasPending && (
+                    <div
+                      className="mt-2 space-y-2 rounded-xl bg-amber-50 p-3 text-amber-950 ring-1 ring-amber-600/30 ring-inset"
+                      data-testid="pending-counters"
+                    >
+                      <p className="sr-only">{t('pendingTitle')}</p>
+                      <ul className="space-y-1.5">
+                        {v.pending.map((p) => (
+                          <li key={p.userId} className="flex items-start gap-2">
+                            <Clock aria-hidden className="mt-1 size-4 shrink-0" />
+                            <span>
+                              <span className="block font-semibold">{p.userName}</span>
+                              <span className="block text-sm tabular-nums">
+                                {t('pendingLine', {
+                                  count: p.paymentCount,
+                                  cash: formatINR(p.cashPaise),
+                                })}
+                              </span>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-sm">{t('pendingHelp')}</p>
+                    </div>
+                  )}
+                </div>
+              </li>
+              <li className="flex gap-3 px-5 py-3.5">
+                {upiDone ? (
+                  <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-money" />
+                ) : (
+                  <CircleAlert
+                    aria-hidden
+                    className="mt-0.5 size-5 shrink-0 text-muted-foreground"
+                  />
+                )}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <h3 id="upi-h" className="font-medium">
+                    {t('upiStatus')}
+                  </h3>
+                  <p className="text-sm text-muted-foreground" data-testid="upi-status">
+                    {t(`upiState.${v.upiStatus}`)}
+                    {v.upiDifferencePaise !== null && v.upiDifferencePaise !== 0n && (
+                      <>
+                        {' · '}
+                        <DifferenceText paise={v.upiDifferencePaise} />
+                      </>
+                    )}
+                  </p>
+                  <Button asChild variant="link" className="h-auto min-h-11 px-0">
+                    <Link href={`/billing/upi-reconciliation?date=${v.date}`}>
+                      {t('openUpi')}
+                      <ArrowRight aria-hidden />
+                    </Link>
+                  </Button>
+                </div>
+              </li>
+            </ul>
+
+            {!v.close && (
+              <div className="space-y-3 border-t bg-muted/30 p-5">
+                {hasPending && (
+                  <div className="space-y-3">
+                    <label className="flex cursor-pointer items-start gap-3">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 size-5 shrink-0 accent-primary"
+                        data-testid="acknowledge-pending"
+                        checked={acknowledge}
+                        onChange={(e) => setAcknowledge(e.target.checked)}
+                      />
+                      <span>{t('acknowledge')}</span>
+                    </label>
+                    {acknowledge && (
+                      <div className="space-y-2">
+                        <Label htmlFor="pending-note">{t('noteLabel')}</Label>
+                        <Input
+                          id="pending-note"
+                          data-testid="pending-note"
+                          maxLength={200}
+                          value={note}
+                          aria-invalid={(noteMissing && note !== '') || undefined}
+                          onChange={(e) => setNote(e.target.value)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+                <FormStatus error={confirming ? null : error} className="empty:hidden" />
+                <Button
+                  size="lg"
+                  className="w-full"
+                  data-testid="facility-close-submit"
+                  disabled={!canClose || close.isPending}
+                  aria-describedby={blockedBy ? 'facility-blocked' : undefined}
+                  onClick={() => {
+                    setError(null);
+                    setConfirming(true);
+                  }}
+                >
+                  {t('closeDay')}
+                </Button>
+                {blockedBy && (
+                  <p
+                    id="facility-blocked"
+                    className={cn('text-center text-sm text-muted-foreground')}
+                  >
+                    {blockedBy}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+        </aside>
+      </div>
 
       <ConfirmMoneyDialog
         open={confirming}
@@ -321,15 +390,28 @@ function Breakdown({
   rows: { key: string; label: string; netPaise: bigint }[];
 }) {
   const t = useTranslations('dayClose');
+  const max = rows.reduce((m, r) => (r.netPaise > m ? r.netPaise : m), 0n);
   return (
-    <section className="space-y-2">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      <ul className="divide-y rounded-xl border bg-card shadow-card">
-        {rows.length === 0 && <li className="px-4 py-3 text-muted-foreground">{t('nothing')}</li>}
+    <section className="overflow-hidden rounded-2xl border bg-card shadow-card">
+      <CardHead title={title} />
+      <ul className="divide-y">
+        {rows.length === 0 && (
+          <li className="px-5 py-4 text-center text-muted-foreground">{t('nothing')}</li>
+        )}
         {rows.map((r) => (
-          <li key={r.key} className="flex justify-between gap-4 px-4 py-2 text-lg">
-            <span>{r.label || t('unattributed')}</span>
-            <span className="font-semibold tabular-nums">{formatINR(r.netPaise)}</span>
+          <li key={r.key} className="space-y-1.5 px-5 py-3">
+            <div className="flex justify-between gap-4">
+              <span className="min-w-0 truncate">{r.label || t('unattributed')}</span>
+              <span className="font-semibold tabular-nums">{formatINR(r.netPaise)}</span>
+            </div>
+            {max > 0n && r.netPaise > 0n && (
+              <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary/70"
+                  style={{ width: `${Number((r.netPaise * 1000n) / max) / 10}%` }}
+                />
+              </div>
+            )}
           </li>
         ))}
       </ul>
