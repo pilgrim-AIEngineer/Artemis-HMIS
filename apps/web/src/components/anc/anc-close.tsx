@@ -42,7 +42,7 @@ export function CloseSection({ v, canMtp }: { v: PregnancyView; canMtp: boolean 
   if (!open) {
     return (
       <div className="flex justify-end">
-        <Button type="button" variant="outline" onClick={() => setOpen(true)}>
+        <Button type="button" variant="ghost" onClick={() => setOpen(true)}>
           {t('close.open')}
         </Button>
       </div>
@@ -127,7 +127,7 @@ export function CloseSection({ v, canMtp }: { v: PregnancyView; canMtp: boolean 
             <Input id="anc-c-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
         )}
-        <FormStatus error={error} />
+        <FormStatus error={error} className="empty:hidden" />
         <div className="flex justify-end gap-3">
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>
             {t('close.cancel')}

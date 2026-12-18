@@ -139,3 +139,48 @@ test('the queue keeps updating every 5 seconds when the live stream is unavailab
   });
   await other.close();
 });
+
+test('desk: rare actions sit under More; a no-show from the menu, then back in the queue', async ({
+  page,
+}, info) => {
+  const desktop = info.project.name === 'desktop';
+  const first = desktop ? 'Lalita' : 'Pushpa';
+  const mobile = desktop ? '9415200021' : '9415200022';
+
+  await signInReady(page, E2E_USERS.reception);
+  await register(page, first, mobile);
+  await page.getByRole('link', { name: 'New visit' }).click();
+  await page.getByRole('button', { name: /Dr\. Sunita Verma/ }).click();
+  await page.getByRole('button', { name: 'Save visit' }).click();
+  await payVisitInCash(page);
+
+  await page.goto('/reception/queue');
+  const card = page.getByRole('listitem').filter({ hasText: `${first} Queuetest` });
+  await expect(card).toHaveAttribute('data-state', 'waiting');
+  // Move, priority and no-show are not on the card itself any more.
+  await expect(card.getByRole('button', { name: 'No-show' })).toHaveCount(0);
+  await card.getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Move to doctor' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Priority' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'No-show' }).click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('mark as not present');
+  await dialog.getByLabel('Reason').fill('Left before her turn');
+  await dialog.getByRole('button', { name: 'No-show' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // A no-show leaves the active list; it can be brought back from the finished list.
+  await expect(card).toHaveCount(0);
+  await page
+    .getByText(/\d+ finished or left/)
+    .first()
+    .click();
+  await expect(card).toHaveAttribute('data-state', 'no_show');
+  await card.getByRole('button', { name: 'Back in queue' }).click();
+  await expect(card).toHaveAttribute('data-state', 'waiting');
+  // The page is still usable after the menu and the dialog (no stuck overlay).
+  await card.getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Move to doctor' })).toBeVisible();
+  await page.keyboard.press('Escape');
+});

@@ -51,7 +51,7 @@ export function LoginFlow({
     n === 'totp' ? setStep('totp') : n === 'change_password' ? setStep('password') : goHome();
 
   return (
-    <section className="rounded-lg border bg-card p-6 text-card-foreground shadow-sm">
+    <section className="rounded-2xl border bg-card p-6 text-card-foreground shadow-raised sm:p-8">
       {step === 'credentials' && <CredentialsStep notice={notice} onNext={next} />}
       {step === 'totp' && <TotpStep onNext={next} onCancel={() => setStep('credentials')} />}
       {step === 'password' && (
@@ -95,9 +95,7 @@ function CredentialsStep({
         <h1 className="text-2xl font-semibold">{t('login.title')}</h1>
         <p className="text-muted-foreground">{t('login.subtitle')}</p>
       </div>
-      {notice && (
-        <p className="rounded-md border-2 border-primary/40 p-3">{t(`notice.${notice}`)}</p>
-      )}
+      {notice && <p className="rounded-md border border-primary/40 p-3">{t(`notice.${notice}`)}</p>}
       <TextField
         label={t('login.username')}
         autoComplete="username"

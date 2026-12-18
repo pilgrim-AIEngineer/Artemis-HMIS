@@ -229,7 +229,99 @@
       "nameHi": "Name (Hindi, optional)",
       "create": "Create role",
       "active": "Role is active",
-      "saveRole": "Save role"
+      "saveRole": "Save role",
+      "perm": {
+        "admin_users_manage": "Manage staff accounts",
+        "admin_roles_manage": "Edit roles and permissions",
+        "admin_settings_manage": "Change hospital settings",
+        "admin_masters_manage": "Edit master data",
+        "admin_tariff_manage": "Edit tariffs and rates",
+        "admin_audit_view": "See the audit trail",
+        "admin_import_run": "Import old data",
+        "patient_create": "Register new patients",
+        "patient_update": "Edit patient details",
+        "patient_merge": "Merge duplicate patients",
+        "patient_view": "Find and view patients",
+        "patient_view_restricted": "View restricted (MTP) patients",
+        "visit_create": "Create OPD visits",
+        "visit_cancel": "Cancel visits",
+        "queue_manage": "Manage the token queue",
+        "queue_call": "Call the next patient",
+        "queue_display_manage": "Manage the waiting-room TV",
+        "vitals_record": "Record vitals",
+        "rx_transcribe": "Type prescriptions from paper",
+        "rx_verify": "Verify prescriptions",
+        "rx_view": "View prescriptions",
+        "rx_template_manage": "Manage Rx sets",
+        "order_create": "Order tests and services",
+        "order_cancel": "Cancel orders",
+        "clinical_anc_edit": "Edit ANC cards",
+        "clinical_paeds_edit": "Edit vaccination and growth cards",
+        "clinical_note_edit": "Write clinical notes",
+        "billing_bill_create": "Create bills",
+        "billing_bill_finalize": "Finalise bills",
+        "billing_bill_cancel": "Cancel bills",
+        "billing_payment_collect": "Collect payments",
+        "billing_refund_create": "Give refunds",
+        "billing_discount_apply": "Give discounts (within the limit)",
+        "billing_discount_approve": "Approve discounts",
+        "billing_dayclose_own": "Close their own counter",
+        "billing_dayclose_facility": "Close the hospital's day",
+        "billing_deposit_collect": "Collect deposits",
+        "billing_package_apply": "Apply packages",
+        "billing_ipd_final": "Make the final IPD bill",
+        "usg_report_edit": "Write ultrasound reports",
+        "usg_report_sign": "Sign ultrasound reports",
+        "pcpndt_formf_edit": "Fill Form F",
+        "pcpndt_formf_sign": "Sign Form F",
+        "pcpndt_reports_view": "View PCPNDT reports",
+        "mtp_register_view": "View the MTP register",
+        "mtp_register_edit": "Edit the MTP register",
+        "mtp_reports_view": "View MTP reports",
+        "mtp_audit_view": "See who opened MTP records",
+        "pharmacy_sale": "Sell medicines",
+        "pharmacy_return": "Take back returned medicines",
+        "pharmacy_purchase": "Enter purchases",
+        "pharmacy_stock_adjust": "Adjust stock",
+        "pharmacy_h1_view": "View the H1 register",
+        "inventory_transfer": "Move stock between stores",
+        "inventory_indent": "Raise indents",
+        "inventory_consignment": "Manage consignment stock",
+        "lab_sample_collect": "Collect samples",
+        "lab_result_enter": "Enter lab results",
+        "lab_result_verify": "Verify lab results",
+        "lab_master_manage": "Set up lab tests and normal ranges",
+        "ipd_admit": "Admit patients",
+        "ipd_transfer": "Move patients between beds",
+        "ipd_discharge": "Discharge patients",
+        "ipd_order_write": "Write ward orders",
+        "ipd_note_write": "Write ward notes",
+        "nursing_chart": "Fill nursing charts",
+        "nursing_mar": "Give and record medicines",
+        "ot_schedule": "Schedule operations",
+        "ot_note_write": "Write OT notes",
+        "lr_note_write": "Write labour room notes",
+        "newborn_register": "Register newborns",
+        "registers_birth_view": "View the birth register",
+        "discharge_write": "Write discharge summaries",
+        "discharge_sign": "Sign discharge summaries",
+        "reports_collection": "See collection reports",
+        "reports_clinical": "See clinical reports",
+        "reports_financial": "See financial reports",
+        "reports_owner_dashboard": "See the owner's dashboard",
+        "payer_pmjay_manage": "Handle PM-JAY cases",
+        "payer_tpa_manage": "Handle TPA and insurance cases",
+        "payer_corporate_manage": "Handle corporate billing",
+        "cardiology_report_edit": "Write cardiology reports",
+        "icu_chart": "Fill ICU charts",
+        "cathlab_report_edit": "Write cath lab reports",
+        "implants_manage": "Manage implants"
+      },
+      "allRoles": "Roles",
+      "selected": "{count} of {total}",
+      "unsaved": "Unsaved changes",
+      "noChanges": "No changes yet",
+      "usersWith": "Pick a role to see and change what it may do."
     },
     "workstations": {
       "title": "Workstations",
@@ -640,7 +732,9 @@
             "hint": "The reminder goes out at 10 am, this many days before the vaccines are due, when the family has agreed."
           }
         }
-      }
+      },
+      "sections": "Sections",
+      "changedCount": "{count, plural, one {# setting changed} other {# settings changed}}"
     },
     "print": {
       "title": "Print header",
@@ -1095,7 +1189,11 @@
       "scanInvalid": "The photo could not be read."
     },
     "dateRange": "Choose a start date that is not after the end date.",
-    "rangeTooLong": "Choose at most one year at a time."
+    "rangeTooLong": "Choose at most one year at a time.",
+    "rxTemplate": {
+      "code": "Code: letters and numbers only, starting with a letter, up to 10.",
+      "empty": "The set is empty. Include at least medicines, tests, advice or a follow-up."
+    }
   },
   "mobile": {
     "invalid": "Enter a 10-digit mobile number starting with 6, 7, 8 or 9."
@@ -1304,6 +1402,31 @@
       "fileEmpty": "The file has no rows to import.",
       "fileNoHeader": "The column names were not found. Use the template or keep the header row.",
       "fileTooBig": "The file is too big (5 MB or 10,000 rows at most)."
+    },
+    "rxTemplate": {
+      "notFound": "This Rx set was not found or was removed.",
+      "codeTaken": "Another Rx set already uses this code. Pick another code.",
+      "doctorNotFound": "This doctor was not found.",
+      "drugNotFound": "A medicine of this set is no longer in the list. Pick it again.",
+      "orderNotOrderable": "One of the tests cannot be ordered. Remove it and try again."
+    },
+    "lab": {
+      "error": {
+        "notFound": "This lab test or panel was not found or was removed.",
+        "stale": "Someone else saved this meanwhile. Reload the page to see their changes, then make yours again.",
+        "noParameters": "Add at least one result line before marking the test as checked.",
+        "panelCodeTaken": "Another panel already uses this code. Pick another code.",
+        "testNotFound": "One of the tests is no longer in the list. Remove it and try again.",
+        "serviceNotFound": "This billing service is not a lab service, or is no longer in use.",
+        "visitNotFound": "This visit was not found.",
+        "testNotOrdered": "This test is no longer ordered for this visit. Refresh the page.",
+        "alreadyCollected": "This test was already collected. Refresh the page.",
+        "notPaid": "Not paid yet. Write why it must be collected now.",
+        "mixedTubes": "These tests need different tubes. Collect one tube at a time.",
+        "tooManyTubes": "This visit already has the most tubes allowed.",
+        "sampleNotFound": "This tube was not found.",
+        "sampleNotCollected": "This tube is already rejected."
+      }
     }
   },
   "nav": {
@@ -1320,7 +1443,8 @@
       "usg": "Ultrasound",
       "reports": "Reports",
       "admin": "Administration"
-    }
+    },
+    "more": "More"
   },
   "groups": {
     "comingSoon": "The screens for this work area arrive in the next releases.",
@@ -1504,6 +1628,22 @@
         "required": "Read the notice to the patient, then tick this box to register.",
         "whatsapp": "The patient agrees to get prescriptions, bills, reports and reminders on WhatsApp.",
         "whatsappNeedsMobile": "Needs a mobile number."
+      },
+      "preview": {
+        "title": "Patient card",
+        "namePlaceholder": "Name appears here",
+        "checklist": "Before saving",
+        "ready": "All set. Press Save patient.",
+        "stillNeeded": "{count, plural, one {# thing} other {# things}} still needed (see the checklist).",
+        "done": "done",
+        "notDone": "still needed",
+        "items": {
+          "name": "Name",
+          "sex": "Sex",
+          "age": "Age or date of birth",
+          "mobile": "Mobile number (or No mobile)",
+          "consent": "Consent notice heard"
+        }
       }
     },
     "summary": {
@@ -1652,7 +1792,14 @@
     "enterVitals": "Enter vitals",
     "editVitals": "Correct vitals",
     "enterRx": "Type Rx",
-    "editRx": "Correct Rx"
+    "editRx": "Correct Rx",
+    "more": "More actions",
+    "moreShort": "More",
+    "group": {
+      "withDoctorNow": "With the doctor now",
+      "upNext": "Waiting",
+      "afterConsult": "Seen: Rx to type or close"
+    }
   },
   "visit": {
     "title": "New visit",
@@ -1688,7 +1835,8 @@
     "paid": "{amount} received. Receipt {receipt}.",
     "stillDue": "Still due: {amount}. The token is given when the bill is paid.",
     "printReceipt": "Print receipt",
-    "openBill": "Open bill"
+    "openBill": "Open bill",
+    "pickDoctorForFee": "Pick a doctor to see the fee."
   },
   "display": {
     "title": "Waiting hall queue",
@@ -1872,7 +2020,8 @@
       "title": "Orders from the doctor",
       "add": "{count, plural, one {Add # order to the bill} other {Add # orders to the bill}}",
       "skipped": "{count, plural, one {# order was not added (no rate, or already billed).} other {# orders were not added (no rate, or already billed).}}"
-    }
+    },
+    "deskSummary": "{count, plural, one {# bill} other {# bills}} waiting · {amount} to collect"
   },
   "dayClose": {
     "title": "Day close",
@@ -1974,7 +2123,23 @@
     "upiSaved": "Saved.",
     "confirmUpiTitle": "Complete UPI reconciliation for {date}?",
     "confirmUpiHelp": "System total {system}, difference {difference}. A completed day cannot be changed.",
-    "confirmUpi": "Yes, complete"
+    "confirmUpi": "Yes, complete",
+    "countHint": "Enter moves to the next note.",
+    "notCounted": "Not counted yet",
+    "countFirst": "Count the cash to close the counter.",
+    "reasonFirst": "Write why it does not match to continue.",
+    "upiReasonLabel": "Why does the UPI total not match? (required)",
+    "upiReasonPlaceholder": "e.g. bank charge deducted",
+    "statementFirst": "Type the total from the statement first.",
+    "tickedCount": "{ticked} of {total} ticked",
+    "beforeClose": "Before you close the day",
+    "dayChecks": "Day checks",
+    "countersOpen": "{count, plural, one {# counter is still open} other {# counters are still open}}",
+    "allCountersClosed": "Every counter is closed",
+    "countersClosed": "{count, plural, =0 {none closed yet} one {# closed} other {# closed}}",
+    "closedAtLine": "Closed {at}",
+    "ackFirst": "Tick the box above to close without them.",
+    "noteFirst": "Write why you are closing without them."
   },
   "vitals": {
     "deskTitle": "Vitals desk",
@@ -2102,7 +2267,8 @@
       "orders": "{count, plural, one {# order} other {# orders}} sent to billing.",
       "verify": "The doctor will check this one against the paper.",
       "next": "Next patient",
-      "editAgain": "Open again"
+      "editAgain": "Open again",
+      "print": "Print prescription"
     },
     "scan": {
       "label": "Scan the OPD sheet",
@@ -2145,6 +2311,8 @@
       "add": "Add",
       "previewTitle": "Will be added:",
       "searching": "Looking up the medicine…",
+      "adding": "Adding",
+      "addingLine": "Adding: {line} …",
       "asTyped": "as typed",
       "nothingParsed": "Dose and timing not recognised — fill them in the row",
       "qtyShort": "Qty {n}",
@@ -2156,12 +2324,17 @@
       "freeTextFlag": "Not in the medicine list. The admin will link it later.",
       "rowLabel": "Row {n}: {drug}",
       "remove": "Remove row {n}",
+      "edit": "Edit",
       "listLabel": "Medicines",
       "empty": "No medicines yet. Type the first line above.",
       "repeatLast": "Repeat last Rx",
       "clear": "Clear medicines",
       "cleared": "Medicines cleared.",
-      "undo": "Undo"
+      "undo": "Undo",
+      "usualApplied": "usual",
+      "usualOther": "Usual for this doctor — click another, or Esc to undo:",
+      "usualHint": "Usual for this doctor — press Tab to use the first:",
+      "usualLabel": "Usual doses of this medicine"
     },
     "fields": {
       "form": "Form",
@@ -2302,7 +2475,59 @@
       "typedBy": "typed by {name}",
       "noPhoto": "No photo attached.",
       "verify": "Verify",
-      "correctHint": "If something is wrong, tell the assistant: a correction is saved as a new version and comes back here."
+      "correctHint": "If something is wrong, tell the assistant: a correction is saved as a new version and comes back here.",
+      "toCheck": "{count, plural, one {# to check} other {# to check}}",
+      "medicines": "{count, plural, one {# medicine} other {# medicines}}",
+      "warnings": "{count, plural, one {# warning} other {# warnings}}",
+      "position": "{n} of {total}",
+      "openPhoto": "Open full size",
+      "verifyNext": "Verify and open the next",
+      "allDone": "{count, plural, one {Checked. Nothing else is waiting.} other {All # checked. Nothing else is waiting.}}",
+      "listLabel": "Prescriptions to check"
+    },
+    "tpl": {
+      "apply": "Apply set",
+      "lineHint": "Type / and a code (e.g. /anc2) to apply an Rx set.",
+      "noneYet": "No Rx sets yet. Type a prescription once and use “Save as Rx set”.",
+      "noMatch": "No Rx set with this code or name.",
+      "matches": "Matching Rx sets",
+      "countMeds": "{count, plural, one {# medicine} other {# medicines}}",
+      "countOrders": "{count, plural, one {# test} other {# tests}}",
+      "followUpDays": "follow-up {n} days",
+      "barLabel": "Rx sets — one click fills medicines, tests and advice",
+      "applied": "Rx set {code} added. Check each row against the paper.",
+      "savedAs": "Saved as Rx set {code}.",
+      "saveAs": "Save as Rx set",
+      "saveTitle": "Save as Rx set",
+      "saveHint": "What is on the screen becomes a set the assistant can add in one step next time.",
+      "code": "Short code",
+      "name": "Name",
+      "namePlaceholder": "e.g. ANC 2nd trimester",
+      "codeHint": "Letters and numbers, up to 10 (e.g. ANC2, PCOS). The doctor can tick this code on the OPD sheet.",
+      "replaces": "Rx set {code} ({name}) already exists. Saving will replace it.",
+      "include": "Include",
+      "partMedicines": "Medicines",
+      "partOrders": "Tests and scans",
+      "partNotes": "Complaints, diagnosis and advice",
+      "partFollowUp": "Follow-up interval",
+      "whose": "For",
+      "onlyDoctor": "Only {doctor}",
+      "allDoctors": "All doctors",
+      "showOnSheet": "Print as a tick box on the OPD sheet",
+      "replace": "Replace Rx set",
+      "save": "Save Rx set",
+      "formIncomplete": "Fill a short code (letters and numbers) and a name.",
+      "manageLink": "Rx sets",
+      "manageHint": "Make a new set from a typed prescription with “Save as Rx set”. Sets ticked for the sheet print as boxes the doctor can tick.",
+      "manageTitle": "Rx sets (prescription templates)",
+      "doctorFilter": "Doctor",
+      "allTemplates": "All sets",
+      "emptyList": "No Rx sets yet. Type a prescription and press “Save as Rx set”.",
+      "drugInactive": "(no longer in the medicine list — added as typed)",
+      "remove": "Remove",
+      "removeReason": "Reason",
+      "removeConfirm": "Remove set",
+      "keep": "Keep"
     }
   },
   "anc": {
@@ -2452,7 +2677,8 @@
       "done": "Done",
       "doneFor": "Mark {name} as done",
       "skip": "Skip",
-      "skipFor": "Skip {name}"
+      "skipFor": "Skip {name}",
+      "counts": "{overdue} overdue · {due} due · {done} done"
     },
     "state": {
       "upcoming": "Later",
@@ -2518,7 +2744,15 @@
       "placenta_praevia": "Placenta praevia",
       "iugr": "Growth restriction (IUGR)",
       "other": "Other"
-    }
+    },
+    "trimester": {
+      "1": "1st trimester",
+      "2": "2nd trimester",
+      "3": "3rd trimester"
+    },
+    "daysToEdd": "{count, plural, =0 {Due today} one {# day to EDD} other {# days to EDD}}",
+    "daysPastEdd": "{count, plural, one {# day past EDD} other {# days past EDD}}",
+    "overdueCount": "{count, plural, one {# visit overdue} other {# visits overdue}}"
   },
   "paeds": {
     "deskTitle": "Paediatrics: vaccines and growth",
@@ -2557,7 +2791,10 @@
       "waitingFor": "after {code}",
       "record": "Record",
       "recordFor": "Record {name}",
-      "closedTitle": "{count, plural, one {# dose no longer applies} other {# doses no longer apply}}"
+      "closedTitle": "{count, plural, one {# dose no longer applies} other {# doses no longer apply}}",
+      "counts": "{overdue} overdue · {due} due",
+      "laterTitle": "{count, plural, one {Show # later vaccine} other {Show # later vaccines}}",
+      "nothingSoon": "Nothing is due in the next {count} days."
     },
     "col": {
       "vaccine": "Vaccine",
@@ -2689,7 +2926,8 @@
       "lt_neg2": "below −2",
       "gt_pos2": "above +2",
       "gt_pos3": "above +3"
-    }
+    },
+    "childrenOverdue": "{count, plural, one {# child overdue} other {# children overdue}}"
   },
   "timeline": {
     "title": "Patient timeline",
@@ -2885,7 +3123,8 @@
       "netCollection": "Net collection",
       "refundNote": "Collected {collected}, refunded {refunded}.",
       "reversedNote": "{count, plural, one {# receipt was reversed} other {# receipts were reversed}} ({amount}). Reversed receipts are not counted above.",
-      "truncated": "Only the first {count} receipts are listed. Choose a shorter period to see all of them. The totals above include every receipt."
+      "truncated": "Only the first {count} receipts are listed. Choose a shorter period to see all of them. The totals above include every receipt.",
+      "noUser": "User not recorded"
     },
     "opd": {
       "doctor": "Doctor",
@@ -2991,8 +3230,13 @@
       "monthOpd": "OPD visits",
       "monthRevenue": "Collected",
       "monthCompare": "Same days last month: {opd} visits ({opdChange}), {revenue} ({revenueChange}).",
-      "lastMonthTotal": "Whole of last month: {opd} visits, {revenue}."
-    }
+      "lastMonthTotal": "Whole of last month: {opd} visits, {revenue}.",
+      "alertUpiMany": "UPI is not reconciled with the bank statement on {count} days ({from} – {to}).",
+      "openUpi": "Open UPI reconciliation",
+      "openDayClose": "Open the day close",
+      "todayValue": "Today {value}"
+    },
+    "quickLabel": "Quick periods"
   },
   "import": {
     "title": "Import data",
@@ -3149,6 +3393,262 @@
       "rateConflictInFile": "Same service, tariff and date with a different rate in this file",
       "rateChangeLarge": "Rate changes by more than half: please check",
       "saveFailed": "Could not be saved"
+    }
+  },
+  "lab": {
+    "home": {
+      "tests": "Lab tests and normal ranges",
+      "testsHint": "Result lines, units, normal ranges and critical limits for every test",
+      "panels": "Panels",
+      "panelsHint": "Groups of tests ordered together, like the ANC profile",
+      "next": "Result entry, verification and printed reports are being built next.",
+      "collect": "Sample collection",
+      "collectHint": "Patients whose tests are paid for or urgent, tube by tube"
+    },
+    "setup": {
+      "title": "Lab tests and normal ranges",
+      "hint": "Fill in the units and normal ranges your lab uses, test by test. The pathologist then marks each test as checked. Reports will use only what is set here.",
+      "progress": "{checked} of {total} tests checked",
+      "panelsLink": "Panels",
+      "search": "Find a test",
+      "filter": {
+        "all": "All",
+        "unchecked": "To check",
+        "noRanges": "No ranges"
+      },
+      "listLabel": "Lab tests",
+      "loading": "Loading…",
+      "noMatch": "No test matches.",
+      "lineCount": "{count, plural, one {# line} other {# lines}}",
+      "empty": "No lab tests yet. Add them in Administration → Master data → Lab tests.",
+      "status": {
+        "checkedShort": "Checked",
+        "noRangesShort": "{count} without range",
+        "uncheckedShort": "Not checked"
+      },
+      "saved": "Saved.",
+      "noChanges": "No changes",
+      "checkedDone": "Marked as checked.",
+      "checkedBy": "Checked by {name} on {when}",
+      "notChecked": "Not checked by the pathologist yet",
+      "markChecked": "Mark as checked",
+      "markCheckedSaveFirst": "Save your changes first.",
+      "markCheckedMissing": "{count, plural, one {# number line has no normal range.} other {# number lines have no normal range.}}",
+      "markCheckedHint": "Confirms the units and ranges below are right.",
+      "sampleType": "Sample",
+      "container": "Tube / container",
+      "method": "Method",
+      "tatHours": "Report ready in (hours)",
+      "outsourced": "Sent to an outside lab",
+      "outsourceLab": "Outside lab name",
+      "lines": "Result lines",
+      "linesHint": "What the lab types in and the report prints, in report order.",
+      "collapseAll": "Close all",
+      "expandAll": "Open all",
+      "needOneLine": "A test needs at least one result line.",
+      "addLine": "Add a result line",
+      "switchPrompt": "You have unsaved changes. Open {name} without saving them?",
+      "fixErrors": "Some values need fixing. They are marked in red.",
+      "unsavedClearsCheck": "Unsaved changes. Saving will need the pathologist to check this test again.",
+      "unsaved": "Unsaved changes",
+      "stay": "Stay here",
+      "discardAndOpen": "Discard and open",
+      "discard": "Discard",
+      "save": "Save",
+      "noOptions": "No answers yet",
+      "noRange": "No normal range yet",
+      "noNormalText": "No normal value",
+      "newLine": "New line",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "removeLine": "Remove this line",
+      "lineName": "Name on the report",
+      "code": "Short code",
+      "unit": "Unit",
+      "resultType": "Result is",
+      "section": "Report heading",
+      "sectionPlaceholder": "None",
+      "decimals": "Decimals",
+      "decimalsAsTyped": "As typed",
+      "delta": "Change warning",
+      "deltaHint": "% change from the patient's last result",
+      "formula": "Calculation",
+      "formulaHint": "Use the short codes of this test: {codes}. Also + − × ÷ (as * and /), brackets, MIN, MAX, AGE_YEARS, FEMALE.",
+      "options": "Answers to pick from",
+      "optionsHint": "Tick the answers that should be flagged on the report.",
+      "optionLabel": "Answer {n}",
+      "optionAbnormal": "Flag as abnormal",
+      "removeOption": "Remove answer",
+      "addOption": "Add an answer",
+      "ranges": "Normal ranges",
+      "normalText": "Normal value printed",
+      "rangesHint": "Add one row per group with a different range: children, women, men, pregnancy trimester. The most specific row that fits the patient is used.",
+      "normalTextHint": "Optional: what the report prints as normal (e.g. “Pale yellow”).",
+      "noRangeYet": "No normal range yet. Results will print without a range and without low/high flags.",
+      "addRange": "Add a range",
+      "addNormalText": "Add a normal value",
+      "range": {
+        "sexLabel": {
+          "F": "Women",
+          "M": "Men"
+        },
+        "ageBetween": "{from} to {to}",
+        "ageFrom": "{from} and over",
+        "trimesterLabel": {
+          "1": "1st trimester",
+          "2": "2nd trimester",
+          "3": "3rd trimester"
+        },
+        "everyone": "Everyone",
+        "remove": "Remove this range",
+        "sex": "For",
+        "sexAny": "Everyone",
+        "ageFromLabel": "Age from",
+        "ageFromUnit": "Age from, unit",
+        "ageToLabel": "Up to (not incl.)",
+        "ageToUnit": "Up to, unit",
+        "noLimit": "No limit",
+        "pregnancy": "Pregnancy",
+        "notPregnant": "Not pregnant / any",
+        "low": "Low",
+        "high": "High",
+        "criticalLow": "Critical below",
+        "criticalHigh": "Critical above",
+        "printedAs": "Print instead (optional)",
+        "normalValue": "Normal value",
+        "printedAsPlaceholder": "e.g. Up to 200",
+        "normalValuePlaceholder": "e.g. Pale yellow"
+      },
+      "ageUnit": {
+        "d": "days",
+        "m": "months",
+        "y": "years"
+      }
+    },
+    "panels": {
+      "title": "Lab panels",
+      "hint": "A panel is a group of tests ordered together, like the ANC profile. The report prints each test as its own section.",
+      "testsLink": "Lab tests",
+      "new": "New panel",
+      "loading": "Loading…",
+      "empty": "No panels yet.",
+      "pricedAs": "Billed as {name}",
+      "pricedPerTest": "Each test billed separately",
+      "edit": "Edit",
+      "editTitle": "Edit panel",
+      "newTitle": "New panel",
+      "code": "Short code",
+      "name": "Name",
+      "price": "Billing",
+      "tests": "Tests in this panel",
+      "noTests": "No tests yet. Add at least two.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "removeTest": "Remove from panel",
+      "addTest": "Add a test…",
+      "removeReason": "Why is this panel no longer used?",
+      "keep": "Keep it",
+      "removeConfirm": "Stop using this panel",
+      "remove": "Stop using this panel",
+      "close": "Close",
+      "save": "Save panel"
+    },
+    "validation": {
+      "ageOrder": "The “up to” age must be more than the “from” age.",
+      "lowHigh": "Low must not be more than high.",
+      "criticalLow": "“Critical below” must be at or under the low limit.",
+      "criticalHigh": "“Critical above” must be at or over the high limit.",
+      "rangeEmpty": "Fill in at least a low, a high or a printed value.",
+      "code": "Short code: capital letters, digits or _, starting with a letter, up to 16.",
+      "duplicate": "This is listed twice.",
+      "options": "Give at least two answers.",
+      "formulaRequired": "Write the calculation.",
+      "formula": "This calculation cannot be read. Check the brackets and signs.",
+      "textOnly": "Text results take a printed normal value only, not numbers.",
+      "overlap": "This row covers the same patients as another row. Change the age, pregnancy or “for”.",
+      "formulaRef": "The calculation uses a code that is not another line of this test.",
+      "formulaLoop": "Two calculations depend on each other.",
+      "panelCode": "Short code: capital letters, digits or -, starting with a letter, up to 16.",
+      "panelTests": "A panel needs at least two tests.",
+      "duplicateTest": "A test is listed twice.",
+      "reasonShort": "Write a little more about why.",
+      "noteRequired": "Write the reason."
+    },
+    "collect": {
+      "title": "Sample collection",
+      "hint": "Collect one tube at a time, then write the number shown on it. Samples are taken after the bill is paid; emergency and labour patients can go first.",
+      "search": "Find by name, UHID or lab no.",
+      "tab": {
+        "collect": "To collect",
+        "payment": "Not paid",
+        "done": "Done today"
+      },
+      "listLabel": "Patients with lab tests",
+      "loading": "Loading…",
+      "noMatch": "No patient matches.",
+      "empty": {
+        "collect": "No samples waiting.",
+        "payment": "No tests waiting for payment.",
+        "done": "No samples collected today yet."
+      },
+      "labNo": "Lab number {no}",
+      "chip": {
+        "emergency": "Emergency",
+        "redraw": "{count, plural, one {# to draw again} other {# to draw again}}",
+        "ready": "{count, plural, one {# test} other {# tests}}",
+        "unpaid": "{count, plural, one {# not paid} other {# not paid}}",
+        "done": "{count, plural, one {# test} other {# tests}} · {time}",
+        "unlinked": "Not linked to a test"
+      },
+      "pick": "Pick a patient",
+      "pickHint": "Their tests show here, grouped by tube. Check the name and UHID with the patient before drawing the sample.",
+      "mobile": "Mobile",
+      "visitLine": "Visit {visit}",
+      "labNumber": "Lab no.",
+      "writeOnTube": "Write this on the tube",
+      "dismiss": "Close",
+      "unlinked": "Ordered but not linked to a lab test: {names}. Ask the admin to link the service in Master data.",
+      "toCollect": "To collect",
+      "allCollected": "All tubes collected.",
+      "nothingOrdered": "No lab tests ordered for this visit.",
+      "tubes": "Tubes taken",
+      "noTube": "Tube not set",
+      "noTubeHint": "The tube for this test is not set yet (Lab tests and normal ranges), so it gets a tube of its own.",
+      "redraw": "Draw again",
+      "basis": {
+        "paid": "Paid",
+        "emergency": "Emergency",
+        "unpaid": "Not paid",
+        "redraw": "Draw again"
+      },
+      "unpaidWarning": "{count, plural, one {# test is not paid yet.} other {# tests are not paid yet.}} Collect now only if it cannot wait, and write why.",
+      "reason": "Why collect before payment",
+      "reasonPlaceholder": "Why it cannot wait, e.g. doctor asked for it urgently",
+      "partial": "{count, plural, one {# test stays for later} other {# tests stay for later}}",
+      "collectAnyway": "Collect without payment",
+      "collectedAs": "Collected · {label}",
+      "collected": "Collected",
+      "reject": "Reject",
+      "collectedBy": "Collected by {name} at {time}",
+      "replaces": "replaces {letter}",
+      "beforePayment": "before payment: {reason}",
+      "rejectedBy": "Rejected ({reason}) by {name} at {time}",
+      "redrawnAs": "drawn again as {letter}",
+      "awaitingRedraw": "to be drawn again",
+      "rejectTitle": "Why is this tube rejected?",
+      "rejectReason": {
+        "haemolysed": "Haemolysed",
+        "clotted": "Clotted",
+        "insufficient": "Not enough sample",
+        "wrong_container": "Wrong tube",
+        "unlabelled": "Number not written",
+        "marked_by_mistake": "Marked collected by mistake",
+        "other": "Other"
+      },
+      "rejectNote": "Note (optional)",
+      "rejectNoteRequired": "Write the reason",
+      "keep": "Keep it",
+      "rejectConfirm": "Reject and draw again"
     }
   }
 }

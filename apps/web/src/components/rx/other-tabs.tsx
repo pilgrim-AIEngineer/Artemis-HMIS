@@ -21,12 +21,12 @@ import type { RxState } from './rx-state';
 
 const chipClass = (on: boolean) =>
   cn(
-    'min-h-11 rounded-full border-2 px-4 text-base font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60',
+    'min-h-11 rounded-full border px-4 text-base font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/25',
     on ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-background',
   );
 
 const textAreaClass =
-  'min-h-24 w-full rounded-md border-2 border-input bg-background px-3 py-2 text-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60';
+  'min-h-24 w-full rounded-md border border-input shadow-xs bg-background px-3 py-2 text-lg outline-none focus-visible:ring-4 focus-visible:ring-ring/25';
 
 export interface ServiceInfo {
   id: string;
@@ -92,7 +92,7 @@ export function OrdersTab({
               <label
                 key={x.label}
                 className={cn(
-                  'flex min-h-12 cursor-pointer items-center gap-3 rounded-md border-2 px-3 text-lg',
+                  'flex min-h-12 cursor-pointer items-center gap-3 rounded-md border px-3 text-lg',
                   on ? 'border-primary bg-primary/5' : 'border-input',
                   ids.length === 0 && 'cursor-not-allowed opacity-60',
                 )}
@@ -128,7 +128,7 @@ export function OrdersTab({
         />
         {debounced.length >= 2 && found.data && (
           <ul
-            className="max-w-xl divide-y rounded-lg border bg-card"
+            className="max-w-xl divide-y rounded-xl border bg-card shadow-card"
             aria-label={t('orders.results')}
           >
             {found.data.length === 0 && (
@@ -163,13 +163,13 @@ export function OrdersTab({
             {others.map((id) => (
               <li
                 key={id}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-primary px-3"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary px-3"
               >
                 {known.get(id)?.name ?? id}
                 {!locked.has(id) && (
                   <button
                     type="button"
-                    className="rounded-full p-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                    className="rounded-full p-1 outline-none focus-visible:ring-4 focus-visible:ring-ring/25"
                     aria-label={t('orders.removeOne', { name: known.get(id)?.name ?? '' })}
                     onClick={() => onOrders(orders.filter((o) => o !== id))}
                   >
@@ -182,7 +182,7 @@ export function OrdersTab({
         )}
       </div>
 
-      <fieldset className="space-y-3 rounded-lg border-2 p-4">
+      <fieldset className="space-y-3 rounded-xl border p-4">
         <legend className="px-1 text-lg font-semibold">{t('orders.admission')}</legend>
         <div className="flex flex-wrap gap-2">
           {[false, true].map((v) => (
@@ -237,11 +237,14 @@ export function NotesTab({
   chips,
   onNote,
   required,
+  diagnosisSuggestions = [],
 }: {
   note: RxState['note'];
   chips: { complaints: string[]; advice: string[] };
   onNote: (n: RxState['note']) => void;
   required: boolean;
+  /** The doctor's frequent diagnoses, offered while typing (OPD-08). */
+  diagnosisSuggestions?: readonly string[];
 }) {
   const t = useTranslations('rx');
   const toggle = (list: string[], v: string) =>
@@ -283,9 +286,16 @@ export function NotesTab({
         </label>
         <Input
           id="rx-diagnosis"
+          list="rx-diagnosis-list"
+          autoComplete="off"
           value={note.diagnosis ?? ''}
           onChange={(e) => onNote({ ...note, diagnosis: e.target.value || null })}
         />
+        <datalist id="rx-diagnosis-list">
+          {diagnosisSuggestions.map((d) => (
+            <option key={d} value={d} />
+          ))}
+        </datalist>
       </div>
       <fieldset className="space-y-2">
         <legend className="text-lg font-semibold">{t('notes.advice')}</legend>

@@ -39,14 +39,22 @@ export function ScanToOpen({ autoFocus = false }: { autoFocus?: boolean }) {
   };
   return (
     <form
-      className="max-w-2xl space-y-1"
+      className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
         open();
       }}
     >
-      <label htmlFor="rx-scan" className="flex items-center gap-2 text-lg font-medium">
-        <ScanLine aria-hidden className="size-6" />
+      <label
+        htmlFor="rx-scan"
+        className="flex items-center gap-2.5 text-lg font-semibold tracking-tight"
+      >
+        <span
+          aria-hidden
+          className="grid size-9 place-items-center rounded-lg bg-primary/8 text-primary ring-1 ring-primary/15 ring-inset"
+        >
+          <ScanLine className="size-5" />
+        </span>
         {t('scan.label')}
       </label>
       <Input
@@ -57,7 +65,7 @@ export function ScanToOpen({ autoFocus = false }: { autoFocus?: boolean }) {
         aria-invalid={bad || undefined}
         aria-describedby="rx-scan-hint"
         placeholder={t('scan.placeholder')}
-        className="min-h-14 text-xl"
+        className="min-h-14 text-lg"
         onChange={(e) => {
           setText(e.target.value);
           setBad(false);
@@ -90,14 +98,19 @@ export function TranscriptionList() {
     <li
       key={i.encounterId}
       data-state={i.queueState}
-      className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border-2 bg-card p-4"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors duration-150 hover:bg-muted/50"
     >
-      <p className="w-20 text-3xl font-semibold tabular-nums">{i.tokenNo}</p>
+      <p
+        className="grid size-11 shrink-0 place-items-center rounded-xl bg-muted text-lg font-bold tabular-nums ring-1 ring-border ring-inset"
+        aria-label={tQ('tokenNo', { no: i.tokenNo })}
+      >
+        {i.tokenNo}
+      </p>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xl font-semibold">
+        <p className="truncate text-lg leading-snug font-semibold tracking-tight">
           {locale === 'hi' && i.nameHi ? i.nameHi : i.fullName}
         </p>
-        <p className="text-muted-foreground">
+        <p className="truncate text-sm text-muted-foreground tabular-nums">
           {ageText(i.dob)} / {tQ(`sex.${i.sex as 'F' | 'M' | 'O'}`)} · {i.uhid} ·{' '}
           {locale === 'hi' && i.doctor.displayNameHi
             ? i.doctor.displayNameHi
@@ -105,12 +118,12 @@ export function TranscriptionList() {
         </p>
       </div>
       {i.rx && (
-        <span className="rounded-full border-2 border-money px-3 py-1 text-sm font-semibold text-money">
+        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-sm font-medium text-emerald-800 ring-1 ring-emerald-600/25 ring-inset">
           {i.rx.version > 1 ? t('list.corrected', { version: i.rx.version }) : t('list.typed')}
           {i.rx.needsVerification && i.rx.status === 'final' && ` · ${t('list.toVerify')}`}
         </span>
       )}
-      <Button asChild size="lg" variant={done ? 'outline' : 'default'}>
+      <Button asChild variant={done ? 'outline' : 'default'}>
         <Link href={`/assistant/rx/${i.encounterId}`}>
           {done ? <Pencil aria-hidden /> : <NotebookPen aria-hidden />}
           {done ? t('list.edit') : t('list.open')}
@@ -122,30 +135,37 @@ export function TranscriptionList() {
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{t('list.title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+          {t('list.title')}
+        </h1>
         <p className="text-lg text-muted-foreground">{t('list.hint')}</p>
       </div>
-      <ScanToOpen autoFocus />
+      <div className="rounded-2xl border bg-card p-5 shadow-card">
+        <ScanToOpen autoFocus />
+      </div>
 
       {list.isError && (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+        <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
           {t('loadFailed')}
         </p>
       )}
 
       <section aria-labelledby="rx-todo" className="space-y-3">
-        <h2 id="rx-todo" className="text-2xl font-semibold">
+        <h2 id="rx-todo" className="text-xl font-semibold tracking-tight">
           {t('list.toTranscribe')}
           {list.data && (
             <span className="ml-2 text-muted-foreground">({list.data.toTranscribe.length})</span>
           )}
         </h2>
         {list.data && list.data.toTranscribe.length === 0 ? (
-          <p className="rounded-lg border-2 border-dashed p-6 text-lg text-muted-foreground">
+          <p className="rounded-xl border border-dashed p-6 text-lg text-muted-foreground">
             {t('list.nobody')}
           </p>
         ) : (
-          <ul className="space-y-3" data-testid="rx-todo">
+          <ul
+            className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card"
+            data-testid="rx-todo"
+          >
             {list.data?.toTranscribe.map((i) => row(i, false))}
           </ul>
         )}
@@ -153,10 +173,13 @@ export function TranscriptionList() {
 
       {list.data && list.data.transcribed.length > 0 && (
         <section aria-labelledby="rx-done" className="space-y-3">
-          <h2 id="rx-done" className="text-2xl font-semibold">
+          <h2 id="rx-done" className="text-xl font-semibold tracking-tight">
             {t('list.transcribed')}
           </h2>
-          <ul className="space-y-3" data-testid="rx-done">
+          <ul
+            className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card"
+            data-testid="rx-done"
+          >
             {list.data.transcribed.map((i) => row(i, true))}
           </ul>
         </section>

@@ -27,6 +27,7 @@ import {
   jsonb,
   pgTable,
   text,
+  timestamp,
   uniqueIndex,
   uuid,
   type AnyPgColumn,
@@ -197,6 +198,12 @@ export const labTest = pgTable(
     /** The billing service for this test (kept in step with `service.linked_lab_test_id`). */
     serviceId: uuid().references((): AnyPgColumn => service.id),
     isActive: boolean().notNull().default(true),
+    /**
+     * LAB-01: who confirmed the parameters, units and ranges and when (docs/32 §5). Any later
+     * change to the setup clears both, so the report never relies on an unchecked range.
+     */
+    checkedBy: uuid().references(() => appUser.id),
+    checkedAt: timestamp({ withTimezone: true }),
     searchText: searchText('name, code, short_code, null'),
     ...cancelColumns(),
     ...auditColumns(),
@@ -206,6 +213,7 @@ export const labTest = pgTable(
     trgm('lab_test_search_trgm', t),
     check('lab_test_department', sqlIn(t.department, LAB_DEPARTMENTS)),
     check('lab_test_result_type', sqlIn(t.resultType, LAB_RESULT_TYPES)),
+    check('lab_test_checked', sql`(${t.checkedBy} is null) = (${t.checkedAt} is null)`),
     ...cancelChecks('lab_test', t),
   ],
 );

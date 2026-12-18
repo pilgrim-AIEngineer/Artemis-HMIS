@@ -19,6 +19,7 @@ import {
   RX_STATUSES,
   RX_TIMINGS,
   type RxDraftPayload,
+  type RxTemplateBody,
   type RxWarning,
 } from '@hmis/shared';
 import { sql } from 'drizzle-orm';
@@ -39,7 +40,8 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { billLine } from './billing';
-import { auditColumns, idColumn, sqlIn } from './columns';
+import { labPanel } from './lab';
+import { auditColumns, cancelChecks, cancelColumns, idColumn, sqlIn } from './columns';
 import { doctorProfile, drug, labTest, service, usgProcedure } from './masters';
 import { patient } from './patient';
 import { appUser, document, facilityRef } from './platform';
@@ -85,8 +87,8 @@ export const prescription = pgTable(
     /** The photo of the paper sheet this is a transcription of (medico-legal, docs/11 §2.7). */
     paperScanDocumentId: uuid().references(() => document.id),
     notes: text(),
-    /** `rx_template` arrives with doctor templates; no FK until then. */
-    rxTemplateId: uuid(),
+    /** The last Rx template (OPD-08) applied while transcribing, if any. */
+    rxTemplateId: uuid().references((): AnyPgColumn => rxTemplate.id),
     cancelReason: text(),
     cancelledBy: uuid().references(() => appUser.id),
     cancelledAt: timestamp({ withTimezone: true }),
@@ -188,8 +190,7 @@ export const clinicalOrder = pgTable(
     /** The billing service; null only for admission advice (no charge of its own). */
     serviceId: uuid().references(() => service.id),
     labTestId: uuid().references(() => labTest.id),
-    /** `lab_panel` arrives with LAB-01; no FK until then. */
-    labPanelId: uuid(),
+    labPanelId: uuid().references(() => labPanel.id),
     usgProcedureId: uuid().references(() => usgProcedure.id),
     priority: text().notNull().default('routine'),
     notes: text(),
@@ -319,5 +320,36 @@ export const rxDraft = pgTable(
     uniqueIndex('rx_draft_encounter_key').on(t.encounterId),
     check('rx_draft_status', sqlIn(t.status, RX_DRAFT_STATUSES)),
     check('rx_draft_payload_object', sql`jsonb_typeof(${t.payload}) = 'object'`),
+  ],
+);
+
+/**
+ * Rx templates / "Rx sets" (OPD-08, docs/04 §5 `rx_template`, docs/11 §2.3): medicine rows, orders,
+ * notes and a follow-up interval applied in one step. One row per template with the content in a
+ * zod-validated `body` (instead of a separate `rx_template_item` table): a template is replaced as a
+ * whole and the trigger keeps old and new body in `audit_log`. `doctor_id` null = every doctor.
+ */
+export const rxTemplate = pgTable(
+  'rx_template',
+  {
+    id: idColumn(),
+    facilityId: facilityRef(),
+    doctorId: uuid().references(() => doctorProfile.id),
+    /** Short code ticked on the sheet and typed after `/` (`ANC2`), upper case. */
+    code: text().notNull(),
+    name: text().notNull(),
+    showOnSheet: boolean().notNull().default(false),
+    body: jsonb().$type<RxTemplateBody>().notNull(),
+    ...cancelColumns(),
+    ...auditColumns(),
+  },
+  (t) => [
+    uniqueIndex('rx_template_code_key')
+      .on(t.facilityId, t.code)
+      .where(sql`${t.status} = 'active'`),
+    index('rx_template_doctor_idx').on(t.facilityId, t.doctorId),
+    check('rx_template_code_format', sql`${t.code} ~ '^[A-Z][A-Z0-9-]{0,9}$'`),
+    check('rx_template_body_object', sql`jsonb_typeof(${t.body}) = 'object'`),
+    ...cancelChecks('rx_template', t),
   ],
 );

@@ -36,19 +36,63 @@ const TEMPLATE_CSS = `
 .sheet-context { border: 0.75pt solid #000; padding: 1mm 1.5mm; display: grid; gap: 1mm; }
 .sheet-blank-line { display: inline-block; min-width: 40mm; border-bottom: 0.5pt solid #000; height: 3.5mm; vertical-align: bottom; }
 .sheet-blank-line.short { min-width: 12mm; }
-.sheet-write { flex: 1; display: grid; grid-template-columns: 2fr 3fr; min-height: 30mm; border: 0.75pt solid #000; }
-.sheet-write-left { border-right: 0.75pt solid #000; padding: 1mm 1.5mm; }
-.sheet-write-right { padding: 1mm 1.5mm; }
+.sheet-write { flex: 1; display: grid; grid-template-columns: 2fr 3fr; min-height: 34mm; border: 0.75pt solid #000; }
+.sheet-write-left { border-right: 0.75pt solid #000; display: flex; flex-direction: column; }
+.sheet-zone { padding: 0.8mm 1.5mm; }
+.sheet-zone + .sheet-zone { border-top: 0.5pt dashed #555; }
+.sheet-zone-grow { flex: 1; }
+.sheet-zone-dx { flex: none; height: 9mm; }
+.sheet-write-right { padding: 1mm 1.5mm; display: flex; flex-direction: column; }
+.sheet-rx-mark { font-size: 1.4em !important; line-height: 1; }
+.sheet-rx-lines { flex: 1; margin: 0; padding: 0 0 0 4mm; display: flex; flex-direction: column; justify-content: space-around; font-size: 0.75em; color: #666; }
+.sheet-rx-lines li { border-bottom: 0.4pt dotted #999; min-height: 4mm; }
+.sheet-last-rx { font-size: 0.82em; }
+.sheet-sets { border: 0.75pt solid #000; padding: 0.5mm 1.5mm; display: flex; gap: 2mm; align-items: baseline; }
+.sheet-sets ul { flex: 1; }
+.sheet-sets ul { list-style: none; margin: 0.3mm 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4mm 2mm; }
+.sheet-sets li { display: flex; align-items: center; gap: 1mm; font-size: 0.8em; line-height: 1.25; overflow: hidden; white-space: nowrap; }
+.sheet-follow-ticks { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 1mm 2.5mm; }
+.sheet-follow-ticks > span { display: inline-flex; align-items: center; gap: 0.8mm; }
 .sheet-write .sheet-k { font-size: 0.8em; font-weight: 700; color: #000; }
 .sheet-orders { border: 0.75pt solid #000; padding: 1mm 1.5mm; }
-.sheet-orders ul { list-style: none; margin: 0.5mm 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7mm 2mm; }
-.sheet-orders li { display: flex; align-items: center; gap: 1mm; font-size: 0.9em; }
-.sheet-orders .sheet-other { grid-column: span 3; }
+.sheet-orders ul { list-style: none; margin: 0.3mm 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4mm 1.5mm; }
+.sheet-orders li { display: flex; align-items: center; gap: 1mm; font-size: 0.82em; line-height: 1.25; }
+.sheet-orders .sheet-other { grid-column: span 4; }
 .sheet-orders .sheet-other .sheet-blank-line { flex: 1; min-width: 0; }
 .sheet-tick { display: inline-block; width: 3mm; height: 3mm; border: 0.75pt solid #000; flex: none; }
 .sheet-follow { display: flex; justify-content: space-between; gap: 3mm; flex-wrap: wrap; }
 .sheet-sign { text-align: right; padding-top: 4mm; font-size: 0.8em; }
 .sheet-sign span { display: inline-block; border-top: 0.5pt solid #000; padding: 0.5mm 4mm 0; }
+
+/* OPD-09 typed prescription (A5) */
+.rxp { display: flex; flex-direction: column; gap: 1.6mm; font-size: 0.92em; }
+.rxp-doctor p { margin: 0; }
+.rxp-small { font-size: 0.78em; color: #333; margin: 0; }
+.rxp-patient { border-top: 1pt solid #000; border-bottom: 1pt solid #000; padding: 1mm 0; display: grid; gap: 0.6mm; }
+.rxp-name { margin: 0; font-size: 1.08em; }
+.rxp-agesex { margin-left: 3mm; }
+.rxp-grid { margin: 0; display: flex; flex-wrap: wrap; gap: 0.5mm 4mm; }
+.rxp-k { font-size: 0.78em; color: #444; }
+.rxp-vitals { font-size: 0.92em; }
+.rxp-notes { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 0.6mm 3mm; }
+.rxp-notes dt { font-weight: 700; font-size: 0.85em; }
+.rxp-notes dd { margin: 0; }
+.rxp-pre { white-space: pre-line; }
+.rxp-table { width: 100%; border-collapse: collapse; }
+.rxp-table th { text-align: left; font-size: 0.75em; border-bottom: 1pt solid #000; padding: 0.6mm 1mm; vertical-align: bottom; }
+.rxp-table td { border-bottom: 0.5pt solid #999; padding: 1mm; vertical-align: top; }
+.rxp-table tr { break-inside: avoid; }
+.rxp-rx { font-size: 1.3em !important; width: 6mm; }
+.rxp-num { text-align: right; white-space: nowrap; }
+.rxp-generic { font-size: 0.8em; font-style: italic; }
+.rxp-hi { display: block; font-size: 1.02em; margin-top: 0.4mm; }
+.rxp-how { white-space: nowrap; }
+.rxp-box { border: 0.75pt solid #000; padding: 1mm 1.5mm; }
+.rxp-box p { margin: 0; }
+.rxp-box ul { margin: 0.3mm 0 0; padding-left: 5mm; }
+.rxp-follow { margin: 0; font-size: 1.05em; }
+.rxp-foot { margin-top: 2mm; display: flex; justify-content: space-between; align-items: flex-end; gap: 4mm; break-inside: avoid; }
+.rxp-sign span { display: inline-block; border-top: 0.5pt solid #000; padding: 0.5mm 4mm 0; font-size: 0.85em; white-space: nowrap; }
 .sticker-name { font-weight: 700; font-size: 1.2em; line-height: 1.1; }
 .sticker-name-hi { line-height: 1.1; }
 .sticker-uhid { font-weight: 700; font-size: 1.2em; }

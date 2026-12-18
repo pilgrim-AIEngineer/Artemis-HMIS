@@ -161,10 +161,14 @@ export function DetailsSection({ v, canEdit }: { v: PregnancyView; canEdit: bool
             }}
           />
         </div>
-        <FormStatus error={error} success={saved ? t('details.saved') : null} />
+        <FormStatus
+          error={error}
+          success={saved ? t('details.saved') : null}
+          className="empty:hidden"
+        />
         {canEdit && (
           <div className="flex justify-end">
-            <Button type="submit" disabled={save.isPending}>
+            <Button type="submit" variant="outline" disabled={save.isPending}>
               <Save aria-hidden />
               {t('details.save')}
             </Button>
@@ -206,7 +210,10 @@ export function HistorySection({ v, canEdit }: { v: PregnancyView; canEdit: bool
       id="anc-history"
       title={t('history.title')}
       aside={
-        <p className="text-xl font-semibold" data-testid="anc-gpal">
+        <p
+          className="rounded-lg bg-accent px-3 py-1 text-lg font-semibold text-accent-foreground tabular-nums"
+          data-testid="anc-gpal"
+        >
           {v.gpal.text}
           {v.gpal.manual && (
             <span className="ml-2 text-sm text-muted-foreground">{t('gpal.manual')}</span>
@@ -227,6 +234,7 @@ export function HistorySection({ v, canEdit }: { v: PregnancyView; canEdit: bool
           <div className="flex justify-end">
             <Button
               type="button"
+              variant="outline"
               disabled={saveHistory.isPending}
               onClick={() =>
                 saveHistory.mutate({ pregnancyId: v.id, history: toHistoryInput(rows) })
@@ -236,8 +244,11 @@ export function HistorySection({ v, canEdit }: { v: PregnancyView; canEdit: bool
               {t('history.save')}
             </Button>
           </div>
-          <fieldset className="space-y-2 rounded-lg border-2 p-3">
-            <legend className="px-1 text-base font-medium">{t('gpal.edit')}</legend>
+          <fieldset className="space-y-2 rounded-xl bg-muted/40 p-4 ring-1 ring-border ring-inset">
+            <legend className="sr-only">{t('gpal.edit')}</legend>
+            <p aria-hidden className="text-sm font-medium">
+              {t('gpal.edit')}
+            </p>
             <div className="flex flex-wrap items-end gap-3">
               {(['g', 'p', 'a', 'l'] as const).map((k) => (
                 <div key={k} className="space-y-1">
@@ -285,7 +296,11 @@ export function HistorySection({ v, canEdit }: { v: PregnancyView; canEdit: bool
           </fieldset>
         </>
       )}
-      <FormStatus error={error} success={saved ? t('history.saved') : null} />
+      <FormStatus
+        error={error}
+        success={saved ? t('history.saved') : null}
+        className="empty:hidden"
+      />
     </Section>
   );
 }

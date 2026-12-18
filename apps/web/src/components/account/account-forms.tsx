@@ -19,7 +19,7 @@ function Card({ id, title, children }: { id: string; title: string; children: Re
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="space-y-4 rounded-lg border bg-card p-5"
+      className="space-y-4 rounded-xl border bg-card p-5 shadow-card"
     >
       <h2 id={`${id}-title`} className="text-xl font-semibold">
         {title}

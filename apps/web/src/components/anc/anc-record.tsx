@@ -3,6 +3,7 @@
 import { formatDate } from '@hmis/shared';
 import { PatientHeader, type PatientHeaderFlag } from '@hmis/ui/components/patient-header';
 import { useQuery } from '@tanstack/react-query';
+import { cn } from '@hmis/ui/lib/utils';
 import { useTranslations } from 'next-intl';
 import { PrintButton } from '@/components/print/print-button';
 import { useAgeText } from '@/lib/use-age-text';
@@ -10,9 +11,12 @@ import { useTRPC } from '@/trpc/client';
 import { AncCreate } from './anc-create';
 import { CloseSection } from './anc-close';
 import {
+  daysBetween,
+  GaTrack,
   RiskChips,
   Section,
   SignOffBanner,
+  today,
   type PatientAnc,
   type PregnancyView,
 } from './anc-common';
@@ -44,12 +48,20 @@ export function AncRecord({
 
   if (data.isError) {
     return (
-      <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+      <p
+        role="alert"
+        className="rounded-2xl bg-red-50 p-4 text-lg text-red-950 ring-1 ring-red-600/25 ring-inset"
+      >
         {t('loadFailed')}
       </p>
     );
   }
-  if (!data.data) return <p className="text-lg text-muted-foreground">{t('loading')}</p>;
+  if (!data.data)
+    return (
+      <div className="h-64 animate-pulse rounded-2xl bg-muted" aria-busy>
+        <span className="sr-only">{t('loading')}</span>
+      </div>
+    );
   const d: PatientAnc = data.data;
   const v = d.active;
 
@@ -71,7 +83,10 @@ export function AncRecord({
       {rules.data && <SignOffBanner signedOff={rules.data.signedOff} />}
 
       {!d.eligible && (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+        <p
+          role="alert"
+          className="rounded-2xl bg-red-50 p-4 text-lg text-red-950 ring-1 ring-red-600/25 ring-inset"
+        >
           {t('notEligible')}
         </p>
       )}
@@ -81,7 +96,7 @@ export function AncRecord({
           {canEdit ? (
             <AncCreate data={d} />
           ) : (
-            <p className="rounded-lg border-2 border-dashed p-6 text-lg text-muted-foreground">
+            <p className="rounded-2xl border border-dashed bg-card p-6 text-center text-lg text-muted-foreground">
               {t('noPregnancy')}
             </p>
           )}
@@ -110,10 +125,13 @@ export function AncRecord({
 
       {d.past.length > 0 && (
         <Section id="anc-past" title={t('past.title')}>
-          <ul className="space-y-1" data-testid="anc-past-list">
+          <ul className="-my-2 divide-y" data-testid="anc-past-list">
             {d.past.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span className="text-lg">
+              <li
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"
+              >
+                <span>
                   {t('edd')} {formatDate(p.eddFinal)} ·{' '}
                   {t(`outcome.${p.status}` as 'outcome.delivered')}
                   {p.outcomeDate ? ` · ${formatDate(p.outcomeDate)}` : ''}
@@ -123,7 +141,7 @@ export function AncRecord({
                     template="anc-card"
                     entityId={p.id}
                     label={t('printCard')}
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     shortcut={false}
                   />
@@ -140,6 +158,7 @@ export function AncRecord({
 function Summary({ v }: { v: PregnancyView }) {
   const t = useTranslations('anc');
   const next = v.nextVisit;
+  const toEdd = daysBetween(today(), v.dating.eddFinal);
   return (
     <Section
       id="anc-summary"
@@ -148,25 +167,65 @@ function Summary({ v }: { v: PregnancyView }) {
         <PrintButton template="anc-card" entityId={v.id} label={t('printCard')} variant="outline" />
       }
     >
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 md:grid-cols-4">
-        <Fact label={t('ga')} value={v.ga?.label ?? '—'} testId="anc-ga" strong />
-        <Fact label={t('edd')} value={formatDate(v.dating.eddFinal)} testId="anc-edd" strong />
-        <Fact label={t('gpal.label')} value={v.gpal.text} />
-        <Fact label={t('bloodGroup')} value={v.bloodGroupRh ?? t('notKnown')} />
-        <Fact label={t('plurality.label')} value={t(`plurality.${v.plurality}`)} />
-        <Fact label={t('booked')} value={formatDate(v.bookingDate)} />
-        <Fact
-          label={t('nextVisit')}
-          value={
-            next ? `${formatDate(next.date)}${next.overdue ? ` · ${t('state.overdue')}` : ''}` : '—'
-          }
-          testId="anc-next-visit"
-        />
-      </dl>
-      <div className="space-y-1">
-        <p className="text-sm text-muted-foreground">{t('risks')}</p>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        <div className="space-y-3">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="eyebrow">{t('ga')}</p>
+              <p
+                className="text-4xl font-semibold tracking-tight tabular-nums"
+                data-testid="anc-ga"
+              >
+                {v.ga?.label ?? '—'}
+              </p>
+            </div>
+            {v.ga && (
+              <span className="mb-1 rounded-full bg-accent px-2.5 py-0.5 text-sm font-medium text-accent-foreground">
+                {t(`trimester.${v.ga.trimester}`)}
+              </span>
+            )}
+          </div>
+          {v.ga && <GaTrack days={v.ga.days} />}
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="eyebrow">{t('edd')}</p>
+              <p className="text-xl font-semibold tabular-nums" data-testid="anc-edd">
+                {formatDate(v.dating.eddFinal)}
+              </p>
+            </div>
+            {v.ga && (
+              <p
+                className={cn(
+                  'mb-0.5 text-sm font-medium',
+                  toEdd < 0 ? 'text-amber-700' : 'text-muted-foreground',
+                )}
+              >
+                {toEdd >= 0
+                  ? t('daysToEdd', { count: toEdd })
+                  : t('daysPastEdd', { count: -toEdd })}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-4 sm:grid-cols-3">
+          <Fact label={t('gpal.label')} value={v.gpal.text} />
+          <Fact label={t('bloodGroup')} value={v.bloodGroupRh ?? t('notKnown')} />
+          <Fact label={t('plurality.label')} value={t(`plurality.${v.plurality}`)} />
+          <Fact label={t('booked')} value={formatDate(v.bookingDate)} />
+          <Fact
+            label={t('nextVisit')}
+            value={next ? formatDate(next.date) : '—'}
+            badge={next?.overdue ? t('state.overdue') : undefined}
+            testId="anc-next-visit"
+          />
+          <Fact label={t('visits.title')} value={String(v.visits.length)} />
+        </dl>
+      </div>
+      <div className="space-y-1.5 border-t pt-4">
+        <p className="eyebrow">{t('risks')}</p>
         {v.risks.length === 0 ? (
-          <p className="text-lg" data-testid="anc-no-risks">
+          <p className="text-money" data-testid="anc-no-risks">
             {t('noRisks')}
           </p>
         ) : (
@@ -180,19 +239,24 @@ function Summary({ v }: { v: PregnancyView }) {
 function Fact({
   label,
   value,
-  strong,
+  badge,
   testId,
 }: {
   label: string;
   value: string;
-  strong?: boolean;
+  badge?: string;
   testId?: string;
 }) {
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className={strong ? 'text-2xl font-semibold' : 'text-lg'} data-testid={testId}>
+      <dd className="text-lg font-medium tabular-nums" data-testid={testId}>
         {value}
+        {badge && (
+          <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 align-middle text-xs font-semibold text-red-800 ring-1 ring-red-600/25 ring-inset">
+            {badge}
+          </span>
+        )}
       </dd>
     </div>
   );

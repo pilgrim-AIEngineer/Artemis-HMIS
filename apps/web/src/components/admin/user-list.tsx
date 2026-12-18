@@ -46,7 +46,7 @@ export function UserList() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">{t('title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
         <Button asChild>
           <Link href="/admin/users/new">
             <Plus aria-hidden />
@@ -81,17 +81,17 @@ export function UserList() {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <p className="rounded-lg border bg-card p-6 text-lg">{t('empty')}</p>
+        <p className="rounded-xl border bg-card p-6 text-lg shadow-card">{t('empty')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-2xl border bg-card shadow-card">
           <table className="w-full text-left">
-            <thead className="sticky top-0 bg-secondary">
+            <thead className="sticky top-0 z-10 bg-muted text-sm text-muted-foreground">
               <tr>
-                <th className="px-4 py-3 font-semibold">{t('name')}</th>
-                <th className="px-4 py-3 font-semibold">{t('username')}</th>
-                <th className="px-4 py-3 font-semibold">{t('roles')}</th>
-                <th className="px-4 py-3 font-semibold">{t('status')}</th>
-                <th className="px-4 py-3 font-semibold">{t('lastLogin')}</th>
+                <th className="px-4 py-2.5 font-medium">{t('name')}</th>
+                <th className="px-4 py-2.5 font-medium">{t('username')}</th>
+                <th className="px-4 py-2.5 font-medium">{t('roles')}</th>
+                <th className="px-4 py-2.5 font-medium">{t('status')}</th>
+                <th className="px-4 py-2.5 font-medium">{t('lastLogin')}</th>
               </tr>
             </thead>
             <tbody>
@@ -100,25 +100,47 @@ export function UserList() {
                   key={u.id}
                   aria-selected={i === active}
                   className={cn(
-                    'border-t even:bg-muted/40',
-                    i === active && 'outline-2 -outline-offset-2 outline-ring',
+                    'border-t even:bg-muted/30 hover:bg-muted/50',
+                    i === active &&
+                      'bg-accent/70 shadow-[inset_3px_0_0_var(--primary)] even:bg-accent/70',
                   )}
                 >
-                  <td className="px-4 py-3">
-                    <Link
-                      href={`/admin/users/${u.id}`}
-                      className="font-medium underline-offset-4 hover:underline"
-                    >
-                      {u.fullName}
-                    </Link>
+                  <td className="px-4 py-2.5">
+                    <span className="flex items-center gap-3">
+                      <span
+                        aria-hidden
+                        className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary"
+                      >
+                        {initialsOf(u.fullName)}
+                      </span>
+                      <Link
+                        href={`/admin/users/${u.id}`}
+                        className="font-medium underline-offset-4 hover:underline"
+                      >
+                        {u.fullName}
+                      </Link>
+                    </span>
                   </td>
-                  <td className="px-4 py-3 font-mono">{u.username}</td>
-                  <td className="px-4 py-3">
-                    {u.roles.length
-                      ? u.roles.map((r) => roleName(r, locale)).join(', ')
-                      : t('noRoles')}
+                  <td className="px-4 py-2.5 font-mono text-sm text-muted-foreground">
+                    {u.username}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-2.5">
+                    {u.roles.length ? (
+                      <span className="flex flex-wrap gap-1">
+                        {u.roles.map((r) => (
+                          <span
+                            key={r.key}
+                            className="rounded-md bg-muted px-2 py-0.5 text-sm ring-1 ring-border ring-inset"
+                          >
+                            {roleName(r, locale)}
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">{t('noRoles')}</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2.5">
                     <StatusChip
                       label={
                         !u.isActive
@@ -140,7 +162,7 @@ export function UserList() {
                       }
                     />
                   </td>
-                  <td className="px-4 py-3 tabular-nums">
+                  <td className="px-4 py-2.5 text-sm text-muted-foreground tabular-nums">
                     {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : '—'}
                   </td>
                 </tr>
@@ -153,6 +175,15 @@ export function UserList() {
   );
 }
 
+/** `Sunita Verma` → `SV`. */
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+
 export function StatusChip({
   label,
   tone,
@@ -163,11 +194,11 @@ export function StatusChip({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full border-2 px-2.5 py-0.5 text-sm font-medium',
-        tone === 'ok' && 'border-money text-money',
-        tone === 'warn' && 'border-primary text-primary',
-        tone === 'danger' && 'border-destructive text-destructive',
-        tone === 'muted' && 'border-muted-foreground text-muted-foreground',
+        'inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium whitespace-nowrap ring-1 ring-inset',
+        tone === 'ok' && 'bg-emerald-50 text-emerald-800 ring-emerald-600/25',
+        tone === 'warn' && 'bg-amber-50 text-amber-900 ring-amber-600/30',
+        tone === 'danger' && 'bg-red-50 text-red-800 ring-red-600/25',
+        tone === 'muted' && 'bg-muted text-muted-foreground ring-border',
       )}
     >
       {label}

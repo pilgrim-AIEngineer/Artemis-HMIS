@@ -1,6 +1,6 @@
 'use client';
 
-import { csvRupees, formatDateTime, formatINR, reportRangeSchema } from '@hmis/shared';
+import { csvRupees, formatDate, formatDateTime, formatINR, reportRangeSchema } from '@hmis/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { FormStatus } from '@/components/form/text-field';
@@ -30,12 +30,20 @@ export function CollectionReport() {
   const r = q.data;
 
   const money = (p: bigint) => formatINR(p);
-  const cols = (label: string): Col<Row>[] => [
+  type Section = 'byDay' | 'byUser' | 'byDoctor' | 'byDepartment';
+  // A row with no name: a payment with no recorded user, or one not linked to a visit.
+  const blank = (kind?: Section) =>
+    kind === 'byUser' ? t('collection.noUser') : t('collection.unlinked');
+  const cols = (label: string, kind?: Section): Col<Row>[] => [
     {
       key: 'label',
       header: label,
-      cell: (x) => x.label || t('collection.unlinked'),
-      csv: (x) => x.label || t('collection.unlinked'),
+      // Days read as 17-Dec-2026 on screen; the CSV keeps 2026-12-17 so spreadsheets sort it.
+      cell: (x) =>
+        kind === 'byDay' && /^\d{4}-\d{2}-\d{2}$/.test(x.label)
+          ? formatDate(x.label)
+          : x.label || blank(kind),
+      csv: (x) => x.label || blank(kind),
     },
     {
       key: 'cash',
@@ -172,7 +180,7 @@ export function CollectionReport() {
         r
           ? () => [
               ...sections.flatMap(([k, title, rows]) =>
-                csvSection(title, cols(headers[k]), [...rows], footer(r.total)),
+                csvSection(title, cols(headers[k], k), [...rows], footer(r.total)),
               ),
               ...csvSection(t('collection.receiptList'), receiptCols, r.receipts),
             ]
@@ -211,7 +219,7 @@ export function CollectionReport() {
           {r.reversed.count > 0 && (
             <p
               role="status"
-              className="rounded-lg border-2 border-amber-600 bg-card p-3"
+              className="rounded-xl border border-amber-600 bg-card p-3 shadow-card"
               data-testid="reversed-note"
             >
               {t('collection.reversedNote', {
@@ -225,7 +233,7 @@ export function CollectionReport() {
               key={k}
               id={`collection-${k}`}
               caption={title}
-              columns={cols(headers[k])}
+              columns={cols(headers[k], k)}
               rows={[...rows]}
               footer={footer(r.total)}
               rowKey={(x) => x.key}
@@ -241,7 +249,7 @@ export function CollectionReport() {
             empty={t('empty')}
           />
           {r.truncated && (
-            <p role="status" className="rounded-lg border-2 border-amber-600 bg-card p-3">
+            <p role="status" className="rounded-xl border border-amber-600 bg-card p-3 shadow-card">
               {t('collection.truncated', { count: r.receipts.length })}
             </p>
           )}

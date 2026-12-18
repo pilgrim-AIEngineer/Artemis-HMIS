@@ -71,11 +71,11 @@ export function ImportStart() {
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{t('title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
         <p className="max-w-3xl text-muted-foreground">{t('help')}</p>
       </div>
 
-      <section className="max-w-2xl space-y-5 rounded-lg border bg-card p-5">
+      <section className="max-w-2xl space-y-5 rounded-xl border bg-card p-5 shadow-card">
         <div className="space-y-2">
           <Label htmlFor="import-kind">{t('kind.label')}</Label>
           <Select
@@ -152,12 +152,12 @@ export function ImportStart() {
         {recent.data && recent.data.length === 0 && (
           <p className="text-muted-foreground">{t('recentEmpty')}</p>
         )}
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className="divide-y rounded-xl border bg-card shadow-card">
           {recent.data?.map((b) => (
             <li key={b.id}>
               <Link
                 href={`/admin/import/${b.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 p-4 outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                className="flex flex-wrap items-center justify-between gap-2 p-4 outline-none hover:bg-muted focus-visible:ring-4 focus-visible:ring-ring/25"
               >
                 <span className="font-medium">
                   {b.fileName}{' '}

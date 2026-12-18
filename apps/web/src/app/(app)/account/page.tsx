@@ -8,8 +8,11 @@ export default async function AccountPage() {
   const t = await getTranslations('account');
   return (
     <div className="space-y-8">
-      <h1 className="text-3xl font-semibold">{t('title')}</h1>
-      <section aria-labelledby="lang-title" className="space-y-3 rounded-lg border bg-card p-5">
+      <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
+      <section
+        aria-labelledby="lang-title"
+        className="space-y-3 rounded-xl border bg-card p-5 shadow-card"
+      >
         <h2 id="lang-title" className="text-xl font-semibold">
           {t('language.title')}
         </h2>

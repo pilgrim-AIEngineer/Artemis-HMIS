@@ -5,7 +5,7 @@ import { Button } from '@hmis/ui/components/button';
 import { cn } from '@hmis/ui/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
-import { HeartPulse, Pencil } from 'lucide-react';
+import { HeartPulse, Pencil, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useAgeText } from '@/lib/use-age-text';
@@ -39,29 +39,40 @@ export function VitalsDesk() {
       key={i.tokenId}
       data-state={i.queueState}
       data-token={i.tokenNo}
-      className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border-2 bg-card p-4"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors duration-150 hover:bg-muted/50"
     >
-      <p className="w-20 text-3xl font-semibold tabular-nums">{i.tokenNo}</p>
+      <p
+        className={cn(
+          'grid size-11 shrink-0 place-items-center rounded-xl text-lg font-bold tabular-nums ring-1 ring-inset',
+          done
+            ? 'bg-muted text-muted-foreground ring-border'
+            : 'bg-accent text-primary ring-primary/20',
+        )}
+        aria-label={tQ('tokenNo', { no: i.tokenNo })}
+      >
+        {i.tokenNo}
+      </p>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xl font-semibold">
+        <p className="truncate text-lg leading-snug font-semibold tracking-tight">
           {locale === 'hi' && i.nameHi ? i.nameHi : i.fullName}
         </p>
-        <p className="text-muted-foreground">
+        <p className="truncate text-sm text-muted-foreground tabular-nums">
           {ageText(i.dob)} / {tQ(`sex.${i.sex as 'F' | 'M' | 'O'}`)} · {i.uhid} ·{' '}
           {doctorName(i.doctor)}
         </p>
       </div>
       {urgent(i.priority) && (
-        <span className="rounded-full border-2 border-destructive px-3 py-1 text-sm font-semibold text-destructive">
+        <span className="rounded-full bg-destructive px-2.5 py-0.5 text-sm font-semibold text-destructive-foreground">
           {tQ(`priorities.${i.priority}`)}
         </span>
       )}
       {i.flags.some((f) => f.level !== 'alert') && (
-        <span className="rounded-full border-2 border-amber-600 bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-950">
-          ▲ {t('outOfRange')}
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-sm font-semibold text-amber-900 ring-1 ring-amber-600/25 ring-inset">
+          <TriangleAlert aria-hidden className="size-3.5 text-amber-600" />
+          {t('outOfRange')}
         </span>
       )}
-      <Button asChild variant={done ? 'outline' : 'default'} size="lg">
+      <Button asChild variant={done ? 'outline' : 'default'}>
         <Link href={`/nursing/vitals/${i.tokenId}`}>
           {done ? <Pencil aria-hidden /> : <HeartPulse aria-hidden />}
           {done ? t('edit') : t('enter')}
@@ -73,29 +84,44 @@ export function VitalsDesk() {
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{t('deskTitle')}</h1>
-        <p className="text-lg text-muted-foreground">{t('deskHint')}</p>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+          {t('deskTitle')}
+        </h1>
+        <p className="text-muted-foreground">{t('deskHint')}</p>
       </div>
 
       {desk.isError && (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+        <p
+          role="alert"
+          className="rounded-xl bg-red-50 p-4 text-red-900 ring-1 ring-red-600/25 ring-inset"
+        >
           {t('loadFailed')}
         </p>
       )}
 
       <section aria-labelledby="vitals-waiting" className="space-y-3">
-        <h2 id="vitals-waiting" className="text-2xl font-semibold">
+        <h2
+          id="vitals-waiting"
+          className="flex items-center gap-2 text-lg font-semibold tracking-tight"
+        >
           {t('waitingTitle')}
           {desk.data && (
-            <span className="ml-2 text-muted-foreground">({desk.data.waiting.length})</span>
+            <span className="rounded-full bg-primary px-2 text-sm leading-6 font-semibold text-primary-foreground tabular-nums">
+              <span className="sr-only">(</span>
+              {desk.data.waiting.length}
+              <span className="sr-only">)</span>
+            </span>
           )}
         </h2>
         {desk.data && desk.data.waiting.length === 0 ? (
-          <p className="rounded-lg border-2 border-dashed p-6 text-lg text-muted-foreground">
+          <p className="rounded-2xl border border-dashed border-border-strong bg-card/60 p-6 text-center text-muted-foreground">
             {t('nobodyWaiting')}
           </p>
         ) : (
-          <ul className="space-y-3" data-testid="vitals-waiting">
+          <ul
+            className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card"
+            data-testid="vitals-waiting"
+          >
             {desk.data?.waiting.map((i) => row(i, false))}
           </ul>
         )}
@@ -103,10 +129,13 @@ export function VitalsDesk() {
 
       {desk.data && desk.data.done.length > 0 && (
         <section aria-labelledby="vitals-done" className={cn('space-y-3')}>
-          <h2 id="vitals-done" className="text-2xl font-semibold">
+          <h2 id="vitals-done" className="text-lg font-semibold tracking-tight">
             {t('doneTitle')}
           </h2>
-          <ul className="space-y-3" data-testid="vitals-done">
+          <ul
+            className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card"
+            data-testid="vitals-done"
+          >
             {desk.data.done.map((i) => row(i, true))}
           </ul>
         </section>

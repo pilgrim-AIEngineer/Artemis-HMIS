@@ -55,7 +55,7 @@ export function DisplayLink() {
             {t('back')}
           </Link>
         </Button>
-        <h1 className="text-3xl font-semibold">{t('title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
       </div>
       <p className="max-w-3xl text-muted-foreground">{t('help')}</p>
 
@@ -82,7 +82,7 @@ export function DisplayLink() {
         <FormStatus error={error} />
         {link && (
           <div
-            className="space-y-2 rounded-lg border-2 border-money p-4"
+            className="space-y-2 rounded-2xl bg-emerald-50 p-5 text-emerald-950 ring-1 ring-emerald-600/25 ring-inset"
             data-testid="display-link"
           >
             <p className="font-medium">{t('shownOnce')}</p>

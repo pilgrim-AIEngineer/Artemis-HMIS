@@ -73,7 +73,7 @@ export function MasterList({ kind }: { kind: MasterKind }) {
                 <button
                   type="button"
                   onClick={() => setEditing(row.original)}
-                  className="rounded text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                  className="rounded text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/25"
                 >
                   {text}
                 </button>
@@ -127,7 +127,9 @@ export function MasterList({ kind }: { kind: MasterKind }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-3xl font-semibold">{t(`kinds.${kind}.title`)}</h1>
+          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+            {t(`kinds.${kind}.title`)}
+          </h1>
           <p className="max-w-3xl text-muted-foreground">{t(`kinds.${kind}.help`)}</p>
         </div>
         <Button onClick={() => setEditing('new')}>
@@ -191,17 +193,17 @@ export function MasterList({ kind }: { kind: MasterKind }) {
           ))}
         </div>
       ) : list.isError ? (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-destructive">
+        <p role="alert" className="rounded-xl border border-destructive p-4 text-destructive">
           {t('loadFailed')}
         </p>
       ) : rows.length === 0 ? (
-        <p className="rounded-lg border bg-card p-6 text-lg">
+        <p className="rounded-xl border bg-card p-6 text-lg shadow-card">
           {deferred ? t('noResults') : t(`kinds.${kind}.empty`)}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
           <table className="w-full text-left">
-            <thead className="sticky top-0 bg-secondary">
+            <thead className="sticky top-0 z-10 bg-muted text-sm text-muted-foreground">
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
                   {hg.headers.map((h) => {
@@ -214,14 +216,14 @@ export function MasterList({ kind }: { kind: MasterKind }) {
                           dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'
                         }
                         className={cn(
-                          'px-4 py-2 font-semibold',
+                          'px-4 py-1 font-medium',
                           secondaryIds.has(h.column.id) && 'hidden md:table-cell',
                         )}
                       >
                         <button
                           type="button"
                           onClick={h.column.getToggleSortingHandler()}
-                          className="inline-flex min-h-11 items-center gap-1 rounded outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                          className="inline-flex min-h-11 items-center gap-1 rounded outline-none focus-visible:ring-4 focus-visible:ring-ring/25"
                         >
                           <table.FlexRender header={h} />
                           {dir === 'asc' && <ArrowDownAZ aria-hidden className="size-4" />}
@@ -241,9 +243,10 @@ export function MasterList({ kind }: { kind: MasterKind }) {
                   aria-selected={i === active}
                   onDoubleClick={() => setEditing(r.original)}
                   className={cn(
-                    'border-t even:bg-muted/40',
+                    'border-t even:bg-muted/30 hover:bg-muted/50',
                     r.original.status === 'cancelled' && 'text-muted-foreground',
-                    i === active && 'outline-2 -outline-offset-2 outline-ring',
+                    i === active &&
+                      'bg-accent/70 shadow-[inset_3px_0_0_var(--primary)] even:bg-accent/70',
                   )}
                 >
                   {r.getAllCells().map((c) => (
@@ -300,7 +303,7 @@ export function MasterList({ kind }: { kind: MasterKind }) {
       {undo && (
         <div
           role="status"
-          className="fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-lg border-2 bg-card p-3 shadow-lg"
+          className="fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-xl border bg-card p-3 shadow-lg"
         >
           <span>{t('removed', { name: cellText(undo[def.titleKey]) })}</span>
           <Button

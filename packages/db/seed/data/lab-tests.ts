@@ -1,7 +1,7 @@
 /**
- * Lab test list for orders (docs/33 §6). Names and departments only: units, methods, sample
- * types and reference ranges are for the pathologist to enter (docs/32 §5). Multi-analyte tests
- * (CBC, LFT, lipid, urine) are `text` until panel/analyte tables arrive with LAB-01.
+ * Lab test list for orders (docs/33 §6). Names and departments; units, methods and reference
+ * ranges are for the pathologist to enter (docs/32 §5), and the suggested tubes below for them to
+ * confirm. Multi-analyte tests (CBC, LFT, lipid, urine) have their result lines since LAB-01.
  */
 import type { LabDepartment } from '@hmis/shared';
 
@@ -65,3 +65,65 @@ export const LAB_TESTS: readonly LabTestSeed[] = [
   t('clin_path', 'URINE-CULTURE', 'Urine culture', 'text'),
   t('clin_path', 'STOOL-RM', 'Stool routine', 'text'),
 ];
+
+/**
+ * Usual sample and tube per test (LAB-02), so collection can group tests into tubes. Suggestions
+ * only: filled where a test has neither yet and is not checked, and confirmed by the pathologist
+ * with the rest of the test's setup. Codes not listed stay blank (each then gets a tube of its own).
+ */
+const EDTA = ['Whole blood', 'EDTA'] as const;
+const SERUM = ['Serum', 'Plain / SST'] as const;
+const FLUORIDE = ['Plasma', 'Fluoride'] as const;
+const CITRATE = ['Plasma', 'Citrate'] as const;
+const URINE = ['Urine', 'Urine container'] as const;
+
+export const LAB_TUBES: Readonly<Record<string, readonly [sampleType: string, container: string]>> =
+  {
+    HB: EDTA,
+    CBC: EDTA,
+    ESR: EDTA,
+    'ABO-RH': EDTA,
+    PBS: EDTA,
+    MALARIA: EDTA,
+    HBA1C: EDTA,
+    'PT-INR': CITRATE,
+    APTT: CITRATE,
+    RBS: FLUORIDE,
+    FBS: FLUORIDE,
+    PPBS: FLUORIDE,
+    OGTT: FLUORIDE,
+    ...Object.fromEntries(
+      [
+        'UREA',
+        'CREAT',
+        'URIC',
+        'ELECTROLYTES',
+        'LFT',
+        'LIPID',
+        'CALCIUM',
+        'CRP',
+        'HIV',
+        'HBSAG',
+        'HCV',
+        'VDRL',
+        'WIDAL',
+        'DENGUE',
+        'TYPHIDOT',
+        'RA',
+        'ASO',
+        'BHCG',
+        'TSH',
+        'FT3-FT4',
+        'PRL',
+        'FSH',
+        'LH',
+        'AMH',
+        'VITD',
+        'B12',
+      ].map((c) => [c, SERUM]),
+    ),
+    'URINE-RM': URINE,
+    UPT: URINE,
+    'URINE-CULTURE': ['Urine (mid-stream)', 'Sterile container'],
+    'STOOL-RM': ['Stool', 'Stool container'],
+  };

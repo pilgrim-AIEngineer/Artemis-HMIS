@@ -101,7 +101,7 @@ export function MasterForm({ def, row, onSaved, onCancelled, onClose }: Props) {
       </div>
 
       {cancelled && row && (
-        <div role="status" className="rounded-md border-2 border-destructive p-4">
+        <div role="status" className="rounded-md border border-destructive p-4">
           <p className="font-semibold text-destructive">{t('status.cancelled')}</p>
           <p>
             {t('cancelledOn', {
@@ -133,7 +133,7 @@ export function MasterForm({ def, row, onSaved, onCancelled, onClose }: Props) {
         <FormStatus error={serverError} />
 
         {removing && !cancelled ? (
-          <div className="space-y-3 rounded-md border-2 border-destructive p-4">
+          <div className="space-y-3 rounded-md border border-destructive p-4">
             <Label htmlFor="cancel-reason">{t('cancelReasonLabel')}</Label>
             <Input
               id="cancel-reason"
@@ -282,7 +282,7 @@ function FieldInput({ fld, control, register, editing, error }: FieldProps) {
                       )
                     }
                     className={cn(
-                      'min-h-11 min-w-14 rounded-md border-2 px-3 text-base font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60',
+                      'min-h-11 min-w-14 rounded-md border px-3 text-base font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/25',
                       on
                         ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-input bg-card',

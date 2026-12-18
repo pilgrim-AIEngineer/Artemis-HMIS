@@ -100,7 +100,7 @@ export function FacilityForm() {
         </Link>
       </Button>
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{t('title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
         <p className="max-w-3xl text-muted-foreground">{t('help')}</p>
       </div>
       {current.isPending ? (
@@ -182,7 +182,7 @@ export function FacilityForm() {
                 <textarea
                   id="drug-licences"
                   rows={3}
-                  className="w-full rounded-md border-2 border-input bg-card px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                  className="w-full rounded-md border border-input bg-card px-3 py-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/40"
                   {...register('drugLicenceNos')}
                 />
                 <p className="text-sm text-muted-foreground">{t('drugLicenceHelp')}</p>

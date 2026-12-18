@@ -205,7 +205,7 @@ export function AncCreate({ data }: { data: PatientAnc }) {
           <Input id="anc-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
 
-        <FormStatus error={error} />
+        <FormStatus error={error} className="empty:hidden" />
         <div className="flex justify-end">
           <Button type="submit" size="lg" disabled={create.isPending}>
             <Baby aria-hidden />

@@ -49,6 +49,8 @@ Hermes plans the work; this list defines **what** exists in each phase. Feature 
 | OPD-05 | ANC card: pregnancy, GPAL, ANC visits, schedule, risk flags | 11 |
 | OPD-06 | Paeds: immunisation schedule and records, growth charts, dose check | 11 |
 | OPD-07 | Patient timeline (visits, Rx, orders, bills) | 11 |
+| OPD-08 | Rx sets (doctor templates applied with `/code`), "usual dose" prediction per doctor, diagnosis type-ahead | 11 |
+| OPD-09 | Typed bilingual Rx print (A5) on demand; structured OPD sheet write area with Rx-set ticks | 11, 10 |
 | BIL-01 | OPD bill from visit + orders; add/remove items | 12 |
 | BIL-02 | Payments: cash, UPI (static QR, optional UTR), card, split | 12 |
 | BIL-03 | Discounts with role limits and reasons | 12 |

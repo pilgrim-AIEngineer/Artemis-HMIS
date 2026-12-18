@@ -53,9 +53,21 @@ export interface OpdSheetData {
     testsOverdue: Bilingual[];
     td: 'done' | 'due' | 'overdue' | 'upcoming' | 'skipped';
   };
-  lastVisit: { date: string; doctor: string } | null;
+  /** The previous visit, its diagnosis and up to five drugs of its Rx (docs/10 §7 item 5). */
+  lastVisit: { date: string; doctor: string; diagnosis?: string | null; drugs?: string[] } | null;
   quickOrders: string[];
+  /** Rx sets of this doctor marked for the sheet (OPD-08): tick a code, the assistant applies it. */
+  rxSets?: { code: string; name: string }[];
 }
+
+/** Numbered lines in the ℞ column. */
+const RX_LINES = 7;
+const FOLLOW_UP_TICKS: Bilingual[] = [
+  { hi: '7 दिन', en: '7 d' },
+  { hi: '15 दिन', en: '15 d' },
+  { hi: '1 माह', en: '1 m' },
+  { hi: '3 माह', en: '3 m' },
+];
 
 const VITALS: { key: VitalKey; label: Bilingual; unit: string }[] = [
   { key: 'bp', label: L.bp, unit: 'mmHg' },
@@ -167,18 +179,57 @@ export function OpdSheet({ data, meta }: { data: OpdSheetData; meta: PrintMeta }
         </p>
         <p>
           <strong>{bi(L.lastVisit)}:</strong>{' '}
-          {lastVisit ? `${lastVisit.date} · ${lastVisit.doctor}` : bi(L.firstVisit)}
+          {lastVisit
+            ? [
+                lastVisit.date,
+                lastVisit.doctor,
+                lastVisit.diagnosis && `${L.dx.en}: ${lastVisit.diagnosis}`,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : bi(L.firstVisit)}
         </p>
+        {lastVisit?.drugs && lastVisit.drugs.length > 0 && (
+          <p className="sheet-last-rx" data-testid="sheet-last-rx">
+            <strong>{L.lastRx.en}:</strong> {lastVisit.drugs.join(', ')}
+          </p>
+        )}
       </div>
 
-      <div className="sheet-write">
+      <div className="sheet-write" data-testid="sheet-write">
         <div className="sheet-write-left">
-          <span className="sheet-k">{bi(L.complaints)}</span>
+          <div className="sheet-zone sheet-zone-grow">
+            <span className="sheet-k">{bi(L.chiefComplaints)}</span>
+          </div>
+          <div className="sheet-zone sheet-zone-grow">
+            <span className="sheet-k">{bi(L.examination)}</span>
+          </div>
+          <div className="sheet-zone sheet-zone-dx">
+            <span className="sheet-k">{bi(L.diagnosis)}</span>
+          </div>
         </div>
         <div className="sheet-write-right">
-          <span className="sheet-k">{L.rx.en}</span>
+          <span className="sheet-k sheet-rx-mark">℞</span>
+          <ol className="sheet-rx-lines">
+            {Array.from({ length: RX_LINES }, (_, i) => (
+              <li key={i} />
+            ))}
+          </ol>
         </div>
       </div>
+
+      {(data.rxSets ?? []).length > 0 && (
+        <div className="sheet-sets" data-testid="sheet-rx-sets">
+          <span className="sheet-k">{bi(L.rxSets)}</span>
+          <ul>
+            {data.rxSets!.map((r) => (
+              <li key={r.code}>
+                <span className="sheet-tick" /> <strong>{r.code}</strong> {r.name}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="sheet-orders">
         <span className="sheet-k">{bi(L.tests)}</span>
@@ -195,9 +246,17 @@ export function OpdSheet({ data, meta }: { data: OpdSheetData; meta: PrintMeta }
       </div>
 
       <div className="sheet-follow">
-        <span>
-          {bi(L.followUp)}: <span className="sheet-blank-line short" /> {L.afterDays.en}{' '}
-          {bi(L.orOnDate)} <span className="sheet-blank-line short" />
+        <span className="sheet-follow-ticks" data-testid="sheet-follow">
+          <strong>{bi(L.followUp)}:</strong>
+          {FOLLOW_UP_TICKS.map((f) => (
+            <span key={f.en}>
+              <span className="sheet-tick" /> {f.en}
+            </span>
+          ))}
+          <span>
+            <span className="sheet-tick" /> <span className="sheet-blank-line short" />{' '}
+            {L.afterDays.en} / {L.orDate.en}
+          </span>
         </span>
         <span>
           {bi(L.admit)}: <span className="sheet-tick" /> {L.yes.en} <span className="sheet-tick" />{' '}

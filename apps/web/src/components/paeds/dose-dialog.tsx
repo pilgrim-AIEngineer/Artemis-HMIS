@@ -237,7 +237,7 @@ export function DoseDialog({
               {blocking.map((b) => (
                 <li
                   key={b}
-                  className="rounded-md border-2 border-destructive bg-red-50 px-3 py-1 font-medium text-red-950"
+                  className="rounded-md border border-destructive bg-red-50 px-3 py-1 font-medium text-red-950"
                 >
                   ▲▲ {key(t)(`timing.${b}`)}
                 </li>
@@ -250,7 +250,7 @@ export function DoseDialog({
                 {warnings.map((w) => (
                   <li
                     key={w}
-                    className="rounded-md border-2 border-amber-600 bg-amber-50 px-3 py-1 font-medium text-amber-950"
+                    className="rounded-md border border-amber-600 bg-amber-50 px-3 py-1 font-medium text-amber-950"
                   >
                     ▲ {key(t)(`timing.${w}`)}
                   </li>

@@ -1,6 +1,7 @@
 import { parseRxShorthand, rxDraftPayloadSchema, saveRxSchema } from '@hmis/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  applyTemplate,
   clearAllLocalDrafts,
   draftStorageKey,
   emptyState,
@@ -11,6 +12,7 @@ import {
   rowsFromSaved,
   shownInstruction,
   shownQuantity,
+  templateBodyFromState,
   toDraft,
   toSaveInput,
   warningsOf,
@@ -143,5 +145,120 @@ describe('browser storage on a shared workstation (ASVS 8.2.2)', () => {
       removeItem: (k) => void data.delete(k),
     });
     expect([...data.keys()]).toEqual(['hmis.lastDoctor']);
+  });
+});
+
+describe('Rx templates on the transcription screen (OPD-08)', () => {
+  // 11:30 IST on 13 Dec 2026.
+  const now = new Date('2026-12-13T06:00:00Z');
+  const iron = {
+    drugId: '0190a000-0000-7000-8000-000000000011',
+    drugName: 'Ferrous ascorbate 100 mg',
+    form: 'tab' as const,
+    doseText: null,
+    frequencyCode: null,
+    pattern: '0-1-0',
+    timing: 'af' as const,
+    route: null,
+    durationValue: 1,
+    durationUnit: 'm' as const,
+    instructionsHi: null,
+  };
+  const calcium = {
+    ...iron,
+    drugId: '0190a000-0000-7000-8000-000000000012',
+    drugName: 'Calcium 500 mg',
+    pattern: '1-0-1',
+  };
+  const cbc = { id: '0190a000-0000-7000-8000-000000000021', name: 'CBC', kind: 'lab' };
+  const tpl = {
+    id: '0190a000-0000-7000-8000-000000000031',
+    code: 'ANC2',
+    body: {
+      items: [iron, calcium],
+      orderServiceIds: [cbc.id],
+      complaints: ['routine'],
+      diagnosis: 'ANC',
+      advice: ['diet'],
+      adviceText: 'Iron after food',
+      followUpDays: 28,
+    },
+    inactiveDrugIds: [] as string[],
+    services: [cbc],
+  };
+
+  it('fills an empty screen from the template', () => {
+    const s = applyTemplate(emptyState(), tpl, now);
+    expect(s.rows.map((r) => [r.drugId, r.pattern, r.sourceLine])).toEqual([
+      [iron.drugId, '0-1-0', '/ANC2'],
+      [calcium.drugId, '1-0-1', '/ANC2'],
+    ]);
+    expect(s.rows.every((r) => r.quantity === null)).toBe(true);
+    expect(s.orders).toEqual([cbc.id]);
+    expect(s.note).toMatchObject({
+      complaints: ['routine'],
+      diagnosis: 'ANC',
+      advice: ['diet'],
+      adviceText: 'Iron after food',
+    });
+    expect(s.followUpDate).toBe('2027-01-10');
+    expect(s.rxTemplateId).toBe(tpl.id);
+  });
+
+  it('adds to what is typed without duplicates and never overwrites it', () => {
+    const typed: RxState = {
+      ...emptyState(),
+      rows: [rowFromParsed(parseRxShorthand('dolo 650 1-0-1 af 5d'), pcm)],
+      orders: [cbc.id],
+      note: {
+        complaints: ['fever'],
+        complaintsText: 'x 2 days',
+        diagnosis: 'Viral fever',
+        advice: [],
+        adviceText: null,
+      },
+      followUpDate: '2026-12-16',
+    };
+    const once = applyTemplate(typed, tpl, now);
+    expect(once.rows).toHaveLength(3);
+    expect(once.orders).toEqual([cbc.id]);
+    expect(once.note).toMatchObject({
+      complaints: ['fever', 'routine'],
+      complaintsText: 'x 2 days',
+      diagnosis: 'Viral fever',
+    });
+    expect(once.followUpDate).toBe('2026-12-16');
+    // Applying the same set again adds nothing new.
+    const twice = applyTemplate(once, tpl, now);
+    expect(twice.rows).toHaveLength(3);
+    expect(twice.note.complaints).toEqual(['fever', 'routine']);
+  });
+
+  it('brings a drug that left the master in as typed text', () => {
+    const s = applyTemplate(emptyState(), { ...tpl, inactiveDrugIds: [calcium.drugId] }, now);
+    expect(s.rows[1]).toMatchObject({ drugId: null, drugName: 'Calcium 500 mg' });
+    expect(warningsOf(s.rows)).toEqual([{ code: 'free_text_drug', row: 1 }]);
+  });
+
+  it('builds a template body from the screen, only the chosen parts', () => {
+    const s = applyTemplate(emptyState(), tpl, now);
+    const all = templateBodyFromState(
+      s,
+      { medicines: true, orders: true, notes: true, followUp: true },
+      now,
+    );
+    expect(all).toEqual({ ...tpl.body, items: [iron, calcium] });
+    const medsOnly = templateBodyFromState(
+      s,
+      { medicines: true, orders: false, notes: false, followUp: false },
+      now,
+    );
+    expect(medsOnly).toMatchObject({
+      orderServiceIds: [],
+      complaints: [],
+      diagnosis: null,
+      followUpDays: null,
+    });
+    expect(medsOnly.items).toHaveLength(2);
   });
 });

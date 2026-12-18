@@ -11,6 +11,7 @@ import {
   type CsvCell,
 } from '@hmis/shared';
 import { Button } from '@hmis/ui/components/button';
+import { cn } from '@hmis/ui/lib/utils';
 import { Input } from '@hmis/ui/components/input';
 import { Label } from '@hmis/ui/components/label';
 import { Download, Printer } from 'lucide-react';
@@ -87,12 +88,11 @@ export function ReportShell({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 print:hidden">
-        <h1 className="text-3xl font-semibold">{title}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{title}</h1>
         <div className="flex flex-wrap gap-3">
           {csv && (
             <Button
               variant="outline"
-              size="lg"
               data-testid="export-csv"
               onClick={() => download(csv(), `${fileName}-${range?.from ?? today}.csv`)}
             >
@@ -100,12 +100,7 @@ export function ReportShell({
               {t('exportCsv')}
             </Button>
           )}
-          <Button
-            variant="outline"
-            size="lg"
-            data-testid="print-report"
-            onClick={() => window.print()}
-          >
+          <Button variant="outline" data-testid="print-report" onClick={() => window.print()}>
             <Printer aria-hidden />
             {t('print')}
           </Button>
@@ -113,7 +108,10 @@ export function ReportShell({
       </div>
 
       {range && onRange && (
-        <div className="flex flex-wrap items-end gap-3 print:hidden" data-testid="range-filter">
+        <div
+          className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-4 shadow-card print:hidden"
+          data-testid="range-filter"
+        >
           <div className="space-y-1">
             <Label htmlFor="report-from">{t('from')}</Label>
             <Input
@@ -136,17 +134,31 @@ export function ReportShell({
               onChange={(e) => onRange({ ...range, to: e.target.value })}
             />
           </div>
-          <div className="flex flex-wrap gap-2">
-            {quick.map(([key, r]) => (
-              <Button
-                key={key}
-                variant="outline"
-                onClick={() => onRange(r)}
-                data-testid={`range-${key}`}
-              >
-                {t(`quick.${key as 'today'}`)}
-              </Button>
-            ))}
+          <div
+            role="group"
+            aria-label={t('quickLabel')}
+            className="flex flex-wrap rounded-lg bg-muted p-0.5 ring-1 ring-border ring-inset"
+          >
+            {quick.map(([key, r]) => {
+              const on = range.from === r.from && range.to === r.to;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onRange(r)}
+                  data-testid={`range-${key}`}
+                  className={cn(
+                    'min-h-11 pressable rounded-md px-3.5 text-sm font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/25',
+                    on
+                      ? 'bg-card text-foreground shadow-xs ring-1 ring-border'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {t(`quick.${key as 'today'}`)}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -156,7 +168,7 @@ export function ReportShell({
         <p>{subtitle}</p>
         <p className="text-sm">{t('printedAt', { at: formatDateTime(printedAt) })}</p>
       </div>
-      <p className="text-lg text-muted-foreground print:hidden" data-testid="report-subtitle">
+      <p className="text-muted-foreground print:hidden" data-testid="report-subtitle">
         {subtitle}
       </p>
 

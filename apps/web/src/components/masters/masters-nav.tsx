@@ -22,7 +22,7 @@ export async function MastersNav({
               href={`/admin/masters/${k}`}
               aria-current={k === current ? 'page' : undefined}
               className={cn(
-                'flex min-h-11 items-center rounded-md px-3 text-base font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/60',
+                'flex min-h-11 items-center rounded-md px-3 text-base font-medium outline-none hover:bg-accent focus-visible:ring-4 focus-visible:ring-ring/25',
                 k === current &&
                   'bg-secondary text-secondary-foreground underline decoration-2 underline-offset-8',
               )}

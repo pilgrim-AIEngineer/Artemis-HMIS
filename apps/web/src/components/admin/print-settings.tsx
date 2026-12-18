@@ -174,7 +174,7 @@ function PrintSettingsForm({
         </Link>
       </Button>
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{t('title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{t('title')}</h1>
         <p className="max-w-3xl text-muted-foreground">{t('help')}</p>
       </div>
 
@@ -240,7 +240,7 @@ function PrintSettingsForm({
             <input
               id="accent-picker"
               type="color"
-              className="h-11 w-20 cursor-pointer rounded-md border-2 border-input bg-card p-1"
+              className="h-11 w-20 cursor-pointer rounded-md border border-input bg-card p-1 shadow-xs"
               value={accent && accentOk ? accent : NEUTRAL_ACCENT}
               onChange={(e) => {
                 setAccent(e.target.value);

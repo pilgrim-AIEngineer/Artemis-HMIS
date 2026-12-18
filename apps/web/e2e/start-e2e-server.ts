@@ -18,7 +18,7 @@ import { insertUser } from '@hmis/db/auth';
 import { seedMasters } from '@hmis/db/seed';
 import { DEMO_STEPS } from '@hmis/db/seed/demo';
 import { runMigrations } from '@hmis/db/migrate';
-import { facility, service } from '@hmis/db/schema';
+import { appUser as appUserTable, doctorProfile, facility, service } from '@hmis/db/schema';
 import { startPostgresContainer } from '@hmis/db/testing';
 import { uuidv7 } from 'uuidv7';
 import { E2E_PASSWORD, E2E_USERS } from './fixtures';
@@ -54,6 +54,25 @@ await withTx({ db: owner, userId: null }, async (tx) => {
   for (const step of DEMO_STEPS.filter((x) => x.name === 'doctors')) {
     await step.run({ tx, facilityId, masters, rng: () => 0.5 });
   }
+  // The E2E doctor is Dr. Sunita Verma at the screen: her room queue and Rx checks.
+  const [doc] = await tx
+    .select({ id: appUserTable.id })
+    .from(appUserTable)
+    .where(
+      and(
+        eq(appUserTable.facilityId, facilityId),
+        eq(appUserTable.username, E2E_USERS.doctor.username),
+      ),
+    );
+  await tx
+    .update(doctorProfile)
+    .set({ userId: doc!.id })
+    .where(
+      and(
+        eq(doctorProfile.facilityId, facilityId),
+        eq(doctorProfile.displayName, 'Dr. Sunita Verma'),
+      ),
+    );
   for (const [code, rupees] of [
     ['CONS-GYN-NEW', 500],
     ['CONS-GYN-FU', 300],

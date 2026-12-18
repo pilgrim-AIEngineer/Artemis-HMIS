@@ -17,3 +17,5 @@ export * from './clinical';
 export * from './anc';
 export * from './paeds';
 export * from './import';
+export * from './lab';
+export * from './lab-orders';

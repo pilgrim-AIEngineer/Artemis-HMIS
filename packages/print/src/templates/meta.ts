@@ -24,6 +24,7 @@ export const ANC_CARD_TEMPLATE = 'anc-card';
 export const VACCINATION_CARD_TEMPLATE = 'vaccination-card';
 export const VACCINATION_CERTIFICATE_TEMPLATE = 'vaccination-certificate';
 export const GROWTH_CHART_TEMPLATE = 'growth-chart';
+export const RX_PRINT_TEMPLATE = 'rx-print';
 
 /** REG-06: A5 sheet per visit; the entity is the encounter. */
 const OPD_SHEET: PrintTemplateMeta = {
@@ -135,6 +136,16 @@ const GROWTH_CHART: PrintTemplateMeta = {
   markDuplicate: false,
 };
 
+/** OPD-09: the typed prescription for the patient on A5; the entity is the prescription. */
+const RX_PRINT: PrintTemplateMeta = {
+  key: RX_PRINT_TEMPLATE,
+  paper: 'a5',
+  entity: 'prescription',
+  permission: 'rx.view',
+  title: L.rxPrintTitle,
+  markDuplicate: false,
+};
+
 /** All print templates, client-safe. Add real templates here and in `server.tsx`. */
 export const PRINT_TEMPLATE_METAS: readonly PrintTemplateMeta[] = [
   ...SAMPLE_METAS,
@@ -149,6 +160,7 @@ export const PRINT_TEMPLATE_METAS: readonly PrintTemplateMeta[] = [
   VACCINATION_CARD,
   VACCINATION_CERTIFICATE,
   GROWTH_CHART,
+  RX_PRINT,
 ];
 
 export const findTemplateMeta = (key: string): PrintTemplateMeta | undefined =>

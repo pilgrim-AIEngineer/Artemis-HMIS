@@ -34,6 +34,7 @@ patient.view                patient.view.restricted     (never granted by defaul
 visit.create                visit.cancel                queue.manage
 queue.call                   queue.display.manage        vitals.record
 rx.transcribe               rx.verify                   rx.view
+rx.template.manage
 order.create                order.cancel
 clinical.anc.edit           clinical.paeds.edit         clinical.note.edit
 billing.bill.create         billing.bill.finalize       billing.bill.cancel
@@ -47,6 +48,7 @@ pharmacy.sale               pharmacy.return             pharmacy.purchase
 pharmacy.stock.adjust       pharmacy.h1.view            inventory.transfer
 inventory.indent            inventory.consignment
 lab.sample.collect          lab.result.enter            lab.result.verify
+lab.master.manage
 ipd.admit                   ipd.transfer                ipd.discharge
 ipd.order.write             ipd.note.write              nursing.chart
 nursing.mar                 ot.schedule                 ot.note.write
@@ -62,13 +64,13 @@ cathlab.report.edit         implants.manage
 
 - `owner`: all except `patient.view.restricted` and `mtp.*` unless the owner is also an MTP doctor (then add role `mtp_doctor`).
 - `admin`: `admin.*`, all reports, `billing.dayclose.facility`, `billing.discount.approve`, `patient.merge`. No clinical edit.
-- `doctor`: `patient.view`, `queue.call`, `rx.verify`, `rx.view`, `order.create`, `clinical.*`, `ipd.order.write`, `ipd.note.write`, `discharge.*`, `ot.note.write`, `lr.note.write`, own `reports.clinical`.
-- `doctor_assistant`: `patient.view`, `queue.call`, `vitals.record`, `rx.transcribe`, `rx.view`, `order.create`, `clinical.anc.edit`, `clinical.paeds.edit`, `clinical.note.edit` (drafts), `ipd.order.write` (drafts requiring doctor verification when setting `ipd.ordersRequireVerify` = true).
+- `doctor`: `patient.view`, `queue.call`, `rx.verify`, `rx.view`, `rx.template.manage`, `order.create`, `clinical.*`, `ipd.order.write`, `ipd.note.write`, `discharge.*`, `ot.note.write`, `lr.note.write`, own `reports.clinical`.
+- `doctor_assistant`: `patient.view`, `queue.call`, `vitals.record`, `rx.transcribe`, `rx.view`, `rx.template.manage`, `order.create`, `clinical.anc.edit`, `clinical.paeds.edit`, `clinical.note.edit` (drafts), `ipd.order.write` (drafts requiring doctor verification when setting `ipd.ordersRequireVerify` = true).
 - `reception`: `patient.create/update/view`, `visit.create`, `queue.manage`, `queue.call`, `billing.bill.create`, `billing.bill.finalize` (OPD), `billing.payment.collect`, `billing.discount.apply` (within limit), `billing.dayclose.own`, `vitals.record` (optional).
 - `cashier`: reception billing permissions + `billing.deposit.collect`, `billing.package.apply`, `billing.ipd.final`, `billing.refund.create`, `billing.bill.cancel` (requires approval above limit).
 - `nurse`: `patient.view`, `queue.call`, `vitals.record`, `nursing.*`, `ipd.transfer`, `inventory.indent`, `lr.note.write` (assist), `newborn.register`.
 - `pharmacist`: `pharmacy.*` (except `stock.adjust` needs `admin` approval), `inventory.transfer`, `rx.view`.
-- `lab_tech`: `lab.sample.collect`, `lab.result.enter`. `pathologist`: + `lab.result.verify`.
+- `lab_tech`: `lab.sample.collect`, `lab.result.enter`. `pathologist`: + `lab.result.verify`, `lab.master.manage` (LAB-01: result lines, units, normal ranges, panels; marking a test's setup as checked needs `lab.result.verify`).
 - `usg_doctor`: `usg.*`, `pcpndt.*`. `usg_assistant`: `usg.report.edit` (draft), `pcpndt.formf.edit` (draft).
 - `mtp_doctor`: `mtp.*`, `patient.view.restricted`.
 - `auditor`: `reports.*` (read), `admin.audit.view`.

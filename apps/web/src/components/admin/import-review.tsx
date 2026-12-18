@@ -145,7 +145,9 @@ export function ImportReview({ batchId }: { batchId: string }) {
         <Link href="/admin/import" className="text-sm underline">
           {t('review.back')}
         </Link>
-        <h1 className="text-3xl font-semibold">{t('review.title')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+          {t('review.title')}
+        </h1>
         <p className="text-lg">
           {b.fileName}{' '}
           <span className="text-muted-foreground">
@@ -179,7 +181,7 @@ export function ImportReview({ batchId }: { batchId: string }) {
       />
 
       {(b.stage === 'dry_run' || b.stage === 'committing') && (
-        <section className="space-y-3 rounded-lg border bg-card p-5">
+        <section className="space-y-3 rounded-xl border bg-card p-5 shadow-card">
           <h2 className="text-xl font-semibold">{t('review.mapping')}</h2>
           <p className="text-sm text-muted-foreground">
             {editable ? t('review.mappingHelp') : t('review.locked')}
@@ -279,7 +281,7 @@ export function ImportReview({ batchId }: { batchId: string }) {
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
           <table className="w-full text-left">
             <thead>
               <tr className="border-b text-sm text-muted-foreground">
@@ -332,7 +334,7 @@ export function ImportReview({ batchId }: { batchId: string }) {
       </section>
 
       {(b.stage === 'dry_run' || b.stage === 'committing') && (
-        <section className="space-y-3 rounded-lg border-2 bg-card p-5">
+        <section className="space-y-3 rounded-xl border bg-card p-5 shadow-card">
           <p className="text-muted-foreground">{t('review.commitHelp')}</p>
           {progress !== null && (
             <p role="status" className="font-medium tabular-nums">

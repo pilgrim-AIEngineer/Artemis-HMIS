@@ -22,7 +22,7 @@ import { FieldMessage, Label } from '@hmis/ui/components/label';
 import { Checkbox } from '@hmis/ui/components/select';
 import { cn } from '@hmis/ui/lib/utils';
 import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Circle, CircleCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -209,6 +209,7 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
     control,
     name: ['consentData', 'consentWhatsapp'],
   });
+  const [sexPicked, nameHiNow] = useWatch({ control, name: ['sex', 'nameHi'] });
   /** DPDP notice + consent (D-9, #39): treatment required, WhatsApp opt-in only with a mobile. */
   const consentOf = (v: FormValues) => ({
     dataProcessing: true as const,
@@ -310,11 +311,35 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
     !matches,
   );
 
+  // Live "patient card" beside the form: what the sticker and UHID card will say, and what is
+  // still missing before Save (the server checks again).
+  const previewName = joinName({ firstName: firstName ?? '', middleName, lastName }).trim();
+  const initials = previewName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
+  const resolved = age
+    ? resolveDob({ age }, istToday())
+    : dob
+      ? resolveDob({ dob }, istToday())
+      : null;
+  const previewAge = resolved ? ageText(resolved.dob) : null;
+  const checklist: { key: 'name' | 'sex' | 'age' | 'mobile' | 'consent'; ok: boolean }[] = [
+    { key: 'name', ok: Boolean(firstName?.trim()) },
+    { key: 'sex', ok: Boolean(sexPicked) },
+    { key: 'age', ok: Boolean(resolved) },
+    { key: 'mobile', ok: noMobile || /^[6-9]\d{9}$/.test(mobile ?? '') },
+    ...(edit ? [] : [{ key: 'consent' as const, ok: consentData === '1' }]),
+  ];
+  const missing = checklist.filter((c) => !c.ok);
+
   const back = patientId ? `/reception/patients/${patientId}` : '/reception';
   const loading = (edit && existing.isPending) || (Boolean(familyOf) && family.isPending);
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="max-w-4xl space-y-6" noValidate>
+    <form onSubmit={(e) => void submit(e)} className="space-y-6" noValidate>
       <Button asChild variant="ghost" className="-ml-3">
         <Link href={back}>
           <ArrowLeft aria-hidden />
@@ -323,7 +348,9 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
         </Link>
       </Button>
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{edit ? t('titleEdit') : t('titleNew')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+          {edit ? t('titleEdit') : t('titleNew')}
+        </h1>
         <p className="max-w-3xl text-muted-foreground">
           {edit
             ? t('helpEdit')
@@ -336,299 +363,395 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
       {loading ? (
         <div className="h-64 animate-pulse rounded-lg bg-muted" aria-busy="true" />
       ) : edit && existing.isError ? (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-destructive">
+        <p role="alert" className="rounded-xl border border-destructive p-4 text-destructive">
           {t('loadFailed')}
         </p>
       ) : (
-        <>
-          <Section title={t('sections.required')}>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <TextField
-                label={t('fields.firstName')}
-                autoFocus
-                autoComplete="off"
-                error={err('firstName')}
-                {...register('firstName')}
-              />
-              <TextField
-                label={t('fields.middleName')}
-                autoComplete="off"
-                error={err('middleName')}
-                {...register('middleName')}
-              />
-              <TextField
-                label={t('fields.lastName')}
-                autoComplete="off"
-                error={err('lastName')}
-                {...register('lastName')}
-              />
-            </div>
-            <TextField
-              label={t('fields.nameHi')}
-              lang="hi"
-              help={t('hints.nameHiSuggestion')}
-              error={err('nameHi')}
-              {...register('nameHi', { onChange: () => setValue('nameHiTouched', '1') })}
-            />
-
-            <fieldset className="space-y-2">
-              <legend className="text-base font-medium">{t('fields.sex')}</legend>
-              <div className="flex flex-wrap gap-3">
-                {PATIENT_SEXES.map((s) => (
-                  <label
-                    key={s}
-                    className="flex min-h-11 min-w-28 cursor-pointer items-center justify-center gap-2 rounded-md border-2 border-input bg-card px-4 text-base font-medium has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring/60"
-                  >
-                    <input type="radio" value={s} className="sr-only" {...register('sex')} />
-                    {tSex(s)}
-                  </label>
-                ))}
-              </div>
-              {err('sex') && (
-                <FieldMessage role="alert">{fieldError('validation.required')}</FieldMessage>
-              )}
-            </fieldset>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                label={t('fields.age')}
-                inputMode="text"
-                autoComplete="off"
-                help={ageHint ?? t('hints.age')}
-                error={err('age')}
-                {...register('age', { onChange: () => setValue('dob', '') })}
-              />
-              <TextField
-                label={t('fields.dob')}
-                type="date"
-                max={new Date().toISOString().slice(0, 10)}
-                help={
-                  edit && existing.data?.dobIsEstimated && dob === existing.data.dob
-                    ? t('hints.keepEstimated')
-                    : t('hints.dobOr')
-                }
-                error={err('dob')}
-                {...register('dob', { onChange: () => setValue('age', '') })}
-              />
-            </div>
-          </Section>
-
-          <Section title={t('sections.contact')}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                label={t('fields.mobile')}
-                type="tel"
-                inputMode="numeric"
-                maxLength={14}
-                autoComplete="off"
-                disabled={noMobile}
-                help={t('hints.mobile')}
-                error={noMobile ? undefined : err('mobile')}
-                {...register('mobile')}
-              />
-              <TextField
-                label={t('fields.altMobile')}
-                type="tel"
-                inputMode="numeric"
-                maxLength={14}
-                autoComplete="off"
-                error={err('altMobile')}
-                {...register('altMobile')}
-              />
-            </div>
-            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-base">
-              <Checkbox
-                checked={noMobile}
-                onChange={(e) => {
-                  setValue('noMobile', e.target.checked ? '1' : '');
-                  if (e.target.checked) setValue('mobile', '');
-                  else setValue('noMobileReason', '');
-                }}
-              />
-              {t('fields.noMobile')}
-            </label>
-            {noMobile && (
-              <TextField
-                label={t('fields.noMobileReason')}
-                error={err('mobile')}
-                {...register('noMobileReason')}
-              />
-            )}
-            {sameMobile.data && sameMobile.data.rows.length > 0 && (
-              <div className="space-y-2 rounded-lg border-2 border-primary p-4" role="status">
-                <p className="font-semibold">{t('sameMobile.title')}</p>
-                <p className="text-muted-foreground">{t('sameMobile.hint')}</p>
-                <ul className="space-y-1">
-                  {sameMobile.data.rows.map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-center gap-3">
-                      <span className="font-medium">{r.fullName}</span>
-                      <span className="text-muted-foreground tabular-nums">{r.uhid}</span>
-                      <Link
-                        href={`/reception/patients/${r.id}`}
-                        className="rounded px-1 underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
-                      >
-                        {t('sameMobile.open')}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </Section>
-
-          <details open={edit || Boolean(familyOf)} className="rounded-lg border bg-card p-5">
-            <summary className="min-h-11 cursor-pointer text-xl font-semibold">
-              {t('sections.more')}
-            </summary>
-            <div className="mt-4 space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0 space-y-5">
+            <Section title={t('sections.required')}>
+              <div className="grid gap-4 sm:grid-cols-3">
                 <TextField
-                  label={t('fields.guardianName')}
+                  label={t('fields.firstName')}
+                  autoFocus
                   autoComplete="off"
-                  error={err('guardianName')}
-                  {...register('guardianName')}
+                  error={err('firstName')}
+                  {...register('firstName')}
                 />
-                <SelectField
-                  label={t('fields.guardianRelation')}
-                  placeholder={t('choose')}
-                  options={GUARDIAN_RELATIONS.map((v) => ({
-                    value: v,
-                    label: tEnum(`guardianRelation.${v}`),
-                  }))}
-                  error={err('guardianRelation')}
-                  {...register('guardianRelation')}
+                <TextField
+                  label={t('fields.middleName')}
+                  autoComplete="off"
+                  error={err('middleName')}
+                  {...register('middleName')}
                 />
-                <SelectField
-                  label={t('fields.relationToMobileOwner')}
-                  placeholder={t('choose')}
-                  options={MOBILE_OWNER_RELATIONS.map((v) => ({
-                    value: v,
-                    label: tEnum(`relationToMobileOwner.${v}`),
-                  }))}
-                  error={err('relationToMobileOwner')}
-                  {...register('relationToMobileOwner')}
-                />
-                <SelectField
-                  label={t('fields.maritalStatus')}
-                  placeholder={t('choose')}
-                  options={MARITAL_STATUSES.map((v) => ({
-                    value: v,
-                    label: tEnum(`maritalStatus.${v}`),
-                  }))}
-                  error={err('maritalStatus')}
-                  {...register('maritalStatus')}
+                <TextField
+                  label={t('fields.lastName')}
+                  autoComplete="off"
+                  error={err('lastName')}
+                  {...register('lastName')}
                 />
               </div>
               <TextField
-                label={t('fields.addressLine')}
-                autoComplete="off"
-                error={err('addressLine')}
-                {...register('addressLine')}
+                label={t('fields.nameHi')}
+                lang="hi"
+                help={t('hints.nameHiSuggestion')}
+                error={err('nameHi')}
+                {...register('nameHi', { onChange: () => setValue('nameHiTouched', '1') })}
               />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <TextField
-                    label={t('fields.localityName')}
-                    list="locality-options"
-                    autoComplete="off"
-                    error={err('localityName')}
-                    {...register('localityName')}
-                  />
-                  <datalist id="locality-options">
-                    {(localities.data ?? []).map((l) => (
-                      <option key={l.id} value={l.name} />
-                    ))}
-                  </datalist>
-                </div>
-                <TextField
-                  label={t('fields.district')}
-                  error={err('district')}
-                  {...register('district')}
-                />
-                <TextField label={t('fields.state')} error={err('state')} {...register('state')} />
-                <TextField
-                  label={t('fields.pincode')}
-                  inputMode="numeric"
-                  maxLength={6}
-                  error={err('pincode')}
-                  {...register('pincode')}
-                />
-                <SelectField
-                  label={t('fields.bloodGroup')}
-                  placeholder={t('choose')}
-                  options={BLOOD_GROUPS.map((v) => ({ value: v, label: v }))}
-                  error={err('bloodGroup')}
-                  {...register('bloodGroup')}
-                />
-                <TextField
-                  label={t('fields.occupation')}
-                  error={err('occupation')}
-                  {...register('occupation')}
-                />
-                <TextField
-                  label={t('fields.referredBy')}
-                  error={err('referredBy')}
-                  {...register('referredBy')}
-                />
-              </div>
-            </div>
-          </details>
 
-          {!edit && (
-            <Section title={t('consent.title')}>
-              <div
-                className="space-y-3 rounded-lg border bg-muted/40 p-4 text-base"
-                data-testid="consent-notice"
-              >
-                <p lang="hi">{t('consent.noticeHi')}</p>
-                <p lang="en">{t('consent.noticeEn')}</p>
+              <fieldset className="space-y-2">
+                <legend className="text-base font-medium">{t('fields.sex')}</legend>
+                <div className="flex flex-wrap gap-3">
+                  {PATIENT_SEXES.map((s) => (
+                    <label
+                      key={s}
+                      className="flex min-h-11 min-w-28 pressable cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-strong bg-card px-4 text-base font-medium shadow-xs hover:bg-muted has-checked:border-primary has-checked:bg-accent has-checked:text-accent-foreground has-checked:ring-1 has-checked:ring-primary has-focus-visible:ring-4 has-focus-visible:ring-ring/25"
+                    >
+                      <input type="radio" value={s} className="sr-only" {...register('sex')} />
+                      {tSex(s)}
+                    </label>
+                  ))}
+                </div>
+                {err('sex') && (
+                  <FieldMessage role="alert">{fieldError('validation.required')}</FieldMessage>
+                )}
+              </fieldset>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextField
+                  label={t('fields.age')}
+                  inputMode="text"
+                  autoComplete="off"
+                  help={ageHint ?? t('hints.age')}
+                  error={err('age')}
+                  {...register('age', { onChange: () => setValue('dob', '') })}
+                />
+                <TextField
+                  label={t('fields.dob')}
+                  type="date"
+                  max={new Date().toISOString().slice(0, 10)}
+                  help={
+                    edit && existing.data?.dobIsEstimated && dob === existing.data.dob
+                      ? t('hints.keepEstimated')
+                      : t('hints.dobOr')
+                  }
+                  error={err('dob')}
+                  {...register('dob', { onChange: () => setValue('age', '') })}
+                />
               </div>
-              <label className="flex min-h-11 cursor-pointer items-start gap-2 text-base">
+            </Section>
+
+            <Section title={t('sections.contact')}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextField
+                  label={t('fields.mobile')}
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={14}
+                  autoComplete="off"
+                  disabled={noMobile}
+                  help={t('hints.mobile')}
+                  error={noMobile ? undefined : err('mobile')}
+                  {...register('mobile')}
+                />
+                <TextField
+                  label={t('fields.altMobile')}
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={14}
+                  autoComplete="off"
+                  error={err('altMobile')}
+                  {...register('altMobile')}
+                />
+              </div>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-base">
                 <Checkbox
-                  id="consent-data"
-                  checked={consentData === '1'}
-                  aria-invalid={consentError || undefined}
-                  aria-describedby={consentError ? 'consent-error' : undefined}
+                  checked={noMobile}
                   onChange={(e) => {
-                    setValue('consentData', e.target.checked ? '1' : '');
-                    if (e.target.checked) setConsentError(false);
+                    setValue('noMobile', e.target.checked ? '1' : '');
+                    if (e.target.checked) setValue('mobile', '');
+                    else setValue('noMobileReason', '');
                   }}
                 />
-                <span>{t('consent.dataProcessing')}</span>
+                {t('fields.noMobile')}
               </label>
-              {consentError && (
-                <FieldMessage id="consent-error" role="alert">
-                  {t('consent.required')}
-                </FieldMessage>
-              )}
-              <label className="flex min-h-11 cursor-pointer items-start gap-2 text-base">
-                <Checkbox
-                  checked={consentWhatsapp === '1' && !noMobile}
-                  disabled={noMobile}
-                  onChange={(e) => setValue('consentWhatsapp', e.target.checked ? '1' : '')}
+              {noMobile && (
+                <TextField
+                  label={t('fields.noMobileReason')}
+                  error={err('mobile')}
+                  {...register('noMobileReason')}
                 />
-                <span>
-                  {t('consent.whatsapp')}
-                  {noMobile && (
-                    <span className="block text-muted-foreground">
-                      {t('consent.whatsappNeedsMobile')}
-                    </span>
-                  )}
-                </span>
-              </label>
+              )}
+              {sameMobile.data && sameMobile.data.rows.length > 0 && (
+                <div
+                  className="space-y-2 rounded-xl bg-indigo-50 p-4 text-indigo-950 ring-1 ring-indigo-600/20 ring-inset"
+                  role="status"
+                >
+                  <p className="font-semibold">{t('sameMobile.title')}</p>
+                  <p className="text-muted-foreground">{t('sameMobile.hint')}</p>
+                  <ul className="space-y-1">
+                    {sameMobile.data.rows.map((r) => (
+                      <li key={r.id} className="flex flex-wrap items-center gap-3">
+                        <span className="font-medium">{r.fullName}</span>
+                        <span className="text-muted-foreground tabular-nums">{r.uhid}</span>
+                        <Link
+                          href={`/reception/patients/${r.id}`}
+                          className="rounded px-1 underline underline-offset-4 outline-none focus-visible:ring-4 focus-visible:ring-ring/25"
+                        >
+                          {t('sameMobile.open')}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </Section>
-          )}
 
-          <FormStatus error={error} />
-          <div className="flex justify-end gap-3">
-            <Button asChild variant="outline">
-              <Link href={back}>{tCommon('cancel')}</Link>
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? t('saving') : t('save')}
-            </Button>
+            <details
+              open={edit || Boolean(familyOf)}
+              className="group rounded-2xl border bg-card px-5 py-3 shadow-card"
+            >
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-lg font-semibold tracking-tight [&::-webkit-details-marker]:hidden">
+                <ChevronRight
+                  aria-hidden
+                  className="size-5 text-muted-foreground transition-transform duration-150 group-open:rotate-90"
+                />
+                {t('sections.more')}
+              </summary>
+              <div className="mt-4 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <TextField
+                    label={t('fields.guardianName')}
+                    autoComplete="off"
+                    error={err('guardianName')}
+                    {...register('guardianName')}
+                  />
+                  <SelectField
+                    label={t('fields.guardianRelation')}
+                    placeholder={t('choose')}
+                    options={GUARDIAN_RELATIONS.map((v) => ({
+                      value: v,
+                      label: tEnum(`guardianRelation.${v}`),
+                    }))}
+                    error={err('guardianRelation')}
+                    {...register('guardianRelation')}
+                  />
+                  <SelectField
+                    label={t('fields.relationToMobileOwner')}
+                    placeholder={t('choose')}
+                    options={MOBILE_OWNER_RELATIONS.map((v) => ({
+                      value: v,
+                      label: tEnum(`relationToMobileOwner.${v}`),
+                    }))}
+                    error={err('relationToMobileOwner')}
+                    {...register('relationToMobileOwner')}
+                  />
+                  <SelectField
+                    label={t('fields.maritalStatus')}
+                    placeholder={t('choose')}
+                    options={MARITAL_STATUSES.map((v) => ({
+                      value: v,
+                      label: tEnum(`maritalStatus.${v}`),
+                    }))}
+                    error={err('maritalStatus')}
+                    {...register('maritalStatus')}
+                  />
+                </div>
+                <TextField
+                  label={t('fields.addressLine')}
+                  autoComplete="off"
+                  error={err('addressLine')}
+                  {...register('addressLine')}
+                />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <TextField
+                      label={t('fields.localityName')}
+                      list="locality-options"
+                      autoComplete="off"
+                      error={err('localityName')}
+                      {...register('localityName')}
+                    />
+                    <datalist id="locality-options">
+                      {(localities.data ?? []).map((l) => (
+                        <option key={l.id} value={l.name} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <TextField
+                    label={t('fields.district')}
+                    error={err('district')}
+                    {...register('district')}
+                  />
+                  <TextField
+                    label={t('fields.state')}
+                    error={err('state')}
+                    {...register('state')}
+                  />
+                  <TextField
+                    label={t('fields.pincode')}
+                    inputMode="numeric"
+                    maxLength={6}
+                    error={err('pincode')}
+                    {...register('pincode')}
+                  />
+                  <SelectField
+                    label={t('fields.bloodGroup')}
+                    placeholder={t('choose')}
+                    options={BLOOD_GROUPS.map((v) => ({ value: v, label: v }))}
+                    error={err('bloodGroup')}
+                    {...register('bloodGroup')}
+                  />
+                  <TextField
+                    label={t('fields.occupation')}
+                    error={err('occupation')}
+                    {...register('occupation')}
+                  />
+                  <TextField
+                    label={t('fields.referredBy')}
+                    error={err('referredBy')}
+                    {...register('referredBy')}
+                  />
+                </div>
+              </div>
+            </details>
+
+            {!edit && (
+              <Section title={t('consent.title')}>
+                <div
+                  className="space-y-3 rounded-xl bg-muted/60 p-4 text-[0.9375rem] leading-relaxed ring-1 ring-border ring-inset"
+                  data-testid="consent-notice"
+                >
+                  <p lang="hi">{t('consent.noticeHi')}</p>
+                  <p lang="en">{t('consent.noticeEn')}</p>
+                </div>
+                <label className="flex min-h-11 cursor-pointer items-start gap-2 text-base">
+                  <Checkbox
+                    id="consent-data"
+                    checked={consentData === '1'}
+                    aria-invalid={consentError || undefined}
+                    aria-describedby={consentError ? 'consent-error' : undefined}
+                    onChange={(e) => {
+                      setValue('consentData', e.target.checked ? '1' : '');
+                      if (e.target.checked) setConsentError(false);
+                    }}
+                  />
+                  <span>{t('consent.dataProcessing')}</span>
+                </label>
+                {consentError && (
+                  <FieldMessage id="consent-error" role="alert">
+                    {t('consent.required')}
+                  </FieldMessage>
+                )}
+                <label className="flex min-h-11 cursor-pointer items-start gap-2 text-base">
+                  <Checkbox
+                    checked={consentWhatsapp === '1' && !noMobile}
+                    disabled={noMobile}
+                    onChange={(e) => setValue('consentWhatsapp', e.target.checked ? '1' : '')}
+                  />
+                  <span>
+                    {t('consent.whatsapp')}
+                    {noMobile && (
+                      <span className="block text-muted-foreground">
+                        {t('consent.whatsappNeedsMobile')}
+                      </span>
+                    )}
+                  </span>
+                </label>
+              </Section>
+            )}
+
+            <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card py-2.5 pr-2.5 pl-4 shadow-overlay">
+              <div className="min-w-0 flex-1">
+                {error ? (
+                  <FormStatus error={error} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {missing.length === 0
+                      ? t('preview.ready')
+                      : t('preview.stillNeeded', { count: missing.length })}
+                  </p>
+                )}
+              </div>
+              <div className="flex gap-3">
+                <Button asChild variant="outline">
+                  <Link href={back}>{tCommon('cancel')}</Link>
+                </Button>
+                <Button type="submit" size="lg" disabled={busy}>
+                  {busy ? t('saving') : t('save')}
+                </Button>
+              </div>
+            </div>
           </div>
-        </>
+
+          <aside className="space-y-4 lg:sticky lg:top-20" aria-label={t('preview.title')}>
+            <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+              <div className="bg-gradient-to-br from-primary to-[oklch(0.42_0.2_272)] px-4 py-3 text-primary-foreground">
+                <p className="text-xs font-semibold tracking-wider uppercase opacity-80">
+                  {t('preview.title')}
+                </p>
+              </div>
+              <div className="flex items-center gap-3 px-4 pt-4">
+                <span
+                  aria-hidden
+                  className="grid size-12 shrink-0 place-items-center rounded-full bg-primary/10 text-base font-semibold text-primary"
+                >
+                  {initials || '–'}
+                </span>
+                <div className="min-w-0">
+                  <p
+                    className={cn(
+                      'truncate text-lg leading-tight font-semibold tracking-tight',
+                      !previewName && 'text-muted-foreground/70',
+                    )}
+                  >
+                    {previewName || t('preview.namePlaceholder')}
+                  </p>
+                  {nameHiNow && (
+                    <p className="truncate text-sm text-muted-foreground" lang="hi">
+                      {nameHiNow}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <dl className="grid grid-cols-2 gap-3 px-4 py-4 text-sm">
+                <div>
+                  <dt className="text-muted-foreground">{t('fields.age')}</dt>
+                  <dd className="font-medium tabular-nums">
+                    {previewAge ?? '—'}
+                    {sexPicked ? ` / ${tSex(sexPicked as 'F' | 'M' | 'O')}` : ''}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t('fields.mobile')}</dt>
+                  <dd className="font-medium tabular-nums">
+                    {noMobile ? '—' : mobile ? mobile : '—'}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <div className="rounded-2xl border bg-card p-4 shadow-card">
+              <p className="mb-2 eyebrow">{t('preview.checklist')}</p>
+              <ul className="space-y-1.5">
+                {checklist.map((c) => (
+                  <li key={c.key} className="flex items-center gap-2 text-[0.9375rem]">
+                    {c.ok ? (
+                      <CircleCheck aria-hidden className="size-5 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Circle aria-hidden className="size-5 shrink-0 text-border-strong" />
+                    )}
+                    <span className={cn(c.ok ? 'text-foreground' : 'text-muted-foreground')}>
+                      {t(`preview.items.${c.key}`)}
+                    </span>
+                    <span className="sr-only">
+                      {c.ok ? t('preview.done') : t('preview.notDone')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </aside>
+        </div>
       )}
 
       <Dialog
@@ -649,7 +772,7 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
             {(matches ?? []).map((m, i) => (
               <li
                 key={m.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 p-3"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"
               >
                 <div className="min-w-0">
                   <p className="text-lg font-semibold">{m.fullName}</p>
@@ -679,7 +802,7 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
                 onChange={(e) => (setReason(e.target.value), setReasonError(false))}
                 aria-invalid={reasonError || undefined}
                 className={cn(
-                  'w-full rounded-md border-2 border-input bg-card px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40',
+                  'w-full rounded-md border border-input bg-card px-3 py-2 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/40',
                   reasonError && 'border-destructive',
                 )}
               />

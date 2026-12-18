@@ -29,15 +29,12 @@ export default async function Page() {
     const t = await getTranslations('dayClose');
     return (
       <div className="space-y-6">
-        <h1 className="text-3xl font-semibold">{t('billingHome')}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+          {t('billingHome')}
+        </h1>
         {links}
       </div>
     );
   }
-  return (
-    <div className="space-y-6">
-      {links}
-      <BillingDesk />
-    </div>
-  );
+  return <BillingDesk actions={links} />;
 }

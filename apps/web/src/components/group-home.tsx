@@ -16,10 +16,12 @@ export async function GroupHome({ group }: { group: RouteGroup }) {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{tNav(group)}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">{tNav(group)}</h1>
         <p className="text-lg text-muted-foreground">{t(`${group}.hint`)}</p>
       </div>
-      <p className="max-w-3xl rounded-lg border-2 bg-card p-6 text-lg">{t('comingSoon')}</p>
+      <p className="max-w-3xl rounded-xl border bg-card p-6 text-lg shadow-card">
+        {t('comingSoon')}
+      </p>
     </div>
   );
 }

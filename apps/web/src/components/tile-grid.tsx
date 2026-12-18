@@ -19,6 +19,7 @@ import {
   Users,
   ChartColumn,
   FileUp,
+  ChevronRight,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { Permission, RouteGroup } from '@hmis/shared';
@@ -97,18 +98,29 @@ export const ACCOUNT_ICON = UserCog;
 
 export function TileGrid({ tiles }: { tiles: Tile[] }) {
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {tiles.map(({ href, title, hint, icon: Icon }) => (
         <li key={href}>
           <Link
             href={href}
-            className="flex h-full min-h-28 items-start gap-4 rounded-lg border-2 bg-card p-5 outline-none hover:border-primary focus-visible:ring-[3px] focus-visible:ring-ring/60"
+            className="group flex h-full min-h-24 pressable items-start gap-4 rounded-xl border bg-card p-5 shadow-card outline-none hover:border-primary/35 hover:shadow-raised focus-visible:ring-4 focus-visible:ring-ring/25"
           >
-            <Icon aria-hidden className="mt-1 size-8 shrink-0 text-primary" />
-            <span className="space-y-1">
-              <span className="block text-xl font-semibold">{title}</span>
-              <span className="block text-muted-foreground">{hint}</span>
+            <span
+              aria-hidden
+              className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/8 text-primary ring-1 ring-primary/15 ring-inset"
+            >
+              <Icon className="size-[1.375rem]" />
             </span>
+            <span className="min-w-0 flex-1 space-y-0.5">
+              <span className="block text-lg font-semibold tracking-tight">{title}</span>
+              <span className="block text-[0.9375rem] leading-snug text-muted-foreground">
+                {hint}
+              </span>
+            </span>
+            <ChevronRight
+              aria-hidden
+              className="mt-1 size-5 shrink-0 text-muted-foreground/60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary"
+            />
           </Link>
         </li>
       ))}

@@ -6,21 +6,31 @@ import { PatientHeader, type PatientHeaderFlag } from '@hmis/ui/components/patie
 import { cn } from '@hmis/ui/lib/utils';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
-import { CheckCircle2, Eraser, History } from 'lucide-react';
+import {
+  BookmarkPlus,
+  Camera,
+  CheckCircle2,
+  Eraser,
+  History,
+  Layers,
+  TriangleAlert,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { uuidv7 } from 'uuidv7';
 import { FormStatus } from '@/components/form/text-field';
+import { PrintButton } from '@/components/print/print-button';
 import { ShortcutHint } from '@/components/shortcut-hint';
 import { useAgeText } from '@/lib/use-age-text';
 import { useErrorText } from '@/lib/use-error-text';
 import { useShortcut } from '@/lib/use-shortcut';
 import type { AppRouter } from '@/server/trpc/root';
 import { useTRPC } from '@/trpc/client';
-import { MedicinesGrid, ShorthandEntry } from './medicines-tab';
+import { MedicinesGrid, ShorthandEntry, templateSummary, useLineQueue } from './medicines-tab';
 import { FollowUpTab, NotesTab, OrdersTab, type ServiceInfo } from './other-tabs';
 import {
+  applyTemplate,
   clearLocalDraft,
   emptyState,
   fromDraft,
@@ -32,10 +42,12 @@ import {
   toSaveInput,
   warningsOf,
   writeLocalDraft,
+  type RxRow,
   type RxState,
   type StoredDraft,
 } from './rx-state';
 import { ScanPanel } from './scan-panel';
+import { SaveTemplateDialog } from './template-dialog';
 
 type Context = inferRouterOutputs<AppRouter>['rx']['context'];
 type Saved = inferRouterOutputs<AppRouter>['rx']['save'];
@@ -81,7 +93,16 @@ function initialState(ctx: Context): RxState {
  * shorthand line is the fastest path; every parsed field stays editable. The draft is kept in
  * the browser every 5 s and on the server every 20 s and offered back after a reload.
  */
-export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void }) {
+export function RxScreen({
+  ctx,
+  onReload,
+  canManageTemplates = false,
+}: {
+  ctx: Context;
+  onReload: () => void;
+  /** `rx.template.manage`: "Save as template" is offered. */
+  canManageTemplates?: boolean;
+}) {
   const t = useTranslations('rx');
   const tQ = useTranslations('queue');
   const ageText = useAgeText();
@@ -101,6 +122,9 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
     server: null,
   });
   const lineRef = useRef<HTMLInputElement>(null);
+  const [applied, setApplied] = useState<{ code: string; before: RxState } | null>(null);
+  const [tplOpen, setTplOpen] = useState(false);
+  const [tplSaved, setTplSaved] = useState<string | null>(null);
   const tabRefs = useRef(new Map<Tab, HTMLButtonElement>());
 
   // ---- draft restore offer (decided once, on the first render)
@@ -188,10 +212,21 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
       onError: (e) => setError(errorText(e)),
     }),
   );
+  const addRow = useCallback(
+    (row: RxRow) => setState((s) => ({ ...s, rows: [...s.rows, row] })),
+    [],
+  );
+  const lines = useLineQueue(encounterId, addRow);
+  // Ctrl+Enter right after the last Enter: save once the lines still being looked up are in.
+  const [saveAfterLines, setSaveAfterLines] = useState(false);
   const needPhoto = ctx.settings.requirePhoto && !state.scanDocumentId;
   const canSave =
     ctx.encounter.open && !needPhoto && !save.isPending && !offer && hasContent(state);
   const submit = () => {
+    if (lines.pending.length > 0) {
+      setSaveAfterLines(true);
+      return;
+    }
     if (!canSave) return;
     if (state.line.trim()) {
       setError(t('lineNotAdded'));
@@ -202,6 +237,15 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
     save.mutate(toSaveInput(state, encounterId, idemKey, phrases));
   };
   useShortcut('Ctrl+Enter', submit, !saved);
+  useEffect(() => {
+    if (!saveAfterLines || lines.pending.length > 0) return;
+    const id = setTimeout(() => {
+      setSaveAfterLines(false);
+      submit();
+    }, 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once the queue has drained
+  }, [saveAfterLines, lines.pending.length]);
 
   // ---- repeat last Rx / clear
   const repeatLast = async () => {
@@ -209,6 +253,23 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
     if (!last) return;
     setState((s) => ({ ...s, rows: [...s.rows, ...rowsFromSaved(last.items, phrases)] }));
   };
+  // ---- Rx templates (OPD-08)
+  const applyTpl = (tpl: Context['templates'][number]) => {
+    setKnown((m) => {
+      const next = new Map(m);
+      for (const x of tpl.services) next.set(x.id, x as ServiceInfo);
+      return next;
+    });
+    setApplied({ code: tpl.code, before: state });
+    setState(applyTemplate(state, tpl, new Date()));
+    lineRef.current?.focus();
+  };
+  useEffect(() => {
+    if (!applied) return;
+    const id = setTimeout(() => setApplied(null), 15_000);
+    return () => clearTimeout(id);
+  }, [applied]);
+
   useEffect(() => {
     if (!cleared) return;
     const id = setTimeout(() => setCleared(null), 10_000);
@@ -239,7 +300,7 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
         <section
           aria-live="polite"
           data-testid="rx-saved"
-          className="space-y-3 rounded-lg border-2 border-money bg-card p-5"
+          className="space-y-3 rounded-xl border border-money bg-card p-5 shadow-card"
         >
           <h2 className="flex items-center gap-2 text-2xl font-semibold text-money">
             <CheckCircle2 aria-hidden className="size-7" />
@@ -255,6 +316,12 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
           )}
           {saved.needsVerification && <p className="text-lg">{t('saved.verify')}</p>}
           <div className="flex flex-wrap justify-end gap-3">
+            <PrintButton
+              template="rx-print"
+              entityId={saved.prescriptionId}
+              label={t('saved.print')}
+              variant="outline"
+            />
             <Button type="button" variant="outline" onClick={onReload}>
               {t('saved.editAgain')}
             </Button>
@@ -285,11 +352,26 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
   return (
     <div className="space-y-4">
       {header}
+      {canManageTemplates && tplOpen && (
+        <SaveTemplateDialog
+          open={tplOpen}
+          onOpenChange={setTplOpen}
+          state={state}
+          doctor={ctx.doctor}
+          templates={ctx.templates}
+          onSaved={(code) => {
+            setTplSaved(code);
+            void queryClient.invalidateQueries({
+              queryKey: trpc.rx.context.queryKey({ encounterId }),
+            });
+          }}
+        />
+      )}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-semibold">
+        <h1 className="text-xl font-semibold tracking-tight">
           {ctx.current ? t('titleCorrect', { version: ctx.current.version }) : t('title')}
         </h1>
-        <p className="text-muted-foreground">
+        <p className="text-sm text-muted-foreground tabular-nums">
           {t('visitLine', {
             number: ctx.encounter.number,
             doctor: ctx.doctor.displayName,
@@ -299,7 +381,7 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
       </div>
 
       {!ctx.encounter.open && (
-        <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+        <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
           {t('closed')}
         </p>
       )}
@@ -309,7 +391,7 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
           role="alertdialog"
           aria-labelledby="rx-restore-title"
           data-testid="rx-restore"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-amber-600 bg-amber-50 p-4 text-amber-950"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-600 bg-amber-50 p-4 text-amber-950"
         >
           <p id="rx-restore-title" className="text-lg font-semibold">
             {t('restore.question', {
@@ -347,20 +429,9 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
         </section>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[2fr_3fr]">
-        <ScanPanel
-          encounterId={encounterId}
-          documentId={state.scanDocumentId}
-          disabled={!ctx.encounter.open}
-          onAttached={(id) => setState((s) => ({ ...s, scanDocumentId: id }))}
-        />
-
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">
-          <div
-            role="tablist"
-            aria-label={t('tabsLabel')}
-            className="flex flex-wrap gap-2 border-b-2 pb-2"
-          >
+          <div role="tablist" aria-label={t('tabsLabel')} className="flex flex-wrap gap-1 border-b">
             {TABS.map((k, i) => (
               <button
                 key={k}
@@ -376,12 +447,26 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
                 onClick={() => setTab(k)}
                 onKeyDown={(e) => tabKey(e, i)}
                 className={cn(
-                  'min-h-12 rounded-md px-4 text-lg font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60',
-                  tab === k ? 'bg-primary text-primary-foreground' : 'bg-muted',
+                  'relative -mb-px flex min-h-12 items-center gap-2 rounded-t-lg px-4 text-base font-semibold outline-none after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full focus-visible:ring-4 focus-visible:ring-ring/25',
+                  tab === k
+                    ? 'text-primary after:bg-primary'
+                    : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
                 )}
               >
                 {t(`tabs.${k}`)}
-                {countOf[k] > 0 && <span className="ml-2 tabular-nums">({countOf[k]})</span>}
+                {countOf[k] > 0 && (
+                  <span
+                    className={cn(
+                      'min-w-6 rounded-full px-1.5 text-center text-xs leading-5 font-semibold tabular-nums',
+                      tab === k
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted text-foreground/70',
+                    )}
+                  >
+                    <span aria-hidden>{countOf[k]}</span>
+                    <span className="sr-only"> ({countOf[k]})</span>
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -398,22 +483,89 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
                   encounterId={encounterId}
                   line={state.line}
                   onLineChange={(line) => setState((s) => ({ ...s, line }))}
-                  onAdd={(row) => setState((s) => ({ ...s, rows: [...s.rows, row] }))}
+                  onAdd={addRow}
+                  pending={lines.pending}
+                  onQueue={lines.enqueue}
                   phrases={phrases}
                   inputRef={lineRef}
                   disabled={!ctx.encounter.open || !!offer}
+                  templates={ctx.templates}
+                  onApplyTemplate={applyTpl}
                 />
-                <div className="flex flex-wrap gap-2">
+                {ctx.templates.length > 0 && (
+                  <div className="space-y-1" data-testid="rx-templates">
+                    <p className="flex items-center gap-2 font-medium text-muted-foreground">
+                      <Layers aria-hidden className="size-4" />
+                      {t('tpl.barLabel')}
+                    </p>
+                    <ul className="flex flex-wrap gap-2">
+                      {ctx.templates.slice(0, 16).map((tpl) => (
+                        <li key={tpl.id}>
+                          <button
+                            type="button"
+                            disabled={!ctx.encounter.open || !!offer}
+                            title={`${tpl.name} — ${templateSummary(t, tpl)}`}
+                            onClick={() => applyTpl(tpl)}
+                            className="min-h-11 rounded-md border border-primary/50 bg-background px-3 text-base outline-none hover:bg-primary/10 focus-visible:ring-4 focus-visible:ring-ring/25 disabled:opacity-50"
+                          >
+                            <span className="font-mono font-semibold">{tpl.code}</span>
+                            <span className="ml-2">{tpl.name}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {applied && (
+                  <p role="status" className="flex flex-wrap items-center gap-2 text-lg">
+                    {t('tpl.applied', { code: applied.code })}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setState(applied.before);
+                        setApplied(null);
+                      }}
+                    >
+                      {t('med.undo')}
+                    </Button>
+                  </p>
+                )}
+                {tplSaved && (
+                  <p role="status" className="text-lg font-medium text-money">
+                    {t('tpl.savedAs', { code: tplSaved })}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center justify-end gap-1">
                   {ctx.hasLastRx && (
-                    <Button type="button" variant="outline" onClick={() => void repeatLast()}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void repeatLast()}
+                    >
                       <History aria-hidden />
                       {t('med.repeatLast')}
+                    </Button>
+                  )}
+                  {canManageTemplates && hasContent(state) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setTplOpen(true)}
+                    >
+                      <BookmarkPlus aria-hidden />
+                      {t('tpl.saveAs')}
                     </Button>
                   )}
                   {state.rows.length > 0 && (
                     <Button
                       type="button"
-                      variant="outline"
+                      size="sm"
+                      variant="ghost"
+                      className="text-muted-foreground hover:bg-red-50 hover:text-destructive"
                       onClick={() => {
                         setCleared(state.rows);
                         setState((s) => ({ ...s, rows: [] }));
@@ -468,6 +620,7 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
                 note={state.note}
                 chips={ctx.chips}
                 required={ctx.settings.notesRequired}
+                diagnosisSuggestions={ctx.diagnosisSuggestions}
                 onNote={(note) => setState((s) => ({ ...s, note }))}
               />
             )}
@@ -480,19 +633,24 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
             )}
           </div>
 
-          <div className="sticky bottom-0 space-y-2 border-t-2 bg-background pt-3">
-            {needPhoto && (
-              <p className="font-medium text-amber-900" data-testid="rx-need-photo">
-                ▲ {t('needPhoto')}
-              </p>
-            )}
-            {warnings.length > 0 && (
-              <p className="font-medium text-amber-900">
-                {t('warningsSummary', { count: warnings.length })}
-              </p>
-            )}
-            <FormStatus error={error} />
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card py-2.5 pr-2.5 pl-4 shadow-overlay">
+            <div className="min-w-0 flex-1 space-y-1">
+              {needPhoto && (
+                <p
+                  className="flex items-center gap-2 text-[0.9375rem] font-medium text-amber-900"
+                  data-testid="rx-need-photo"
+                >
+                  <Camera aria-hidden className="size-4 shrink-0 text-amber-600" />
+                  {t('needPhoto')}
+                </p>
+              )}
+              {warnings.length > 0 && (
+                <p className="flex items-center gap-2 text-[0.9375rem] font-medium text-amber-900">
+                  <TriangleAlert aria-hidden className="size-4 shrink-0 text-amber-600" />
+                  {t('warningsSummary', { count: warnings.length })}
+                </p>
+              )}
+              {error && <FormStatus error={error} />}
               <p
                 className="text-sm text-muted-foreground"
                 aria-live="polite"
@@ -504,18 +662,32 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
                     ? t('draft.local', { time: hhmm(savedAt.local) })
                     : t('draft.none')}
               </p>
-              <div className="flex gap-3">
-                <Button asChild variant="outline">
-                  <Link href="/assistant/rx">{t('back')}</Link>
-                </Button>
-                <Button id="rx-save" type="button" size="lg" disabled={!canSave} onClick={submit}>
-                  {save.isPending ? t('saving') : t('save')}
-                  <ShortcutHint keys="Ctrl+Enter" />
-                </Button>
-              </div>
+            </div>
+            <div className="flex gap-3">
+              <Button asChild variant="outline">
+                <Link href="/assistant/rx">{t('back')}</Link>
+              </Button>
+              <Button
+                id="rx-save"
+                type="button"
+                size="lg"
+                disabled={!canSave && lines.pending.length === 0}
+                onClick={submit}
+              >
+                {save.isPending || saveAfterLines ? t('saving') : t('save')}
+                <ShortcutHint keys="Ctrl+Enter" />
+              </Button>
             </div>
           </div>
         </div>
+        <aside className="space-y-4 lg:sticky lg:top-20">
+          <ScanPanel
+            encounterId={encounterId}
+            documentId={state.scanDocumentId}
+            disabled={!ctx.encounter.open}
+            onAttached={(id) => setState((s) => ({ ...s, scanDocumentId: id }))}
+          />
+        </aside>
       </div>
     </div>
   );
@@ -531,7 +703,13 @@ const hhmm = (d: Date) =>
   });
 
 /** Loads the context of a visit and shows the screen (or why it cannot be shown). */
-export function RxScreenLoader({ encounterId }: { encounterId: string }) {
+export function RxScreenLoader({
+  encounterId,
+  canManageTemplates = false,
+}: {
+  encounterId: string;
+  canManageTemplates?: boolean;
+}) {
   const t = useTranslations('rx');
   const errorText = useErrorText();
   const trpc = useTRPC();
@@ -543,7 +721,7 @@ export function RxScreenLoader({ encounterId }: { encounterId: string }) {
   );
   if (ctx.isError) {
     return (
-      <p role="alert" className="rounded-lg border-2 border-destructive p-4 text-lg">
+      <p role="alert" className="rounded-xl border border-destructive p-4 text-lg">
         {errorText(ctx.error)}
       </p>
     );
@@ -554,6 +732,7 @@ export function RxScreenLoader({ encounterId }: { encounterId: string }) {
       key={`${ctx.data.encounter.id}:${ctx.data.current?.version ?? 0}`}
       ctx={ctx.data}
       onReload={() => void ctx.refetch()}
+      canManageTemplates={canManageTemplates}
     />
   );
 }

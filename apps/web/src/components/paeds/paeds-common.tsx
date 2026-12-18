@@ -1,6 +1,7 @@
 'use client';
 
 import type { inferRouterOutputs } from '@trpc/server';
+import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { AppRouter } from '@/server/trpc/root';
 
@@ -24,9 +25,13 @@ export function SignOffBanner({ signedOff }: { signedOff: boolean }) {
     <p
       role="note"
       data-testid="paeds-pending-signoff"
-      className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3 text-base text-amber-950"
+      className="flex gap-2.5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-600/25 ring-inset"
     >
-      <strong>{t('pendingSignOff.title')}</strong> {t('pendingSignOff.body')}
+      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-700" />
+      <span>
+        <strong className="font-semibold">{t('pendingSignOff.title')}</strong>{' '}
+        {t('pendingSignOff.body')}
+      </span>
     </p>
   );
 }

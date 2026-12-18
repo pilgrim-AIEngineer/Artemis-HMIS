@@ -100,9 +100,9 @@ Layout (top to bottom):
    - Pregnant: GA today (`24w 3d`), EDD, G P A L, risk flags (bold), last 3 visits BP/weight, ANC tests due/overdue, Td status (built with OPD-05).
    - Child: age, weight (with growth percentile), vaccines due/overdue.
    - Everyone: allergies (bold), last visit date + diagnosis + up to 5 last drugs.
-6. Large blank area: "Complaints / Findings" (left) and "Rx" (right) for handwriting.
+6. Write area: ruled "Complaints", "Examination" and "Diagnosis" zones (left) and "℞" with numbered lines (right) for handwriting, then a tick row of the doctor's Rx sets marked "show on sheet" (OPD-08/09).
 7. Quick-tick orders area (configurable list per doctor, max ~20): e.g., CBC, Hb, Blood group, Urine R/M, HIV/HBsAg/VDRL, TSH, RBS, GTT, Obstetric USG, NT scan, Anomaly scan, Follicular study, TVS; each with a checkbox. Free lines for other tests.
-8. Follow-up: "Next visit after ____ days / date ____", "Admit: Yes / No".
+8. Follow-up ticks: 7 d / 15 d / 1 m / 3 m / ____ days / date ____, "Admit: Yes / No".
 9. Footer: "Doctor's signature", print time, user initials.
 
 Template stored in `packages/print/opd-sheet.tsx`, with the quick-tick list from settings `opd.quickOrders[doctorId]`.

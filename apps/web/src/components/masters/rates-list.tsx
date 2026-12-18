@@ -100,7 +100,7 @@ export function RatesList({ tariffId, tariffName }: { tariffId: string; tariffNa
           <button
             type="button"
             onClick={() => setEditing(row.original)}
-            className="rounded text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/60"
+            className="rounded text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-4 focus-visible:ring-ring/25"
           >
             {row.original.name}
             <span className="block font-mono text-sm font-normal text-muted-foreground">
@@ -171,7 +171,9 @@ export function RatesList({ tariffId, tariffName }: { tariffId: string; tariffNa
         </Link>
       </Button>
       <div className="space-y-1">
-        <h1 className="text-3xl font-semibold">{t('rates.title', { tariff: tariffName })}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight">
+          {t('rates.title', { tariff: tariffName })}
+        </h1>
         <p className="max-w-3xl text-muted-foreground">{t('rates.help')}</p>
       </div>
 
@@ -221,13 +223,13 @@ export function RatesList({ tariffId, tariffName }: { tariffId: string; tariffNa
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <p className="rounded-lg border bg-card p-6 text-lg">
+        <p className="rounded-xl border bg-card p-6 text-lg shadow-card">
           {onlyMissing && !deferred ? t('rates.allPriced') : t('noResults')}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-xl border bg-card shadow-card">
           <table className="w-full text-left">
-            <thead className="sticky top-0 bg-secondary">
+            <thead className="sticky top-0 z-10 bg-muted text-sm text-muted-foreground">
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
                   {hg.headers.map((h) => {
@@ -240,7 +242,7 @@ export function RatesList({ tariffId, tariffName }: { tariffId: string; tariffNa
                           dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'
                         }
                         className={cn(
-                          'px-4 py-2 font-semibold',
+                          'px-4 py-1 font-medium',
                           SECONDARY.has(h.column.id) && 'hidden md:table-cell',
                           h.column.id === 'rate' && 'text-right',
                         )}
@@ -248,7 +250,7 @@ export function RatesList({ tariffId, tariffName }: { tariffId: string; tariffNa
                         <button
                           type="button"
                           onClick={h.column.getToggleSortingHandler()}
-                          className="inline-flex min-h-11 items-center rounded outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
+                          className="inline-flex min-h-11 items-center rounded outline-none focus-visible:ring-4 focus-visible:ring-ring/25"
                         >
                           <table.FlexRender header={h} />
                           {dir === 'asc' ? ' ↑' : dir === 'desc' ? ' ↓' : ''}
@@ -265,8 +267,9 @@ export function RatesList({ tariffId, tariffName }: { tariffId: string; tariffNa
                   key={r.id}
                   aria-selected={i === active}
                   className={cn(
-                    'border-t even:bg-muted/40',
-                    i === active && 'outline-2 -outline-offset-2 outline-ring',
+                    'border-t even:bg-muted/30 hover:bg-muted/50',
+                    i === active &&
+                      'bg-accent/70 shadow-[inset_3px_0_0_var(--primary)] even:bg-accent/70',
                   )}
                 >
                   {r.getAllCells().map((c) => {

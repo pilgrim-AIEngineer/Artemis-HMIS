@@ -61,7 +61,7 @@ export function MoneyInput({
             if (clean !== null) onChange(clean);
           }}
           className={cn(
-            'flex w-full rounded-md border-2 border-input bg-card pr-3 text-right font-semibold text-foreground tabular-nums outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive',
+            'flex w-full rounded-md border border-input bg-card pr-3 text-right font-semibold text-foreground tabular-nums shadow-xs outline-none focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive',
             size === 'lg' ? 'min-h-16 pl-10 text-3xl' : 'min-h-11 pl-8 text-lg',
             className,
           )}

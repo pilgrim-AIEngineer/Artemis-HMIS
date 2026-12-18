@@ -184,25 +184,27 @@ function PaymentForm({
     >
       <DialogTitle>{t('pay.title')}</DialogTitle>
       <DialogDescription asChild>
-        <div className="space-y-1 rounded-lg border-2 border-money/50 bg-money/5 p-4 text-foreground">
-          <p className="text-muted-foreground">{t('pay.due')}</p>
-          <p className="text-5xl font-bold tabular-nums" data-testid="amount-due">
+        <div className="space-y-1 rounded-2xl bg-emerald-50 p-5 text-emerald-950 ring-1 ring-emerald-600/20 ring-inset">
+          <p className="eyebrow text-emerald-800/80">{t('pay.due')}</p>
+          <p className="text-5xl font-bold tracking-tight tabular-nums" data-testid="amount-due">
             {formatINR(balancePaise)}
           </p>
-          <p className="text-lg">{amountInWords(balancePaise, locale)}</p>
+          <p className="text-emerald-900/80">{amountInWords(balancePaise, locale)}</p>
         </div>
       </DialogDescription>
 
       <form className="space-y-4" onSubmit={submit} noValidate>
         <fieldset>
-          <legend className="mb-2 text-lg font-semibold">{t('pay.mode')}</legend>
+          <legend className="mb-2 eyebrow">{t('pay.mode')}</legend>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {MODES.map((m) => (
               <label
                 key={m}
                 className={cn(
-                  'flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-lg border-2 px-3 text-lg font-semibold focus-within:ring-[3px] focus-within:ring-ring/60',
-                  mode === m ? 'border-money bg-money/10' : 'border-input bg-card hover:bg-accent',
+                  'flex min-h-14 pressable cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-lg font-semibold shadow-xs focus-within:ring-4 focus-within:ring-ring/25',
+                  mode === m
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-600'
+                    : 'border-border-strong bg-card hover:bg-muted',
                 )}
               >
                 <input

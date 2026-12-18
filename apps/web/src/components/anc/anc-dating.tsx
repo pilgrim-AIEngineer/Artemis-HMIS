@@ -68,7 +68,7 @@ export function DatingSection({ v, canEdit }: { v: PregnancyView; canEdit: boole
         <p
           role="alert"
           data-testid="anc-redating-pending"
-          className="rounded-lg border-2 border-amber-600 bg-amber-50 p-3 text-lg font-semibold text-amber-950"
+          className="rounded-xl bg-amber-50 px-4 py-3 font-semibold text-amber-950 ring-1 ring-amber-600/30 ring-inset"
         >
           ▲ {t('dating.pending')}
         </p>
@@ -121,7 +121,7 @@ export function DatingSection({ v, canEdit }: { v: PregnancyView; canEdit: boole
           {ready && assess.data && (
             <div
               data-testid="anc-redating-assessment"
-              className="space-y-2 rounded-lg border-2 bg-muted p-3"
+              className="space-y-2 rounded-xl bg-accent/60 p-4 ring-1 ring-primary/15 ring-inset"
             >
               <p>
                 {t('dating.eddByScan')}: <strong>{formatDate(assess.data.eddByScan)}</strong>
@@ -164,7 +164,7 @@ export function DatingSection({ v, canEdit }: { v: PregnancyView; canEdit: boole
             </div>
           )}
           {assess.isError && <FormStatus error={errorText(assess.error)} />}
-          <FormStatus error={error} />
+          <FormStatus error={error} className="empty:hidden" />
         </form>
       )}
     </Section>
@@ -175,7 +175,7 @@ function Item({ label, value, strong }: { label: string; value: string; strong?:
   return (
     <div>
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className={strong ? 'text-lg font-semibold' : 'text-lg'}>{value}</dd>
+      <dd className={strong ? 'text-lg font-semibold' : 'text-lg tabular-nums'}>{value}</dd>
     </div>
   );
 }

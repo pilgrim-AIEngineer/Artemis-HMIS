@@ -55,7 +55,7 @@ function ApproverFields({
   const t = useTranslations('billing.adj');
   return (
     <fieldset
-      className="space-y-3 rounded-lg border-2 border-primary/60 bg-primary/5 p-3"
+      className="space-y-3 rounded-xl border border-primary/60 bg-primary/5 p-3"
       data-testid="approver-fields"
     >
       <legend className="px-1 text-lg font-semibold">{t('approverTitle')}</legend>
@@ -303,7 +303,7 @@ function DiscountForm({
                 <label
                   key={k}
                   className={cn(
-                    'flex min-h-11 cursor-pointer items-center justify-center rounded-lg border-2 px-3 font-semibold focus-within:ring-[3px] focus-within:ring-ring/60',
+                    'flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 font-semibold focus-within:ring-4 focus-within:ring-ring/25',
                     kind === k ? 'border-primary bg-primary/10' : 'border-input bg-card',
                   )}
                 >
@@ -523,7 +523,7 @@ function CancelForm({
     <DialogContent closeLabel={tc('close')} className="max-w-2xl" data-testid="cancel-dialog">
       <DialogTitle>{t('cancelTitle')}</DialogTitle>
       <DialogDescription asChild>
-        <div className="space-y-1 rounded-lg border-2 border-destructive/40 bg-destructive/5 p-4 text-foreground">
+        <div className="space-y-1 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-foreground">
           <p className="text-muted-foreground">{t('creditAmount')}</p>
           <p className="text-4xl font-bold tabular-nums" data-testid="credit-amount">
             {formatINR(credit > 0n && credit <= remaining ? credit : remaining)}
@@ -537,7 +537,7 @@ function CancelForm({
             <label
               key={String(p)}
               className={cn(
-                'flex min-h-12 cursor-pointer items-center justify-center rounded-lg border-2 px-3 font-semibold focus-within:ring-[3px] focus-within:ring-ring/60',
+                'flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-3 font-semibold focus-within:ring-4 focus-within:ring-ring/25',
                 partial === p ? 'border-primary bg-primary/10' : 'border-input bg-card',
               )}
             >
@@ -573,7 +573,7 @@ function CancelForm({
         />
 
         {due > 0n ? (
-          <section className="space-y-3 rounded-lg border-2 border-money/50 bg-money/5 p-3">
+          <section className="space-y-3 rounded-xl border border-money/50 bg-money/5 p-3">
             <p className="text-muted-foreground">{t('refundDue')}</p>
             <p className="text-4xl font-bold text-money tabular-nums" data-testid="refund-amount">
               {formatINR(due)}
@@ -586,7 +586,7 @@ function CancelForm({
                   <label
                     key={m}
                     className={cn(
-                      'flex min-h-12 cursor-pointer items-center justify-center rounded-lg border-2 px-3 text-lg font-semibold focus-within:ring-[3px] focus-within:ring-ring/60',
+                      'flex min-h-12 cursor-pointer items-center justify-center rounded-xl border px-3 text-lg font-semibold focus-within:ring-4 focus-within:ring-ring/25',
                       mode === m ? 'border-money bg-money/10' : 'border-input bg-card',
                     )}
                   >
@@ -617,7 +617,7 @@ function CancelForm({
             )}
           </section>
         ) : (
-          <p className="rounded-lg border bg-card p-3">{t('refundNone')}</p>
+          <p className="rounded-xl border bg-card p-3 shadow-card">{t('refundNone')}</p>
         )}
 
         {approverShown && (
