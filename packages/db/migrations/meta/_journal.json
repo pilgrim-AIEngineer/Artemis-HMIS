@@ -274,6 +274,20 @@
       "when": 1797506970091,
       "tag": "0038_lab_setup_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797575321904,
+      "tag": "0039_lab_collection",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797575328778,
+      "tag": "0040_lab_collection_audit",
+      "breakpoints": true
     }
   ]
 }

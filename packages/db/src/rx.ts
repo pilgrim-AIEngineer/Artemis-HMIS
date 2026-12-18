@@ -51,6 +51,7 @@ import {
   document,
   drug,
   encounter,
+  labPanel,
   opdToken,
   patient,
   prescription,
@@ -1158,6 +1159,20 @@ export async function saveRx(
         throw new RxInputError('rx.orderNotOrderable');
       }
       const svcById = new Map(svcs.map((s) => [s.id, s]));
+      // A service priced as a whole lab panel (ANC profile) orders the panel's tests (LAB-02).
+      const panelRows = serviceIds.length
+        ? await tx
+            .select({ id: labPanel.id, serviceId: labPanel.serviceId })
+            .from(labPanel)
+            .where(
+              and(
+                inArray(labPanel.serviceId, serviceIds),
+                eq(labPanel.facilityId, actor.facilityId),
+                eq(labPanel.status, 'active'),
+              ),
+            )
+        : [];
+      const panelByService = new Map(panelRows.map((p) => [p.serviceId!, p.id]));
 
       // ---- prescription (next version on a correction)
       const [prev] = await tx
@@ -1283,6 +1298,7 @@ export async function saveRx(
           kind: orderKindOf(s.category)!,
           serviceId: s.id,
           labTestId: s.labTestId,
+          labPanelId: panelByService.get(s.id) ?? null,
           usgProcedureId: s.usgProcedureId,
           priority: o.priority,
           notes: o.notes,

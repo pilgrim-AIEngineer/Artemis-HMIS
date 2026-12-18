@@ -1417,7 +1417,15 @@
         "noParameters": "Add at least one result line before marking the test as checked.",
         "panelCodeTaken": "Another panel already uses this code. Pick another code.",
         "testNotFound": "One of the tests is no longer in the list. Remove it and try again.",
-        "serviceNotFound": "This billing service is not a lab service, or is no longer in use."
+        "serviceNotFound": "This billing service is not a lab service, or is no longer in use.",
+        "visitNotFound": "This visit was not found.",
+        "testNotOrdered": "This test is no longer ordered for this visit. Refresh the page.",
+        "alreadyCollected": "This test was already collected. Refresh the page.",
+        "notPaid": "Not paid yet. Write why it must be collected now.",
+        "mixedTubes": "These tests need different tubes. Collect one tube at a time.",
+        "tooManyTubes": "This visit already has the most tubes allowed.",
+        "sampleNotFound": "This tube was not found.",
+        "sampleNotCollected": "This tube is already rejected."
       }
     }
   },
@@ -3393,7 +3401,9 @@
       "testsHint": "Result lines, units, normal ranges and critical limits for every test",
       "panels": "Panels",
       "panelsHint": "Groups of tests ordered together, like the ANC profile",
-      "next": "Sample collection, result entry, verification and printed reports are being built next."
+      "next": "Result entry, verification and printed reports are being built next.",
+      "collect": "Sample collection",
+      "collectHint": "Patients whose tests are paid for or urgent, tube by tube"
     },
     "setup": {
       "title": "Lab tests and normal ranges",
@@ -3559,7 +3569,86 @@
       "formulaRef": "The calculation uses a code that is not another line of this test.",
       "formulaLoop": "Two calculations depend on each other.",
       "panelCode": "Short code: capital letters, digits or -, starting with a letter, up to 16.",
-      "panelTests": "A panel needs at least two tests."
+      "panelTests": "A panel needs at least two tests.",
+      "duplicateTest": "A test is listed twice.",
+      "reasonShort": "Write a little more about why.",
+      "noteRequired": "Write the reason."
+    },
+    "collect": {
+      "title": "Sample collection",
+      "hint": "Collect one tube at a time, then write the number shown on it. Samples are taken after the bill is paid; emergency and labour patients can go first.",
+      "search": "Find by name, UHID or lab no.",
+      "tab": {
+        "collect": "To collect",
+        "payment": "Not paid",
+        "done": "Done today"
+      },
+      "listLabel": "Patients with lab tests",
+      "loading": "Loading…",
+      "noMatch": "No patient matches.",
+      "empty": {
+        "collect": "No samples waiting.",
+        "payment": "No tests waiting for payment.",
+        "done": "No samples collected today yet."
+      },
+      "labNo": "Lab number {no}",
+      "chip": {
+        "emergency": "Emergency",
+        "redraw": "{count, plural, one {# to draw again} other {# to draw again}}",
+        "ready": "{count, plural, one {# test} other {# tests}}",
+        "unpaid": "{count, plural, one {# not paid} other {# not paid}}",
+        "done": "{count, plural, one {# test} other {# tests}} · {time}",
+        "unlinked": "Not linked to a test"
+      },
+      "pick": "Pick a patient",
+      "pickHint": "Their tests show here, grouped by tube. Check the name and UHID with the patient before drawing the sample.",
+      "mobile": "Mobile",
+      "visitLine": "Visit {visit}",
+      "labNumber": "Lab no.",
+      "writeOnTube": "Write this on the tube",
+      "dismiss": "Close",
+      "unlinked": "Ordered but not linked to a lab test: {names}. Ask the admin to link the service in Master data.",
+      "toCollect": "To collect",
+      "allCollected": "All tubes collected.",
+      "nothingOrdered": "No lab tests ordered for this visit.",
+      "tubes": "Tubes taken",
+      "noTube": "Tube not set",
+      "noTubeHint": "The tube for this test is not set yet (Lab tests and normal ranges), so it gets a tube of its own.",
+      "redraw": "Draw again",
+      "basis": {
+        "paid": "Paid",
+        "emergency": "Emergency",
+        "unpaid": "Not paid",
+        "redraw": "Draw again"
+      },
+      "unpaidWarning": "{count, plural, one {# test is not paid yet.} other {# tests are not paid yet.}} Collect now only if it cannot wait, and write why.",
+      "reason": "Why collect before payment",
+      "reasonPlaceholder": "Why it cannot wait, e.g. doctor asked for it urgently",
+      "partial": "{count, plural, one {# test stays for later} other {# tests stay for later}}",
+      "collectAnyway": "Collect without payment",
+      "collectedAs": "Collected · {label}",
+      "collected": "Collected",
+      "reject": "Reject",
+      "collectedBy": "Collected by {name} at {time}",
+      "replaces": "replaces {letter}",
+      "beforePayment": "before payment: {reason}",
+      "rejectedBy": "Rejected ({reason}) by {name} at {time}",
+      "redrawnAs": "drawn again as {letter}",
+      "awaitingRedraw": "to be drawn again",
+      "rejectTitle": "Why is this tube rejected?",
+      "rejectReason": {
+        "haemolysed": "Haemolysed",
+        "clotted": "Clotted",
+        "insufficient": "Not enough sample",
+        "wrong_container": "Wrong tube",
+        "unlabelled": "Number not written",
+        "marked_by_mistake": "Marked collected by mistake",
+        "other": "Other"
+      },
+      "rejectNote": "Note (optional)",
+      "rejectNoteRequired": "Write the reason",
+      "keep": "Keep it",
+      "rejectConfirm": "Reject and draw again"
     }
   }
 }

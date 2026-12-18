@@ -41,3 +41,4 @@ export * from './rx-template';
 export * from './timeline';
 export * from './reports';
 export * from './lab';
+export * from './lab-collect';

@@ -312,10 +312,12 @@ export async function seedMasters(
   // Draft IAP / UIP immunisation schedules (docs/33 §5); the paediatrician edits and signs them off (OPD-06).
   count('immunisation_schedule', await seedImmunisationSchedule(tx, facilityId));
 
-  // Lab result lines and panels (LAB-01, docs/33 §6); units and ranges are the pathologist's.
+  // Lab result lines, panels and suggested tubes (LAB-01/02, docs/33 §6); units and ranges are
+  // the pathologist's.
   const lab = await seedLabSetup(tx, facilityId);
   count('lab_parameter', lab.lab_parameter);
   count('lab_panel', lab.lab_panel);
+  count('lab_test_tube', lab.lab_test_tube);
 
   return { inserted, defaultTariffId, selfPayerId };
 }

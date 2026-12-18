@@ -51,6 +51,7 @@ Serology: HIV I & II, HBsAg, HCV, VDRL/RPR, Widal, Dengue NS1/IgM, Typhidot (if 
 Hormones (often outsourced): TSH, FT3/FT4, prolactin, FSH, LH, AMH, vitamin D, B12.
 Clinical pathology: urine routine/microscopy, urine culture (outsourced?), stool routine.
 Panels: ANC profile, CBC, LFT, KFT, lipid, thyroid, pre-op profile (CBC, BT/CT, RBS, urea, creatinine, HIV, HBsAg, HCV, urine R/M, blood group), fever profile.
+Tubes (seeded as suggestions, only where a test has none and is not yet checked): EDTA — Hb, CBC, ESR, blood group, smear, malaria, HbA1c; citrate — PT/INR, APTT; fluoride — RBS, FBS, PPBS, OGTT; plain/SST (serum) — biochemistry, serology and hormones; urine container — urine R/M, UPT; sterile container — urine culture; stool container — stool R/M. BT/CT has none (bedside). The pathologist confirms them on the Lab tests screen.
 
 ## 7. Drug master
 

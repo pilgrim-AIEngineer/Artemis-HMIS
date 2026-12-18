@@ -2,17 +2,36 @@
  * LAB-01 seed (docs/33 §6): result lines for every lab test that has none yet, and the panels of
  * docs/16 §1. Idempotent: a test that ever had lines (even all removed later) is left alone, and
  * a panel code already present is not touched. Units and ranges stay empty for the pathologist.
+ * LAB-02: the usual sample and tube are suggested for unchecked tests that have neither.
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { labPanel, labPanelItem, labParameter, labTest } from '../schema';
 import type { Tx } from '../src/tx';
 import { LAB_PANELS, LAB_PARAMETERS, singleParameterCode } from './data/lab-parameters';
+import { LAB_TUBES } from './data/lab-tests';
 
 export async function seedLabSetup(
   tx: Tx,
   facilityId: string,
-): Promise<{ lab_parameter: number; lab_panel: number }> {
+): Promise<{ lab_parameter: number; lab_panel: number; lab_test_tube: number }> {
+  let tubes = 0;
+  for (const [code, [sampleType, container]] of Object.entries(LAB_TUBES)) {
+    const done = await tx
+      .update(labTest)
+      .set({ sampleType, container })
+      .where(
+        and(
+          eq(labTest.facilityId, facilityId),
+          sql`upper(${labTest.code}) = ${code}`,
+          isNull(labTest.sampleType),
+          isNull(labTest.container),
+          isNull(labTest.checkedAt),
+        ),
+      )
+      .returning({ id: labTest.id });
+    tubes += done.length;
+  }
   const tests = await tx
     .select({
       id: labTest.id,
@@ -109,5 +128,5 @@ export async function seedLabSetup(
       );
     }
   }
-  return { lab_parameter: rows.length, lab_panel: panels };
+  return { lab_parameter: rows.length, lab_panel: panels, lab_test_tube: tubes };
 }

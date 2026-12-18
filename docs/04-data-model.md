@@ -110,8 +110,9 @@ Relational core in PostgreSQL. Every table below implicitly has: `id uuid pk (UU
 | `lab_test` | code, name, department (`haematology`, `biochemistry`, `serology`, `microbiology`, `clin_path`, `hormones`, `other`), sample_type, container, method, unit, result_type (`numeric`, `text`, `option`, `culture`, `formula`), formula, options jsonb, decimals, tat_hours, is_outsourced, outsource_lab, service_id |
 | `lab_panel` / `lab_panel_item` | panels (CBC, LFT, KFT, ANC profile, etc.) |
 | `lab_reference_range` | test_id, sex, age_min_days, age_max_days, pregnancy_trimester nullable, low, high, critical_low, critical_high, text_range |
-| `lab_order` | number, encounter_id, patient_id, clinical_order_ids, status, priority |
-| `lab_sample` | lab_order_id, barcode, sample_type, collected_at, collected_by, received_at, rejected_reason |
+| `lab_order` | one per visit: number (series `lab_order`), seq (the series value, written on tubes), encounter_id (unique while active), patient_id, status, cancel fields |
+| `lab_sample` | one per tube: lab_order_id, letter (A–Z, AA–AZ; unique per order), container, sample_type, state (`collected`, `rejected`), collected_at, collected_by, replaces_sample_id (redraw), reject_reason (`haemolysed`, `clotted`, `insufficient`, `wrong_container`, `unlabelled`, `marked_by_mistake`, `other`), reject_note, rejected_by/at; barcode later (label printer) |
+| `lab_order_item` | one ordered test: lab_order_id, clinical_order_id, lab_test_id (unique pair), sample_id (current tube), state (`collected`, `recollect`), collect_basis (`paid`, `emergency`, `override`), override_reason |
 | `lab_result` | lab_sample_id, test_id, value_numeric, value_text, unit, flag (`L`,`H`,`LL`,`HH`,`N`), entered_by, entered_at, verified_by, verified_at, status (`pending`, `entered`, `verified`, `amended`) |
 | `lab_report` | lab_order_id, version, released_at, released_by, document_id |
 

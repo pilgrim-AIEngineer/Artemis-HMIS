@@ -28,6 +28,8 @@ export const E2E_USERS = {
     pin: '9173',
     roles: ['pathologist'],
   },
+  // Sample collection (LAB-02): draws tubes, writes the lab number, rejects and redraws.
+  labTech: { username: 'e2e_lab_tech', fullName: 'E2E Lab Tech', pin: '5193', roles: ['lab_tech'] },
   // Holds queue.display.manage (the waiting-room TV link); admins do not by default.
   owner: { username: 'e2e_owner', fullName: 'E2E Owner', pin: '3691', roles: ['owner'] },
 } as const;

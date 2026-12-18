@@ -66,6 +66,7 @@ import {
   creditNote,
   doctorProfile,
   encounter,
+  labPanel,
   opdToken,
   patient,
   payment,
@@ -754,6 +755,89 @@ async function markOrdersBilled(tx: Tx, actor: Actor, b: BillRow, now: Date) {
   }
 }
 
+/**
+ * A lab test charged straight at the desk (a walk-in with an outside prescription) has no order.
+ * On finalise each such line gets one, so the lab worklist sees every paid test (LAB-02,
+ * docs/12 §2). An unbilled order of the visit for the same service is linked rather than doubled.
+ * Runs while the bill is still a draft: its lines cannot change afterwards.
+ */
+async function orderDeskLabLines(tx: Tx, actor: Actor, b: BillRow) {
+  // An order records who entered it; a system finalise (no user) leaves desk lines as they are.
+  const userId = actor.userId;
+  if (!userId) return;
+  const rows = await tx
+    .select({
+      lineId: billLine.id,
+      serviceId: service.id,
+      labTestId: service.linkedLabTestId,
+      panelId: labPanel.id,
+    })
+    .from(billLine)
+    .innerJoin(service, eq(service.id, billLine.serviceId))
+    .leftJoin(labPanel, and(eq(labPanel.serviceId, service.id), eq(labPanel.status, 'active')))
+    .where(
+      and(
+        eq(billLine.billId, b.id),
+        eq(billLine.status, 'active'),
+        isNull(billLine.clinicalOrderId),
+        eq(service.category, 'lab'),
+      ),
+    )
+    .orderBy(asc(billLine.createdAt), asc(billLine.id));
+  const seen = new Set<string>();
+  const lines = rows.filter(
+    (r) => (r.labTestId || r.panelId) && !seen.has(r.lineId) && seen.add(r.lineId),
+  );
+  if (lines.length === 0) return;
+  const [enc] = await tx
+    .select({ doctorId: encounter.doctorId })
+    .from(encounter)
+    .where(eq(encounter.id, b.encounterId));
+  for (const l of lines) {
+    const [live] = await tx
+      .select({
+        id: clinicalOrder.id,
+        status: clinicalOrder.status,
+        billLineId: clinicalOrder.billLineId,
+      })
+      .from(clinicalOrder)
+      .where(
+        and(
+          eq(clinicalOrder.encounterId, b.encounterId),
+          eq(clinicalOrder.serviceId, l.serviceId),
+          ne(clinicalOrder.status, 'cancelled'),
+        ),
+      )
+      .for('update');
+    let orderId: string;
+    if (live) {
+      // Already charged elsewhere (a second line for the same test): leave the line alone.
+      if (live.status !== 'ordered' || live.billLineId) continue;
+      orderId = live.id;
+      await tx
+        .update(clinicalOrder)
+        .set({ billLineId: l.lineId })
+        .where(eq(clinicalOrder.id, orderId));
+    } else {
+      orderId = uuidv7();
+      await tx.insert(clinicalOrder).values({
+        id: orderId,
+        facilityId: actor.facilityId,
+        encounterId: b.encounterId,
+        patientId: b.patientId,
+        kind: 'lab',
+        serviceId: l.serviceId,
+        labTestId: l.labTestId,
+        labPanelId: l.panelId,
+        orderedBy: enc?.doctorId ?? null,
+        enteredBy: userId,
+        billLineId: l.lineId,
+      });
+    }
+    await tx.update(billLine).set({ clinicalOrderId: orderId }).where(eq(billLine.id, l.lineId));
+  }
+}
+
 // ---------------------------------------------------------------- finalise
 
 export interface FinalizeOutcome {
@@ -782,6 +866,7 @@ async function finalizeLocked(
     const cfg = await readSettings(tx, actor.facilityId, ['billing.allowOpdCredit']);
     if (!cfg['billing.allowOpdCredit']) throw new BillingInputError('billing.unpaid');
   }
+  await orderDeskLabLines(tx, actor, b);
   const num = await allocateNumber(tx, actor.facilityId, 'opd_bill', now);
   await tx
     .update(bill)

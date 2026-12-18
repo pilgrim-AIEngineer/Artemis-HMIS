@@ -97,7 +97,7 @@ describe('seed', () => {
     expect(list.find((t) => t.code === 'CBC')?.missingRangeCount).toBe(14);
 
     const again = await fx.run((tx) => seedLabSetup(tx, fx.f.facilityId));
-    expect(again).toEqual({ lab_parameter: 0, lab_panel: 0 });
+    expect(again).toEqual({ lab_parameter: 0, lab_panel: 0, lab_test_tube: 0 });
   });
 
   it('seeds the ANC, pre-op and thyroid panels', async () => {
