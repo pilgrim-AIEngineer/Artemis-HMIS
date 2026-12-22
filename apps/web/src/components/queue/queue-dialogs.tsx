@@ -15,8 +15,6 @@ export interface DialogBase {
   /** Token number shown in the title so the right patient is acted on. */
   tokenNo: number;
   pending: boolean;
-  /** Why the last attempt failed; the board behind the dialog cannot be read while it is open. */
-  error: string | null;
 }
 
 function Frame({
@@ -27,7 +25,6 @@ function Frame({
   onSubmit,
   confirm,
   pending,
-  error,
   disabled,
   children,
 }: DialogBase & {
@@ -50,7 +47,6 @@ function Frame({
         {description && <DialogDescription>{description}</DialogDescription>}
         <form onSubmit={submit} className="space-y-4">
           {children}
-          {error && <FieldMessage role="alert">{error}</FieldMessage>}
           <div className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t('cancel')}

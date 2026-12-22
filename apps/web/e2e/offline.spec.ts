@@ -81,7 +81,7 @@ test('sign-in page in Hindi: plain message, and the language buttons do not brea
   await expect(page.locator('input[name="username"]')).toHaveValue(E2E_USERS.reception.username);
 });
 
-test('payment and queue: the open box says so, and confirming again takes the money once', async ({
+test('payment: the confirm box says so, and confirming again takes the money once', async ({
   page,
   context,
 }, info) => {
@@ -115,20 +115,6 @@ test('payment and queue: the open box says so, and confirming again takes the mo
   expect(collected.n).toBe(1);
   await visit.getByRole('link', { name: 'Open bill' }).click();
   await expect(page.getByRole('region', { name: 'Payments' }).getByRole('listitem')).toHaveCount(1);
-
-  // Queue: the message is inside the open dialog, not on the board hidden behind it.
-  await page.goto('/reception/queue');
-  const card = page.getByRole('listitem').filter({ hasText: 'Offlinetest' });
-  await card.getByRole('button', { name: 'No-show' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('textbox').fill('Went home');
-  await context.setOffline(true);
-  await dialog.getByRole('button', { name: 'No-show' }).click();
-  await expect(dialog.getByRole('alert')).toHaveText(OFFLINE, SOON);
-  await expect(dialog.getByRole('textbox')).toHaveValue('Went home');
-  await context.setOffline(false);
-  await dialog.getByRole('button', { name: 'No-show' }).click();
-  await expect(dialog).toHaveCount(0);
 });
 
 test('masters: a failed Undo says so and can be pressed again', async ({ page, context }, info) => {

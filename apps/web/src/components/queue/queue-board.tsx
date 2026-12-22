@@ -104,10 +104,6 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
     setDialogue(null);
     void queryClient.invalidateQueries({ queryKey: [['queue']] });
   };
-  const openDialogue = (d: Dialogue) => {
-    setMessage(null);
-    setDialogue(d);
-  };
   const opts = { onSuccess: done, onError: (e: unknown) => setMessage(errorText(e)) };
   const vitalsDone = useMutation(
     trpc.queue.vitalsDone.mutationOptions({
@@ -271,7 +267,7 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() => openDialogue({ kind: 'transfer', card: c, doctorId: doctor })}
+              onClick={() => setDialogue({ kind: 'transfer', card: c, doctorId: doctor })}
             >
               <ArrowRightLeft aria-hidden />
               {t('transfer')}
@@ -281,7 +277,7 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
                 size="sm"
                 variant="outline"
                 disabled={busy}
-                onClick={() => openDialogue({ kind: 'priority', card: c, doctorId: doctor })}
+                onClick={() => setDialogue({ kind: 'priority', card: c, doctorId: doctor })}
               >
                 <Flag aria-hidden />
                 {t('priority')}
@@ -291,7 +287,7 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() => openDialogue({ kind: 'noShow', card: c, doctorId: doctor })}
+              onClick={() => setDialogue({ kind: 'noShow', card: c, doctorId: doctor })}
             >
               <UserX aria-hidden />
               {t('noShow')}
@@ -410,7 +406,7 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
         </div>
       )}
 
-      {message && !dialogue && (
+      {message && (
         <p
           role="alert"
           className="rounded-lg border-2 border-destructive p-3 font-medium text-destructive"
@@ -540,7 +536,6 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
           onOpenChange={(o) => !o && setDialogue(null)}
           tokenNo={dialogue.card.tokenNo}
           pending={noShow.isPending}
-          error={message}
           onConfirm={(reason) => noShow.mutate({ tokenId: dialogue.card.tokenId, reason })}
         />
       )}
@@ -550,7 +545,6 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
           onOpenChange={(o) => !o && setDialogue(null)}
           tokenNo={dialogue.card.tokenNo}
           pending={transfer.isPending}
-          error={message}
           doctors={doctorOptions}
           currentDoctorId={dialogue.doctorId}
           onConfirm={(id) => transfer.mutate({ tokenId: dialogue.card.tokenId, doctorId: id })}
@@ -562,7 +556,6 @@ export function QueueBoard({ mode }: { mode: 'desk' | 'room' }) {
           onOpenChange={(o) => !o && setDialogue(null)}
           tokenNo={dialogue.card.tokenNo}
           pending={priority.isPending}
-          error={message}
           current={dialogue.card.priority}
           onConfirm={(p) => priority.mutate({ tokenId: dialogue.card.tokenId, priority: p })}
         />
