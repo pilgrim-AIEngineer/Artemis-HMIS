@@ -460,6 +460,7 @@ function Actions({ user }: { user: UserRow }) {
 
 function Sessions({ userId }: { userId: string }) {
   const t = useTranslations('admin.sessions');
+  const errorText = useErrorText();
   const trpc = useTRPC();
   const qc = useQueryClient();
   const sessions = useQuery(trpc.admin.listSessions.queryOptions({ userId }));
@@ -498,6 +499,7 @@ function Sessions({ userId }: { userId: string }) {
           ))}
         </ul>
       )}
+      <FormStatus error={revoke.error ? errorText(revoke.error) : null} />
     </Section>
   );
 }

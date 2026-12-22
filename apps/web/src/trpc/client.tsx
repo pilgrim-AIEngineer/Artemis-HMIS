@@ -46,6 +46,9 @@ function makeQueryClient() {
         // Auth errors will not fix themselves by retrying.
         retry: (count, err) => count < 1 && !isClientError(err),
       },
+      // Offline, a save must fail at once with a message. The default ('online') would hold it back
+      // silently and send it later, when the person may have moved on (#28).
+      mutations: { networkMode: 'always' },
     },
   });
 }

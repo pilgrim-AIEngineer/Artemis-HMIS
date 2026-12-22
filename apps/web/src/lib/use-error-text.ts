@@ -9,6 +9,14 @@ type Translate = ((key: string, values?: Record<string, string | number>) => str
 };
 
 /**
+ * True when the server's answer never arrived: network off, server down, or the connection cut
+ * half-way. A refusal always carries `data` (tRPC) or at least the parsed response (CSRF check).
+ * The server may still have done the work, so the text must not say that nothing was saved.
+ */
+const gotNoAnswer = (err: { data?: unknown; meta?: Record<string, unknown> }) =>
+  !err.data && !err.meta?.response;
+
+/**
  * Turns an error (tRPC error with an i18n key + params, or a zod/form message key) into plain
  * text in the current language (docs/05 §1.10: never show codes).
  */
@@ -22,7 +30,7 @@ export function useErrorText() {
         const data = err.data as
           | { params?: Record<string, string | number>; zodIssues?: { message: string }[] }
           | undefined;
-        key = data?.zodIssues?.[0]?.message ?? err.message;
+        key = gotNoAnswer(err) ? 'errors.offline' : (data?.zodIssues?.[0]?.message ?? err.message);
         params = data?.params;
       } else if (typeof err === 'string') {
         key = err;

@@ -46,6 +46,7 @@ Local filesystem volume `/data/files` (scans, signed declarations, PDFs, photos)
 
 - LAN-only operation is the normal mode. Nothing user-facing depends on the internet.
 - If the main server is down, OPD continues on paper with a printed "downtime kit" (blank OPD sheets, receipt book with pre-numbered DT-series receipts). After recovery, a "downtime entry" screen lets staff back-enter visits and receipts with original date/time and the DT receipt number (`is_downtime_entry = true`, audited).
+- A save made while the workstation cannot reach the server fails at once with a plain message and keeps what was typed; the browser never holds it back to send later. Only the session calls (activity, lock, switch user) wait for the network.
 - Client-side drafts: long forms (Rx transcription, discharge summary, Form F, nursing notes) auto-save drafts to `localStorage` every 5 s and to the server every 20 s; on reload, offer to restore.
 
 ## 4. Printing
