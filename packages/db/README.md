@@ -12,11 +12,12 @@ audit and number-series helpers (`src/`). Rules: `AGENTS.md` §3, `docs/02`, `do
 | `APP_DB_USER` (default `hmis_app_login`) | LOGIN, member of `hmis_app` | `apps/web` business queries                         | Inherits `hmis_app`                                                                                                                                                            |
 
 `pnpm db:migrate` creates or updates the app login from `APP_DB_USER` / `APP_DB_PASSWORD`
-(`ensureAppLoginRole`), then the web app connects with it (`resolveAppDatabaseUrl`). Without
-`APP_DB_PASSWORD` the web app falls back to the owner URL; that is acceptable only on a dev
-machine. Grants for future tables come from `ALTER DEFAULT PRIVILEGES` (same owner role);
-`src/platform.test.ts` asserts the whole privilege matrix, so a new table that needs different
-rights must update that test.
+(`ensureAppLoginRole`), then web and worker connect with it (`resolveAppDatabaseUrl`). Without
+`APP_DB_PASSWORD` they fall back to the owner URL on a dev machine. With `NODE_ENV=production` (set
+in both images) there is no fallback: if the app login is missing, or is the owner itself, the
+worker exits, `/api/health` answers 503 and the log says what to set. Grants for future tables come
+from `ALTER DEFAULT PRIVILEGES` (same owner role); `src/platform.test.ts` asserts the whole
+privilege matrix, so a new table that needs different rights must update that test.
 
 ## Transactions: `withTx(ctx, fn)`
 

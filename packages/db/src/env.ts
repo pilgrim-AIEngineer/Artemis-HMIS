@@ -1,8 +1,11 @@
+import pg from 'pg';
 import { z } from 'zod';
+
+const DEFAULT_OWNER_USER = 'hmis';
 
 const pgEnvSchema = z.object({
   DATABASE_URL: z.url().optional(),
-  POSTGRES_USER: z.string().min(1).default('hmis'),
+  POSTGRES_USER: z.string().min(1).default(DEFAULT_OWNER_USER),
   POSTGRES_PASSWORD: z.string().min(1).optional(),
   POSTGRES_DB: z.string().min(1).default('hmis'),
   PG_HOST: z.string().min(1).default('127.0.0.1'),
@@ -52,16 +55,47 @@ export function resolveAppLogin(
  * (member of `hmis_app`, no DELETE, append-only logs; packages/db/README.md).
  * `APP_DATABASE_URL` wins; else `APP_DB_USER`/`APP_DB_PASSWORD` on the same server as
  * `resolveDatabaseUrl()`. Falls back to the owner URL when no app login is configured (fresh dev
- * checkouts), which `install.sh` (OPS-01) must never leave in production.
+ * checkouts). With `NODE_ENV=production` it throws instead, and also when the app login is the owner.
  */
 export function resolveAppDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
-  const a = appEnvSchema.parse(env);
-  if (a.APP_DATABASE_URL) return a.APP_DATABASE_URL;
-  const owner = resolveDatabaseUrl(env);
+  const { APP_DATABASE_URL } = appEnvSchema.parse(env);
   const login = resolveAppLogin(env);
-  if (!login) return owner;
-  const url = new URL(owner);
+  const production = env.NODE_ENV === 'production';
+  if (production && !APP_DATABASE_URL && !login) {
+    throw new Error(
+      'APP_DB_PASSWORD is not set, so the app would connect as the database owner, who can delete ' +
+        'records and change the audit history. Set APP_DB_PASSWORD in .env to a new random password ' +
+        '(12+ characters, not POSTGRES_PASSWORD), run the database migrations, then start again.',
+    );
+  }
+  const url = APP_DATABASE_URL ?? withLogin(resolveDatabaseUrl(env), login);
+  if (production) assertNotOwner(url, env);
+  return url;
+}
+
+function withLogin(ownerUrl: string, login: { user: string; password: string } | null): string {
+  if (!login) return ownerUrl;
+  const url = new URL(ownerUrl);
   url.username = encodeURIComponent(login.user);
   url.password = encodeURIComponent(login.password);
   return url.toString();
+}
+
+function assertNotOwner(appUrl: string, env: NodeJS.ProcessEnv): void {
+  const owners = env.DATABASE_URL
+    ? [connectionUser(env.DATABASE_URL), env.POSTGRES_USER]
+    : [env.POSTGRES_USER || DEFAULT_OWNER_USER];
+  const user = connectionUser(appUrl);
+  if (owners.includes(user)) {
+    throw new Error(
+      `The app login "${user}" is the database owner, who can delete records and change the audit ` +
+        'history. Set APP_DB_USER (or the user in APP_DATABASE_URL) to a separate login such as ' +
+        'hmis_app_login, with its own APP_DB_PASSWORD, run the database migrations, then start again.',
+    );
+  }
+}
+
+/** The user `pg` would log in as (it also honours `?user=` and escapes); opens no connection. */
+function connectionUser(connectionString: string): string | undefined {
+  return new pg.Client({ connectionString }).user;
 }

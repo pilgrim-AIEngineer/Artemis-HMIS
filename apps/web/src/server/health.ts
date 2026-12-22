@@ -18,8 +18,10 @@ export async function getHealth(db: () => Db = getDb): Promise<HealthStatus> {
     const handle = db();
     dbCheck = await checkDbHealth(handle);
     if (dbCheck.ok) queue = () => getOutboxLag(handle);
-  } catch {
-    // Not configured: reported as down, details stay in server config.
+  } catch (err) {
+    // Not configured, or refused (resolveAppDatabaseUrl): reported as down, the reason only goes to
+    // the server log.
+    console.error(`[db] ${err instanceof Error ? err.message : 'Database not configured'}`);
     dbCheck = { ok: false, latencyMs: null };
   }
   const now = new Date();

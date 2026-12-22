@@ -108,4 +108,72 @@ describe('resolveAppDatabaseUrl', () => {
     );
     expect(resolveAppLogin({ APP_DB_PASSWORD: '' })).toBeNull();
   });
+
+  describe('in production', () => {
+    const prod = { ...owner, NODE_ENV: 'production' };
+
+    it('refuses to fall back to the owner when no app login is set', () => {
+      for (const env of [prod, { ...prod, APP_DB_PASSWORD: '' }, { ...prod, APP_DATABASE_URL: '' }])
+        expect(() => resolveAppDatabaseUrl(env)).toThrow(/APP_DB_PASSWORD is not set.*Set /);
+    });
+
+    it.each([
+      ['APP_DB_USER', { ...prod, APP_DB_USER: 'hmis', APP_DB_PASSWORD: 'app-secret' }],
+      [
+        'the default owner name',
+        { NODE_ENV: 'production', APP_DATABASE_URL: 'postgres://hmis@h/d' },
+      ],
+      ['APP_DATABASE_URL', { ...prod, APP_DATABASE_URL: 'postgres://hmis:app-secret@h:2/d' }],
+      ['an escaped user name', { ...prod, APP_DATABASE_URL: 'postgres://hm%69s:app-secret@h:2/d' }],
+      [
+        'a ?user= override',
+        { ...prod, APP_DATABASE_URL: 'postgres://w:app-secret@h:2/d?user=hmis' },
+      ],
+      [
+        'the DATABASE_URL user',
+        {
+          ...prod,
+          DATABASE_URL: 'postgres://boss:owner@h:1/d',
+          APP_DB_USER: 'boss',
+          APP_DB_PASSWORD: 'app-secret',
+        },
+      ],
+      [
+        'POSTGRES_USER next to another DATABASE_URL user',
+        {
+          ...prod,
+          DATABASE_URL: 'postgres://boss:owner@h:1/d',
+          APP_DB_USER: 'hmis',
+          APP_DB_PASSWORD: 'app-secret',
+        },
+      ],
+    ])('refuses the owner as app login, without printing secrets: %s', (_, env) => {
+      let message = '';
+      try {
+        resolveAppDatabaseUrl(env);
+      } catch (err) {
+        message = (err as Error).message;
+      }
+      expect(message).toMatch(/is the database owner.*APP_DB_USER.*APP_DATABASE_URL/);
+      expect(message).not.toMatch(/app-secret|:owner|postgres:\/\//);
+    });
+
+    it('accepts a separate app login', () => {
+      expect(resolveAppDatabaseUrl({ ...prod, APP_DB_PASSWORD: 'x' })).toBe(
+        'postgres://hmis_app_login:x@127.0.0.1:55432/hmis',
+      );
+      // Only the app URL is configured: the owner password is not needed for it.
+      const url = 'postgres://w:x@h:2/d';
+      expect(resolveAppDatabaseUrl({ NODE_ENV: 'production', APP_DATABASE_URL: url })).toBe(url);
+      // `hmis` is only the default owner name; here the owner is `postgres`.
+      expect(
+        resolveAppDatabaseUrl({
+          NODE_ENV: 'production',
+          DATABASE_URL: 'postgres://postgres:x@h:1/d',
+          APP_DB_USER: 'hmis',
+          APP_DB_PASSWORD: 'x',
+        }),
+      ).toBe('postgres://hmis:x@h:1/d');
+    });
+  });
 });

@@ -63,6 +63,8 @@ Notes:
 
 ## Full stack (Docker Compose)
 
+Set `APP_DB_PASSWORD` (12+ characters) in `.env` first: without it web and worker refuse to connect.
+
 ```bash
 docker compose --env-file .env -f infra/docker/docker-compose.yml up -d --build
 docker compose --env-file .env -f infra/docker/docker-compose.yml run --rm worker node dist/migrate.mjs
