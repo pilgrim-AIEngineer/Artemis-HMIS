@@ -61,7 +61,8 @@ jobs:
 
       - run: pnpm e2e
 
-      - if: failure()
+      # Always kept, pass or fail: the HTML report shows a screenshot of every e2e test.
+      - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
