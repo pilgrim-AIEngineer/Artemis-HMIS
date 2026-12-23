@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { createTranslator, IntlErrorCode } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import en from '../messages/en.json';
 import hi from '../messages/hi.json';
@@ -22,6 +23,25 @@ describe('i18n messages', () => {
       });
       expect(empty, name).toEqual([]);
     }
+  });
+
+  /** A message that does not compile can show its key on the screen. Write a literal {} as '{}'. */
+  it.each(Object.entries({ en, hi }))('%s has only valid ICU message syntax', (locale, m) => {
+    const invalid: string[] = [];
+    const t = createTranslator({
+      locale,
+      messages: m,
+      // Values are left out on purpose, so "value not provided" errors are expected here.
+      onError: () => {},
+      getMessageFallback: ({ key, error }) => {
+        if (error.code === IntlErrorCode.INVALID_MESSAGE) invalid.push(`${locale}: ${key}`);
+        return key;
+      },
+    }) as unknown as (key: string, values: object) => string;
+    // The empty values object matters: without it next-intl's production build, which Vitest
+    // loads, returns the text without compiling it.
+    for (const k of keys(m)) t(k, {});
+    expect(invalid).toEqual([]);
   });
 });
 
