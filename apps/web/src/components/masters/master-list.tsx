@@ -4,12 +4,14 @@ import { bpToPercent, type MasterKind } from '@hmis/shared';
 import { Button } from '@hmis/ui/components/button';
 import { Dialog, DialogContent } from '@hmis/ui/components/dialog';
 import { Input } from '@hmis/ui/components/input';
+import { FieldMessage } from '@hmis/ui/components/label';
 import { Checkbox, Select } from '@hmis/ui/components/select';
 import { cn } from '@hmis/ui/lib/utils';
 import { createColumnHelper, useTable, type SortingState } from '@tanstack/react-table';
 import { ArrowDownAZ, ArrowUpAZ, Plus, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useMastersT, type LooseT } from '@/lib/masters-t';
+import { useErrorText } from '@/lib/use-error-text';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { StatusChip } from '@/components/admin/user-list';
 import { cellText, useLookup, useMasterList, useMasterMutation, type Row } from './api';
@@ -27,6 +29,7 @@ const UNDO_MS = 10_000;
 export function MasterList({ kind }: { kind: MasterKind }) {
   const def = MASTER_DEFS[kind];
   const t = useMastersT();
+  const errorText = useErrorText();
   const [search, setSearch] = useState('');
   const deferred = useDeferredValue(search.trim());
   const [includeCancelled, setIncludeCancelled] = useState(false);
@@ -116,11 +119,15 @@ export function MasterList({ kind }: { kind: MasterKind }) {
     }
   };
 
-  const onCancelled = (row: Row) => {
-    setEditing(null);
+  const offerUndo = (row: Row) => {
     setUndo(row);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setUndo(null), UNDO_MS);
+  };
+  const onCancelled = (row: Row) => {
+    setEditing(null);
+    restore.reset();
+    offerUndo(row);
   };
 
   return (
@@ -302,12 +309,21 @@ export function MasterList({ kind }: { kind: MasterKind }) {
           role="status"
           className="fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-lg border-2 bg-card p-3 shadow-lg"
         >
-          <span>{t('removed', { name: cellText(undo[def.titleKey]) })}</span>
+          <div className="max-w-xs">
+            <p>{t('removed', { name: cellText(undo[def.titleKey]) })}</p>
+            {restore.error && <FieldMessage role="alert">{errorText(restore.error)}</FieldMessage>}
+          </div>
           <Button
             variant="outline"
             size="sm"
             disabled={restore.isPending}
-            onClick={() => void restore.mutateAsync({ id: undo.id }).then(() => setUndo(null))}
+            onClick={() =>
+              restore.mutate(
+                { id: undo.id },
+                // On failure the offer stays for another full turn: time to read and press again.
+                { onSuccess: () => setUndo(null), onError: () => offerUndo(undo) },
+              )
+            }
           >
             {t('undo')}
           </Button>

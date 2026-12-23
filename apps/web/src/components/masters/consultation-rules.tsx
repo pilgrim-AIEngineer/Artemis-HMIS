@@ -147,12 +147,13 @@ export function ConsultationRules({ doctorId }: { doctorId: string }) {
                           variant="destructive"
                           size="sm"
                           disabled={removing.reason.trim().length < 3}
-                          onClick={() =>
+                          onClick={() => {
+                            setError(null);
                             void remove
                               .mutateAsync({ id: r.id, reason: removing.reason })
                               .then(() => setRemoving(null))
-                              .catch((e: unknown) => setError(errorText(e)))
-                          }
+                              .catch((e: unknown) => setError(errorText(e)));
+                          }}
                         >
                           {t('confirmCancel')}
                         </Button>

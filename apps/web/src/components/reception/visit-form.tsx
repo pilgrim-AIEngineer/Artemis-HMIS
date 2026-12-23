@@ -112,7 +112,10 @@ export function VisitForm({ patientId }: { patientId: string }) {
   const issue = useMutation(
     trpc.visit.issueToken.mutationOptions({
       onError: (e) => setError({ text: errorText(e), key: '' }),
-      onSuccess: () => void queryClient.invalidateQueries({ queryKey: [['queue']] }),
+      onSuccess: () => {
+        setError(null);
+        void queryClient.invalidateQueries({ queryKey: [['queue']] });
+      },
     }),
   );
 

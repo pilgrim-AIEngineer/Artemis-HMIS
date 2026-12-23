@@ -2,6 +2,7 @@
 
 import { istDateString, type RxPhrasesOverride } from '@hmis/shared';
 import { Button } from '@hmis/ui/components/button';
+import { FieldMessage } from '@hmis/ui/components/label';
 import { PatientHeader, type PatientHeaderFlag } from '@hmis/ui/components/patient-header';
 import { cn } from '@hmis/ui/lib/utils';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -112,7 +113,11 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
     const d = pickDraft(readLocalDraft(encounterId), server, ctx.current?.enteredAt ?? null);
     return d && hasContent(fromDraft(d.payload)) ? d : null;
   });
-  const discard = useMutation(trpc.rx.discardDraft.mutationOptions());
+  const dropOffer = () => {
+    clearLocalDraft(encounterId);
+    setOffer(null);
+  };
+  const discard = useMutation(trpc.rx.discardDraft.mutationOptions({ onSuccess: dropOffer }));
 
   // ---- known services (names for the order chips)
   const [known, setKnown] = useState(() => {
@@ -325,11 +330,9 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
             <Button
               type="button"
               variant="outline"
-              onClick={() => {
-                clearLocalDraft(encounterId);
-                if (ctx.draft) discard.mutate({ encounterId });
-                setOffer(null);
-              }}
+              disabled={discard.isPending}
+              // The server copy goes first: were it to stay, it would be offered again next time.
+              onClick={() => (ctx.draft ? discard.mutate({ encounterId }) : dropOffer())}
             >
               {t('restore.discard')}
             </Button>
@@ -344,6 +347,11 @@ export function RxScreen({ ctx, onReload }: { ctx: Context; onReload: () => void
               {t('restore.restore')}
             </Button>
           </div>
+          {discard.error && (
+            <FieldMessage role="alert" className="w-full">
+              {errorText(discard.error)}
+            </FieldMessage>
+          )}
         </section>
       )}
 
