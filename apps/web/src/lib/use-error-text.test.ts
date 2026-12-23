@@ -26,14 +26,9 @@ function shown(err: unknown, locale: 'en' | 'hi' = 'en'): string {
     text = useErrorText()(err);
     return null;
   };
-  const App = () =>
-    NextIntlClientProvider({
-      locale,
-      messages: locale === 'en' ? en : hi,
-      timeZone: 'Asia/Kolkata',
-      children: createElement(Probe),
-    });
-  renderToStaticMarkup(createElement(App));
+  const children = createElement(Probe);
+  const intl = { locale, messages: { en, hi }[locale], timeZone: 'Asia/Kolkata', children };
+  renderToStaticMarkup(createElement(NextIntlClientProvider, intl));
   return text;
 }
 

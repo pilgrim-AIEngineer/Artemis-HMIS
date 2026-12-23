@@ -37,7 +37,7 @@ const isClientError = (err: unknown): boolean => {
 };
 
 function makeQueryClient() {
-  return new QueryClient({
+  const client = new QueryClient({
     queryCache: new QueryCache({ onError: reportAuthError }),
     mutationCache: new MutationCache({ onError: reportAuthError }),
     defaultOptions: {
@@ -51,6 +51,12 @@ function makeQueryClient() {
       mutations: { networkMode: 'always' },
     },
   });
+  // The session calls do wait for the network and are then sent: a lock or a sign-out made offline
+  // must still reach the server, and nobody is shown as signed out before it has.
+  for (const call of ['heartbeat', 'lock', 'logout']) {
+    client.setMutationDefaults([['auth', call]], { networkMode: 'online' });
+  }
+  return client;
 }
 
 export function TRPCReactProvider({ children }: { children: ReactNode }) {

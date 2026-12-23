@@ -59,12 +59,9 @@ export function SessionProvider({ initial, children }: { initial: MeView; childr
     lastBeat.current = Date.now();
   }, []);
 
-  // Unlike saves, these wait for the network and are then sent: a lock made offline must still lock
-  // the server session, and "switch user" must not clear drafts before the server has signed out.
-  const whenOnline = { networkMode: 'online' } as const;
-  const heartbeat = useMutation(trpc.auth.heartbeat.mutationOptions(whenOnline));
-  const lockMutation = useMutation(trpc.auth.lock.mutationOptions(whenOnline));
-  const logout = useMutation(trpc.auth.logout.mutationOptions(whenOnline));
+  const heartbeat = useMutation(trpc.auth.heartbeat.mutationOptions());
+  const lockMutation = useMutation(trpc.auth.lock.mutationOptions());
+  const logout = useMutation(trpc.auth.logout.mutationOptions());
 
   const lock = useCallback(() => {
     if (lockedRef.current) return;
