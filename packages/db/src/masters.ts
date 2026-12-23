@@ -119,35 +119,36 @@ export interface ResolvedRate {
 }
 
 /**
- * The rate in force on a date: the latest active row not after `on`. For a room-specific
- * question a room-specific rate wins; without one the room-agnostic rate applies. `null` = no
- * rate, so the line cannot be added (docs/12 §1, needs `billing.rate.override`).
+ * The rate in force on a date: the newest active row not after `on`, among the general
+ * (room-agnostic) rows and, when a room is given, that room's own rows. A later general price
+ * change therefore replaces an older room price; on the same start date the room-specific row wins
+ * (docs/40 D-8). `null` = no rate, so the line cannot be added (docs/12 §1, needs
+ * `billing.rate.override`).
  */
 export async function getRate(q: Queryable, r: RateQuery): Promise<ResolvedRate | null> {
-  const base = and(
-    eq(serviceRate.facilityId, r.facilityId),
-    eq(serviceRate.serviceId, r.serviceId),
-    eq(serviceRate.tariffId, r.tariffId),
-    eq(serviceRate.status, 'active'),
-    lte(serviceRate.effectiveFrom, r.on),
-  );
-  const pick = (room: ReturnType<typeof isNull>) =>
-    q
-      .select({
-        id: serviceRate.id,
-        ratePaise: serviceRate.ratePaise,
-        effectiveFrom: serviceRate.effectiveFrom,
-        roomCategoryId: serviceRate.roomCategoryId,
-      })
-      .from(serviceRate)
-      .where(and(base, room))
-      .orderBy(desc(serviceRate.effectiveFrom), desc(serviceRate.id))
-      .limit(1);
-  if (r.roomCategoryId) {
-    const [specific] = await pick(eq(serviceRate.roomCategoryId, r.roomCategoryId));
-    if (specific) return specific;
-  }
-  return (await pick(isNull(serviceRate.roomCategoryId)))[0] ?? null;
+  const general = isNull(serviceRate.roomCategoryId);
+  const [rate] = await q
+    .select({
+      id: serviceRate.id,
+      ratePaise: serviceRate.ratePaise,
+      effectiveFrom: serviceRate.effectiveFrom,
+      roomCategoryId: serviceRate.roomCategoryId,
+    })
+    .from(serviceRate)
+    .where(
+      and(
+        eq(serviceRate.facilityId, r.facilityId),
+        eq(serviceRate.serviceId, r.serviceId),
+        eq(serviceRate.tariffId, r.tariffId),
+        eq(serviceRate.status, 'active'),
+        lte(serviceRate.effectiveFrom, r.on),
+        r.roomCategoryId ? or(general, eq(serviceRate.roomCategoryId, r.roomCategoryId)) : general,
+      ),
+    )
+    // `false` sorts first: the room-specific row before the general one on the same date.
+    .orderBy(desc(serviceRate.effectiveFrom), general, desc(serviceRate.id))
+    .limit(1);
+  return rate ?? null;
 }
 
 /**
