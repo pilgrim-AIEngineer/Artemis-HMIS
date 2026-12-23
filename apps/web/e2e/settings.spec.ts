@@ -69,7 +69,8 @@ test('settings: change, save, see it marked Changed, then back to recommended', 
   const row = page.getByTestId('setting-opd.followUpValidityDays');
   const field = row.getByLabel('Follow-up valid for (days)');
   await expect(field).toHaveValue('7');
-  await expect(row.getByText('Recommended')).toBeVisible();
+  // exact: the "Use recommended" button and "Back to the recommended value." also contain the word.
+  await expect(row.getByText('Recommended', { exact: true })).toBeVisible();
 
   await field.fill('9999');
   await field.press('Enter'); // Enter saves a single-line field; the server refuses 9999
@@ -89,7 +90,7 @@ test('settings: change, save, see it marked Changed, then back to recommended', 
     .getByRole('button', { name: 'Use recommended' })
     .click();
   await expect(
-    page.getByTestId('setting-opd.followUpValidityDays').getByText('Recommended'),
+    page.getByTestId('setting-opd.followUpValidityDays').getByText('Recommended', { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByTestId('setting-opd.followUpValidityDays').getByLabel('Follow-up valid for (days)'),
@@ -164,22 +165,38 @@ test('print header: live preview, saved and used by the real print page', async 
   await expect(page.getByText('Saved.')).toBeVisible();
 
   await page.getByRole('link', { name: 'A4' }).click();
-  const header = page.locator('.print-header');
+  // The live preview above draws the same `.print-header`, so a bare `.print-header` also matches
+  // this page while the link is still loading: wait for the print page itself (its `.print-root`
+  // carries the template key; the preview's does not) and for the old page to be gone.
+  await expect(page).toHaveURL(/\/print\/sample-a4\//);
+  await expect(page.getByTestId('header-preview')).toHaveCount(0);
+  const header = page.locator('.print-root[data-template="sample-a4"] .print-header');
   await expect(header).toContainText('ई२ई अस्पताल');
   await expect(header).toContainText('E2E Hospital');
-  // Hindi line first, English second (docs/05 §6).
+  // Hindi line first, English second (docs/05 §6). Measure once the Devanagari font has loaded,
+  // as print.spec.ts does, so the boxes are the final layout.
   await expect(header.locator('.print-name-hi')).toBeVisible();
   await expect(header.locator('.print-name')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const hi = await header.locator('.print-name-hi').boundingBox();
   const en = await header.locator('.print-name').boundingBox();
+  expect(hi, '.print-name-hi box').not.toBeNull();
+  expect(en, '.print-name box').not.toBeNull();
   expect(hi!.y).toBeLessThan(en!.y);
 
-  // Leave the hospital header as found: the pixel tests in print.spec.ts expect it empty.
+  // Leave the hospital header as found: the pixel tests in print.spec.ts expect it empty. The form
+  // must show the saved values first, or the clean-up could save over a form still loading.
   await page.goto('/admin/print');
+  await expect(page.getByLabel('Hospital name in Hindi')).toHaveValue('ई२ई अस्पताल');
+  await expect(page.getByLabel('Tagline in English')).toHaveValue('Care with dignity');
   await page.getByLabel('Hospital name in Hindi').fill('');
   await page.getByLabel('Tagline in English').fill('');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
+  // "Saved." shows once the server has committed both settings; confirm from a fresh load.
+  await page.reload();
+  await expect(page.getByLabel('Hospital name in Hindi')).toHaveValue('');
+  await expect(page.getByLabel('Tagline in English')).toHaveValue('');
 });
 
 test('hospital colour: applied to the screens, derived text colour, neutral again', async ({
