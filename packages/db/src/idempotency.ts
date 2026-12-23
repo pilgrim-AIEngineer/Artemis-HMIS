@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
+import superjson, { type SuperJSONResult } from 'superjson';
 import { uuidv7 } from 'uuidv7';
 import { z } from 'zod';
 import { idempotency } from '../schema';
@@ -45,11 +46,37 @@ export interface IdempotentCall {
   payload: unknown;
 }
 
+/** Marks a stored result that is superjson output, not the plain result itself. */
+const ENVELOPE = '$superjson';
+
+function isEnvelope(v: unknown): v is { [ENVELOPE]: SuperJSONResult } {
+  return typeof v === 'object' && v !== null && ENVELOPE in v;
+}
+
 /**
- * docs/02 §7, AGENTS.md rule 9. Call inside `withTx`. First call runs `fn` and stores its JSON
- * result; a replay (same facility, procedure, key and payload hash) returns the stored result
- * without running `fn`; the same key with a different payload throws `IdempotencyConflictError`.
- * A per-key advisory lock serialises concurrent duplicate submits.
+ * Results the jsonb column returns unchanged are stored as they are. Only the rest is wrapped:
+ * typed values (bigint paise, Date, undefined), null (the column is NOT NULL), a bare string
+ * (drizzle parses it again on read) and a result that itself carries the marker.
+ */
+function encodeResult(result: unknown): unknown {
+  const encoded = superjson.serialize(result);
+  const wrap =
+    encoded.meta?.values !== undefined ||
+    encoded.json === null ||
+    typeof encoded.json === 'string' ||
+    isEnvelope(result);
+  return wrap ? { [ENVELOPE]: encoded } : result;
+}
+
+function decodeResult(stored: unknown): unknown {
+  return isEnvelope(stored) ? superjson.deserialize(stored[ENVELOPE]) : stored;
+}
+
+/**
+ * docs/02 §7, AGENTS.md rule 9. Call inside `withTx`. First call runs `fn` and stores its result
+ * (bigint and Date included); a replay (same facility, procedure, key and payload hash) returns
+ * the stored result without running `fn`; the same key with a different payload throws
+ * `IdempotencyConflictError`. A per-key advisory lock serialises concurrent duplicate submits.
  */
 export async function runIdempotent<T>(
   tx: Tx,
@@ -73,7 +100,7 @@ export async function runIdempotent<T>(
     );
   if (existing) {
     if (existing.requestHash !== requestHash) throw new IdempotencyConflictError();
-    return existing.result as T;
+    return decodeResult(existing.result) as T;
   }
   const result = await fn();
   await tx.insert(idempotency).values({
@@ -83,7 +110,7 @@ export async function runIdempotent<T>(
     procedure: call.procedure,
     key,
     requestHash,
-    result: result ?? null,
+    result: encodeResult(result),
   });
   return result;
 }

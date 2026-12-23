@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { accessLog, appUser, auditLog, session, setting } from '../schema';
+import { accessLog, appUser, auditLog, idempotency, session, setting } from '../schema';
 import {
   seedFacility,
   setupPlatformDb,
@@ -10,7 +10,7 @@ import {
 } from '../testing/platform';
 import { ensureAppLoginRole } from './app-role';
 import { createDb, type Db } from './client';
-import { IdempotencyConflictError, runIdempotent } from './idempotency';
+import { hashRequest, IdempotencyConflictError, runIdempotent } from './idempotency';
 import { withTx } from './tx';
 
 let t: PlatformTestDb;
@@ -449,5 +449,77 @@ describe('idempotency (AGENTS.md rule 9, docs/02 §7)', () => {
     );
     expect(calls).toBe(1);
     expect(new Set(rs.map((r) => JSON.stringify(r))).size).toBe(1);
+  });
+
+  const at = new Date('2026-04-01T04:30:00.123Z');
+  const sharedDate = new Date('2026-04-02T04:30:00.000Z');
+  it.each<[string, unknown]>([
+    ['bigint paise and a Date', { amountPaise: 50000n, paidAt: at }],
+    [
+      'nested bigint and Date values, above 2^53',
+      {
+        receiptNo: 'RC-1',
+        lines: [
+          { netPaise: 9_007_199_254_740_993n, at },
+          { netPaise: -1n, at: null },
+        ],
+        deposit: { balancePaise: 0n, history: [at, [2n ** 62n]] },
+      },
+    ],
+    ['the same Date used twice', { openedAt: sharedDate, days: [{ closedAt: sharedDate }] }],
+    ['an undefined field', { billId: 'x', receiptId: undefined }],
+    ['a bare bigint', 50000n],
+    ['a bare Date', at],
+    ['text that looks like a number', '50000'],
+    ['null', null],
+    ['undefined', undefined],
+    ['a result that looks like the stored envelope', { $superjson: { json: '1' } }],
+  ])('replays %s unchanged', async (_name, result) => {
+    const key = uuidv7();
+    let calls = 0;
+    const exec = () => {
+      calls++;
+      return Promise.resolve(result);
+    };
+    const first = await run(f.facilityId, 'deposit.create', key, { amount: 1 }, exec);
+    const replay = await run(f.facilityId, 'deposit.create', key, { amount: 1 }, exec);
+    expect(first).toStrictEqual(result);
+    expect(replay).toStrictEqual(result);
+    expect(calls).toBe(1);
+  });
+
+  it('still stores ordinary results as plain JSON', async () => {
+    const key = uuidv7();
+    const line = { id: 'l1', netPaise: '50000' };
+    const result = { billId: 'x', lines: [line], changed: line };
+    await run(f.facilityId, 'bill.create', key, {}, () => Promise.resolve(result));
+    const [row] = await t.owner
+      .select({ result: idempotency.result })
+      .from(idempotency)
+      .where(eq(idempotency.key, key));
+    expect(row?.result).toStrictEqual(result);
+  });
+
+  it.each<[string, unknown]>([
+    ['an ordinary result', { billId: 'x', netPaise: '50000' }],
+    [
+      'a result with json and meta fields',
+      { json: { at: 'x' }, meta: { values: { at: ['Date'] } } },
+    ],
+  ])('replays a row stored before results were encoded: %s', async (_name, stored) => {
+    const key = uuidv7();
+    await t.owner.insert(idempotency).values({
+      id: uuidv7(),
+      facilityId: f.facilityId,
+      userId: f.userId,
+      procedure: 'bill.create',
+      key,
+      requestHash: hashRequest({ amount: 1 }),
+      result: stored,
+    });
+    const replay = await run(f.facilityId, 'bill.create', key, { amount: 1 }, () =>
+      Promise.reject(new Error('must not run again')),
+    );
+    expect(replay).toStrictEqual(stored);
   });
 });

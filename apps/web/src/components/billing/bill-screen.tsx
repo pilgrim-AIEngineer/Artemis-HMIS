@@ -78,7 +78,10 @@ export function BillScreen({ billId }: { billId: string }) {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: trpc.billing.pathKey() });
+  const refresh = () => {
+    setError(null); // every way here is a change that went through: an older failure is over
+    return queryClient.invalidateQueries({ queryKey: trpc.billing.pathKey() });
+  };
   const remove = useMutation(
     trpc.billing.removeLine.mutationOptions({
       onSuccess: () => {

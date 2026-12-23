@@ -1102,6 +1102,7 @@
   },
   "errors": {
     "internal": "Something went wrong. Please try again.",
+    "offline": "Cannot reach the server. Check the network, then try again.",
     "notFound": "Not found. It may have been changed by someone else; please reload.",
     "auth": {
       "required": "Please sign in.",
