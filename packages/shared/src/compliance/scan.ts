@@ -37,10 +37,10 @@ export const STRICT_SCOPE_GLOBS = [
   '**/*.prompt.*',
 ] as const;
 
-/** i18n message files (scanned key by key; see `I18N_STRICT_NAMESPACE`). */
+/** i18n message files (scanned key by key; see `keyScopeFor`). */
 export const I18N_GLOBS = ['**/messages/*.json', '**/locales/**/*.json', '**/i18n/**/*.json'];
 
-/** i18n keys with a segment matching this are USG / Form F scope and get every term. */
+/** i18n keys with a segment matching this are USG / Form F / AI scope: strict, even for a born baby. */
 export const I18N_STRICT_NAMESPACE = /^(usg|form_?f|pcpndt|ai)/i;
 
 /**
@@ -85,11 +85,11 @@ export const STRICT_DIR_GLOBS = [
   '**/*.sql',
 ] as const;
 
-/** D-5(b): any path segment starting with one of these is strict. */
+/** D-5(b): any file path or i18n key path segment starting with one of these is strict. */
 export const STRICT_SEGMENT =
   /^(anc|antenatal|pregnan|obstet|usg|ultrasound|sonograph|scan|form[-_]?f|mtp|labour)/i;
 
-/** D-5(c): born-baby paths stay on the `always` tier (never overrides prompts). */
+/** D-5(c): born-baby paths stay on the `always` tier (never overrides prompts or USG keys). */
 export const BORN_BABY_SEGMENT = /^(newborn|birth|death|vaccin|paed|pediatric)/i;
 
 const strictMatcher = picomatch([...STRICT_SCOPE_GLOBS], { dot: true, nocase: true });
@@ -103,6 +103,13 @@ export function scopeFor(relPath: string): ForbiddenTier {
   return strictDirMatcher(relPath) || segments.some((s) => STRICT_SEGMENT.test(s))
     ? 'strict'
     : 'always';
+}
+
+/** Tier of one i18n key path; same order as `scopeFor`. */
+function keyScopeFor(segments: readonly string[]): ForbiddenTier {
+  if (segments.some((s) => I18N_STRICT_NAMESPACE.test(s))) return 'strict';
+  if (segments.some((s) => BORN_BABY_SEGMENT.test(s))) return 'always';
+  return segments.some((s) => STRICT_SEGMENT.test(s)) ? 'strict' : 'always';
 }
 
 export function listFiles(root: string, roots: readonly string[] = SCAN_ROOTS): string[] {
@@ -169,10 +176,7 @@ function scanI18n(file: string, text: string, fileScope: ForbiddenTier): ScanFin
   const findings: ScanFinding[] = [];
   for (const [keyPath, value] of walkJson(json)) {
     const segments = keyPath.replaceAll('[]', '').split('.');
-    const scope: ForbiddenTier =
-      fileScope === 'strict' || segments.some((s) => I18N_STRICT_NAMESPACE.test(s))
-        ? 'strict'
-        : 'always';
+    const scope = fileScope === 'strict' ? 'strict' : keyScopeFor(segments);
     const subject = value ?? segments[segments.length - 1] ?? '';
     for (const hit of findForbiddenTerms(subject, { tier: scope })) {
       if (hit.tier === 'strict' && isAllowedKeyPath(keyPath)) continue;
