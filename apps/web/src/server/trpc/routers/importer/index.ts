@@ -18,7 +18,9 @@ import {
   IMPORT_ROW_STATUSES,
   IMPORT_TARGETS,
   importOptionsSchema,
+  istToday,
   MAX_IMPORT_BYTES,
+  toIsoDate,
   uuidSchema,
 } from '@hmis/shared';
 import { z } from 'zod';
@@ -48,9 +50,10 @@ const batchId = z.object({ batchId: uuidSchema });
 
 export const importerRouter = router({
   /** The empty Excel template of a kind, as base64 (generated from the same spec as the committed files). */
-  template: run.input(z.object({ kind: z.enum(IMPORT_KINDS) })).query(async ({ input }) => {
+  template: run.input(z.object({ kind: z.enum(IMPORT_KINDS) })).query(async ({ ctx, input }) => {
     const spec = TEMPLATES.find((t) => t.file === TEMPLATE_FILE[input.kind])!;
-    const wb = buildWorkbook(spec);
+    // Rates may not start in the past (docs/40 D-7), so the example date is always today.
+    const wb = buildWorkbook(spec, { effective_from: toIsoDate(istToday(ctx.now())) });
     const bytes = Buffer.from(await wb.xlsx.writeBuffer());
     return { fileName: spec.file, base64: bytes.toString('base64') };
   }),

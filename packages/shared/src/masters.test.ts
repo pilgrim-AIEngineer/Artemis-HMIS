@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FORBIDDEN_TERMS } from './compliance/forbidden-terms';
 import {
   cancelMasterSchema,
   consultationRuleInputSchema,
@@ -50,6 +51,16 @@ describe('master input schemas', () => {
     expect(serviceRateInputSchema.parse({ ...base, ratePaise: '50000' }).ratePaise).toBe(50000n);
     expect(serviceRateInputSchema.safeParse({ ...base, ratePaise: 500.5 }).success).toBe(false);
     expect(serviceRateInputSchema.safeParse({ ...base, ratePaise: -1 }).success).toBe(false);
+  });
+
+  it('takes an optional reason for a rate correction: 3 letters or more, guarded', () => {
+    const base = { serviceId: uuid, tariffId: uuid, effectiveFrom: '2026-10-26', ratePaise: '1' };
+    const parse = (reason?: string) => serviceRateInputSchema.safeParse({ ...base, reason });
+    expect(parse().data?.reason).toBeNull();
+    expect(parse(' typo ').data?.reason).toBe('typo');
+    expect(parse(' ab ').error?.issues[0]?.message).toBe('validation.reason');
+    const banned = FORBIDDEN_TERMS.find((x) => x.tier === 'always')!.examples[0]!;
+    expect(parse(`typo ${banned}`).error?.issues[0]?.message).toBe('validation.forbiddenTerm');
   });
 
   it('orders tariff dates', () => {

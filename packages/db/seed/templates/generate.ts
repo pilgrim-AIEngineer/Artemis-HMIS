@@ -10,7 +10,11 @@ import { TEMPLATES, type TemplateSpec } from './spec';
 const FIXED_DATE = new Date('2026-10-26T00:00:00Z');
 export const TEMPLATE_DIR = path.dirname(fileURLToPath(import.meta.url));
 
-export function buildWorkbook(spec: TemplateSpec): ExcelJS.Workbook {
+/** `examples` replaces the example of a column by key, for one that depends on the day. */
+export function buildWorkbook(
+  spec: TemplateSpec,
+  examples: Record<string, string> = {},
+): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'HMIS';
   wb.created = FIXED_DATE;
@@ -45,7 +49,7 @@ export function buildWorkbook(spec: TemplateSpec): ExcelJS.Workbook {
       required: col.required ? 'yes' : 'no',
       help: col.help,
       allowed: col.allowed?.join(', ') ?? '',
-      example: col.example,
+      example: examples[col.key] ?? col.example,
     });
   }
   info.addRow({});

@@ -97,7 +97,12 @@ export const TEMPLATES: readonly TemplateSpec[] = [
       c('tariff_name', true, 'Tariff the rate belongs to', 'Standard (Cash)'),
       c('room_category', false, 'Only for IPD rates that depend on the room', ''),
       c('rate_inr', true, 'Rate in rupees, up to 2 decimals', '500.00'),
-      c('effective_from', true, 'First day the rate applies, YYYY-MM-DD', '2026-04-01'),
+      c(
+        'effective_from',
+        true,
+        'First day the rate applies, YYYY-MM-DD: today or later. To change a rate already entered for a date, use the Rates screen',
+        '2027-04-01',
+      ),
     ],
   },
   {

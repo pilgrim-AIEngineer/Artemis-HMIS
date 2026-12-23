@@ -21,6 +21,8 @@ export interface SetRateInput {
   ratePaise: bigint;
   /** `YYYY-MM-DD`, the first day the rate applies. */
   effectiveFrom: string;
+  /** The user's reason; required when this date already has a different rate (docs/40 D-7). */
+  reason?: string | null;
 }
 
 export type SetRateResult =
@@ -33,11 +35,21 @@ export class MasterRefError extends Error {
   }
 }
 
+/** The date already has a different rate, and no reason for correcting it was given. */
+export class RateReasonRequiredError extends Error {
+  constructor() {
+    super('a correction of an existing rate needs a reason');
+    this.name = 'RateReasonRequiredError';
+  }
+}
+
 /**
  * Sets the price of a service in a tariff from a date. A price change is a new row (old bills keep
  * their snapshot, docs/12 §1). Re-entering the same date replaces that day's row: the old row is
- * cancelled with a reason, never overwritten or deleted (AGENTS.md rule 4). Identical re-entry is
- * a no-op. Throws `MasterRefError` when the service or tariff is missing or cancelled.
+ * cancelled with the user's reason, never overwritten or deleted (AGENTS.md rule 4); without one it
+ * throws `RateReasonRequiredError`. Identical re-entry is a no-op. Throws `MasterRefError` when the
+ * service or tariff is missing or cancelled. Past dates are refused by the callers that take a
+ * user's input (docs/40 D-7), not here: seeds set opening rates.
  */
 export async function setServiceRate(tx: Tx, input: SetRateInput): Promise<SetRateResult> {
   const room = input.roomCategoryId ?? null;
@@ -79,11 +91,12 @@ export async function setServiceRate(tx: Tx, input: SetRateInput): Promise<SetRa
     .for('update');
   if (existing?.ratePaise === input.ratePaise) return { changed: false, id: existing.id };
   if (existing) {
+    if (!input.reason) throw new RateReasonRequiredError();
     await tx
       .update(serviceRate)
       .set({
         status: 'cancelled',
-        cancelReason: 'Replaced by a corrected rate for the same date',
+        cancelReason: input.reason,
         cancelledAt: sql`now()`,
         cancelledBy: currentAppUserId,
       })

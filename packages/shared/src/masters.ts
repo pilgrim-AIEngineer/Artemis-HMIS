@@ -295,6 +295,8 @@ export const serviceRateInputSchema = z.object({
   roomCategoryId: optUuid,
   ratePaise: nonNegativePaiseSchema,
   effectiveFrom: isoDateSchema,
+  /** Why the rate already entered for this date is wrong; only a correction needs it (D-7). */
+  reason: optText(200).refine((v) => v === null || v.length >= 3, 'validation.reason'),
 });
 
 const drugFields = {
