@@ -45,6 +45,7 @@ export const OPS_ALERT_CODES = [
   'backup.cloud_lag',
   'disk.low',
   'queue.backlog',
+  'whatsapp.refused',
 ] as const;
 export type OpsAlertCode = (typeof OPS_ALERT_CODES)[number];
 

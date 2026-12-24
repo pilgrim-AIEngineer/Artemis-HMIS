@@ -1,13 +1,18 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { enqueueMessage, setTemplatesApproved, writeSetting, type EnqueueInput } from '@hmis/db';
-import { messageOutbox, patientConsent } from '@hmis/db/schema';
+import { document, messageOutbox, patientConsent } from '@hmis/db/schema';
 import { IST, setupOpdFixture, type OpdFixture } from '@hmis/db/testing/opd';
 import { createLogger } from '@hmis/shared/logger';
 import { eq } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { FakeProvider } from '../messaging/fake';
+import { MetaCloudProvider } from '../messaging/meta';
+import { alertSinksFromEnv } from '../ops/alerts';
 import { JOBS } from './index';
-import { OUTBOX_WHATSAPP_QUEUE, processOutbox } from './outbox-whatsapp';
+import { createRefusalAlerter, OUTBOX_WHATSAPP_QUEUE, processOutbox } from './outbox-whatsapp';
 import { REMINDER_DAILY_QUEUE } from './reminder-daily';
 
 let fx: OpdFixture;
@@ -246,5 +251,237 @@ describe('worker outbox.whatsapp (MSG-01)', () => {
     });
     expect(r.sent).toBe(0);
     expect(await row(m.id)).toMatchObject({ status: 'queued', attempts: 0 });
+  });
+});
+
+describe('worker outbox.whatsapp when Meta refuses the login or the account', () => {
+  // A day later, so that nothing left over from the tests above is in the batch.
+  const T = new Date(NOW.getTime() + hours(24));
+  const at = (min: number) => new Date(T.getTime() + minutes(min));
+
+  /** The real Meta adapter against a local stub; `answer` gets the call number (0 = first). */
+  function metaStub(answer: (n: number, url: string) => { status: number; body: unknown }) {
+    const stub = { calls: 0, answer };
+    const provider = new MetaCloudProvider({
+      phoneNumberId: '1',
+      accessToken: 'stub-token',
+      fetch: ((url: string) => {
+        const { status, body } = stub.answer(stub.calls, url);
+        stub.calls += 1;
+        return Promise.resolve(new Response(JSON.stringify(body), { status }));
+      }) as typeof fetch,
+    });
+    return { stub, provider };
+  }
+  const ok = (n: number) => ({ status: 200, body: { messages: [{ id: `wamid.${n}` }] } });
+  const refusal = (status: number, code?: number, subcode?: number) => () => ({
+    status,
+    body: { error: { code, error_subcode: subcode, message: 'secret text about 919876500000' } },
+  });
+  const drainMeta = (provider: MetaCloudProvider, when: Date, filesDir = '/nonexistent') =>
+    processOutbox({
+      db: fx.t.app,
+      filesDir,
+      logger,
+      providerFor: () => provider,
+      now: () => when,
+    });
+  const queuedMany = async (n: number, over: Partial<EnqueueInput> = {}) => {
+    const ids: string[] = [];
+    for (let i = 0; i < n; i += 1) ids.push((await queued(over)).id);
+    return ids;
+  };
+
+  beforeAll(async () => {
+    await fx.run((tx) => setTemplatesApproved(tx, fx.f.facilityId, true));
+    await drain(new FakeProvider(), T);
+  });
+
+  it('keeps every message queued after one call, and sends them all once the login works', async () => {
+    const ids = await queuedMany(4);
+    // One of them already had a real failed attempt before the login expired.
+    const before = await queued();
+    await drain(new FakeProvider().failNext(5), T);
+    const earlier = await row(before.id);
+    expect(earlier).toMatchObject({ status: 'queued', attempts: 1 });
+    const fresh = await queuedMany(2);
+
+    const { stub, provider } = metaStub(refusal(401, 190));
+    const r = await drainMeta(provider, at(1));
+    expect(stub.calls).toBe(1);
+    expect(r).toMatchObject({ sent: 0, failed: 0, retried: 0, deferred: 7 });
+    for (const id of [...ids, before.id]) {
+      expect(await row(id)).toMatchObject({
+        status: 'queued',
+        attempts: 1,
+        firstAttemptAt: T,
+        sendAfter: at(16),
+        lastError: 'meta:401:190',
+      });
+    }
+    for (const id of fresh) {
+      expect(await row(id)).toMatchObject({
+        status: 'queued',
+        attempts: 0,
+        firstAttemptAt: null,
+        sendAfter: at(16),
+        lastError: 'meta:401:190',
+      });
+    }
+
+    stub.answer = ok;
+    await drainMeta(provider, at(15));
+    expect(stub.calls).toBe(1);
+    const again = await drainMeta(provider, at(16));
+    expect(again).toMatchObject({ sent: 7, failed: 0 });
+    for (const id of [...ids, before.id, ...fresh]) expect((await row(id)).status).toBe('sent');
+  });
+
+  it('puts back only the rest of the batch when the login dies halfway', async () => {
+    await queuedMany(4);
+    const { stub, provider } = metaStub((n) => (n < 2 ? ok(n) : refusal(401, 190)()));
+    const r = await drainMeta(provider, T);
+    expect(stub.calls).toBe(3);
+    expect(r).toMatchObject({ sent: 2, deferred: 2, failed: 0, retried: 0 });
+    await drain(new FakeProvider(), at(15));
+  });
+
+  it('a fault of one message fails only that message', async () => {
+    const ids = await queuedMany(4);
+    const answers = [refusal(400, 131026), ok, refusal(400, 100), ok];
+    const { stub, provider } = metaStub((n) => answers[n]!(n));
+    const r = await drainMeta(provider, T);
+    expect(stub.calls).toBe(4);
+    expect(r).toMatchObject({ sent: 2, failed: 2, deferred: 0 });
+    const rows = await Promise.all(ids.map(row));
+    expect(rows.map((x) => x.status).sort()).toEqual(['failed', 'failed', 'sent', 'sent']);
+  });
+
+  it('still counts attempts and backs off on a rate limit or a server error', async () => {
+    const ids = await queuedMany(2);
+    const { stub, provider } = metaStub((n) => refusal(n === 0 ? 429 : 503)());
+    const r = await drainMeta(provider, T);
+    expect(stub.calls).toBe(2);
+    expect(r).toMatchObject({ retried: 2, deferred: 0, failed: 0 });
+    for (const id of ids)
+      expect(await row(id)).toMatchObject({ status: 'queued', attempts: 1, sendAfter: at(1) });
+    await drain(new FakeProvider(), at(1));
+  });
+
+  it('stops the batch when only the attachment is refused; the text stays sent', async () => {
+    const filesDir = await mkdtemp(path.join(tmpdir(), 'outbox-'));
+    try {
+      await writeFile(path.join(filesDir, 'receipt.pdf'), '%PDF');
+      const documentId = uuidv7();
+      await fx.t.owner.insert(document).values({
+        id: documentId,
+        facilityId: fx.f.facilityId,
+        kind: 'report_pdf',
+        entity: 'receipt',
+        entityId: uuidv7(),
+        filePath: 'receipt.pdf',
+        mime: 'application/pdf',
+        sizeBytes: 4,
+        sha256: 'd'.repeat(64),
+      });
+      const ids = await queuedMany(2, { documentId });
+      const { stub, provider } = metaStub((n, url) =>
+        url.endsWith('/media') ? refusal(401, 190)() : ok(n),
+      );
+      const r = await drainMeta(provider, T, filesDir);
+      expect(stub.calls).toBe(2);
+      expect(r).toMatchObject({ sent: 1, deferred: 1, failed: 0 });
+      expect(r.account).toEqual({ [fx.f.facilityId]: 'meta:401:190' });
+      const statuses = (await Promise.all(ids.map(row))).map((x) => x.status);
+      expect(statuses.sort()).toEqual(['queued', 'sent']);
+      await drain(new FakeProvider(), at(15));
+    } finally {
+      await rm(filesDir, { recursive: true, force: true });
+    }
+  });
+
+  it('alerts once per repeat interval, closes on a sent message, and leaks nothing', async () => {
+    const posted: string[] = [];
+    const alertRefusal = createRefusalAlerter(
+      alertSinksFromEnv({
+        OPS_ALERT_WEBHOOK_URL: 'https://hooks.example/x',
+        OPS_ALERT_REPEAT_HOURS: '2',
+      }),
+    );
+    const logged = [vi.spyOn(logger, 'info'), vi.spyOn(logger, 'warn')];
+    const { stub, provider } = metaStub(refusal(401, 190));
+    const tick = async (min: number) => {
+      const run = await drainMeta(provider, at(min));
+      await alertRefusal(run, {
+        logger,
+        now: at(min),
+        fetchImpl: ((_url: string, init: RequestInit) => {
+          posted.push(init.body as string);
+          return Promise.resolve(new Response('ok'));
+        }) as typeof fetch,
+      });
+    };
+
+    await queuedMany(2);
+    // Two hours of the every-minute job: most runs have nothing due, none may re-open the alert.
+    for (let min = 0; min < 120; min += 1) await tick(min);
+    expect(stub.calls).toBe(8);
+    expect(posted).toHaveLength(1);
+    await tick(120);
+    expect(posted).toHaveLength(2);
+
+    const { alerts, text } = JSON.parse(posted[0]!) as {
+      alerts: { code: string; message: string }[];
+      text: string;
+    };
+    expect(alerts.map((a) => a.code)).toEqual(['whatsapp.refused']);
+    expect(text).toMatch(/login or account needs attention \(error meta:401:190\)/);
+    const everything = JSON.stringify([posted, logged.map((l) => l.mock.calls)]);
+    for (const secret of ['stub-token', '9876500000', 'secret text', '₹500'])
+      expect(everything).not.toContain(secret);
+
+    // Messages go out again, then the login dies once more: that is a new problem, told at once.
+    stub.answer = ok;
+    await tick(135);
+    await queuedMany(1, { sendAfter: at(136) });
+    stub.answer = refusal(403);
+    await tick(136);
+    expect(posted).toHaveLength(3);
+    expect(posted[2]).toContain('meta:403');
+    await drain(new FakeProvider(), at(200));
+  });
+
+  it('the scheduled job sends the alert to the configured webhook', async () => {
+    vi.stubEnv('WHATSAPP_PHONE_NUMBER_ID', '1');
+    vi.stubEnv('WHATSAPP_ACCESS_TOKEN', 'stub-token');
+    vi.stubEnv('OPS_ALERT_WEBHOOK_URL', 'https://hooks.example/x');
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', (url: string) => {
+      urls.push(url);
+      return Promise.resolve(
+        url.startsWith('https://hooks.example')
+          ? new Response('ok')
+          : new Response(JSON.stringify({ error: { code: 190 } }), { status: 401 }),
+      );
+    });
+    try {
+      await fx.run((tx) => writeSetting(tx, fx.f.facilityId, 'whatsapp.provider', 'meta'));
+      // The job uses the real clock, and reads the alert sinks when its module loads.
+      const m = await queued({ sendAfter: new Date(Date.now() - minutes(1)) });
+      vi.resetModules();
+      const { outboxWhatsappJob } = await import('./outbox-whatsapp');
+      await outboxWhatsappJob.handle(
+        {},
+        { db: fx.t.app, filesDir: '/nonexistent', logger, jobId: 'j1' },
+      );
+      expect(urls).toEqual([
+        'https://graph.facebook.com/v21.0/1/messages',
+        'https://hooks.example/x',
+      ]);
+      expect(await row(m.id)).toMatchObject({ status: 'queued', attempts: 0 });
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
   });
 });

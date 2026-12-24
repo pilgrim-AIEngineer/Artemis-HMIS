@@ -10,6 +10,11 @@ export class MessagingError extends Error {
     message: string,
     /** Temporary (network, 5xx, rate limit): the sender retries. Permanent ones fail at once. */
     readonly retryable: boolean,
+    /**
+     * The provider refuses our login or account, not this message: every other message would get
+     * the same answer, so the sender keeps them all queued and alerts the vendor.
+     */
+    readonly accountLevel = false,
   ) {
     super(message);
     this.name = 'MessagingError';
