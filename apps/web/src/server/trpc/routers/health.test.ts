@@ -2,7 +2,7 @@ import { createDb, type Db } from '@hmis/db';
 import { createTestDatabase } from '@hmis/db/testing';
 import { healthStatusSchema } from '@hmis/shared';
 import { TRPCError } from '@trpc/server';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { testContext } from '../../../../test/context';
 import { formatError } from '../init';
 import { createCaller } from '../root';
@@ -41,7 +41,8 @@ describe('health.check', () => {
     }
   });
 
-  it('reports degraded when the database is not configured', async () => {
+  it('reports degraded when the database is not configured, and logs why', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const res = await createCaller(
       testContext({
         db: () => {
@@ -50,6 +51,10 @@ describe('health.check', () => {
       }),
     ).health.check();
     expect(res.status).toBe('degraded');
+    expect(log.mock.calls).toEqual([['[db] Database not configured']]);
+    // The reason is for the server log only, never for the (public) response.
+    expect(JSON.stringify(res)).not.toContain('not configured');
+    log.mockRestore();
   });
 });
 
