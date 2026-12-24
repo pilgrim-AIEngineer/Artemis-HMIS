@@ -497,7 +497,9 @@ function RateForm({
                   {h.status === 'cancelled' ? t('rates.replaced') : formatDateTime(h.createdAt)}
                 </span>
                 {h.cancelReason && (
-                  <span className="basis-full text-sm break-words">{h.cancelReason}</span>
+                  <span className="min-w-0 basis-full text-sm [overflow-wrap:anywhere]">
+                    {h.cancelReason}
+                  </span>
                 )}
               </li>
             ))}
