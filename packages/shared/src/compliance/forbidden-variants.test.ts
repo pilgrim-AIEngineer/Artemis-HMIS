@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findForbiddenTerms } from './forbidden-terms';
+import { FORBIDDEN_TERMS, findForbiddenTerms } from './forbidden-terms';
+import { saveAncVisitSchema } from '../anc';
 
 // Terms are assembled from fragments so this file stays clean for `pnpm check:forbidden`.
 const FE = 'fe';
@@ -60,5 +61,75 @@ describe('forbidden-term variants (issue #13)', () => {
     'unborn',
   ])('does not flag %j', (s) => {
     expect(findForbiddenTerms(s, { tier: 'strict' })).toEqual([]);
+  });
+});
+
+describe('sentence, Hindi and plural phrasings (issue #73, D-13)', () => {
+  // The phrases live in the terms' own examples, so this file never spells one out.
+  const examples = (tier: 'always' | 'strict') =>
+    FORBIDDEN_TERMS.filter((t) => t.id >= 'pn24' && t.tier === tier).flatMap((t) => t.examples);
+  const example = (id: string) => FORBIDDEN_TERMS.find((t) => t.id === id)!.examples[0]!;
+  const ancVisit = (remarks: string) =>
+    saveAncVisitSchema.safeParse({
+      pregnancyId: '01890000-0000-7000-8000-000000000001',
+      visitDate: '2026-10-26',
+      remarks,
+    });
+
+  it.each(examples('always'))('flags %j in general free text too', (s) => {
+    expect(findForbiddenTerms(s, { tier: 'always' })).not.toEqual([]);
+    expect(findForbiddenTerms(s.toUpperCase(), { tier: 'always' })).not.toEqual([]);
+  });
+
+  it.each(examples('strict'))('leaves %j to the strict tier: it can describe a born baby', (s) => {
+    expect(findForbiddenTerms(s, { tier: 'always' })).toEqual([]);
+  });
+
+  it.each([...examples('always'), ...examples('strict')])('ANC remarks refuse %j', (s) => {
+    const r = ancVisit(`Seen today, ${s}`);
+    expect(r.error?.issues.map((i) => i.message)).toEqual(['validation.forbiddenTerm']);
+  });
+
+  it.each([
+    'baby movements good',
+    'fetal heart 140',
+    'beta-hCG positive',
+    'Beta HCG positive, fetal heart is regular',
+    'fetus is beta thalassemia carrier',
+    'Baby is breech. Review in 2 weeks.',
+    'reason for the visit: baby is less active this season',
+    'external genitalia normal',
+    'mother has genital herpes, fetal monitoring advised',
+    'congenital anomaly of the fetus ruled out',
+    'twin pregnancy, both fetal hearts seen',
+    'it is advised to rest',
+    'Ladakh',
+    'गर्भ में बच्चा ठीक है',
+    'गर्भवती महिला को आराम की सलाह',
+    'लड़ाई',
+  ])('ANC remarks still accept %j', (s) => {
+    expect(ancVisit(s).data?.remarks).toBe(s);
+  });
+
+  it.each([
+    // The words belong to two different sentences.
+    'Baby is well. Girl attendant present',
+    'गर्भ ठीक है। कन्या विद्यालय',
+    'Examined external genitalia. Fetal heart 140',
+    // Somebody else, not the baby.
+    'baby is in female ward',
+    'fetus is well, male partner tested',
+    'baby movements good, patient is female',
+  ])('does not join %j into one phrase', (s) => {
+    expect(findForbiddenTerms(s)).toEqual([]);
+    expect(findForbiddenTerms(s.replace('. ', '\n'))).toEqual([]);
+  });
+
+  it('keeps notes about a born baby usable in general free text', () => {
+    const born = example('pn33');
+    for (const s of [`${born} is healthy`, `${born} of Sunita`, `${born} ko bukhar hai`]) {
+      expect(findForbiddenTerms(s, { tier: 'always' }), s).toEqual([]);
+      expect(findForbiddenTerms(s, { tier: 'strict' }), s).not.toEqual([]);
+    }
   });
 });
