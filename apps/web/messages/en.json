@@ -345,7 +345,7 @@
           },
           "followUpRulesByDoctor": {
             "label": "Follow-up rules per doctor",
-            "hint": "Advanced. Different validity days and free visits for a particular doctor, as JSON keyed by doctor id. Empty {} = same rule for everyone."
+            "hint": "Advanced. Different validity days and free visits for a particular doctor, as JSON keyed by doctor id. Empty '{}' = same rule for everyone."
           },
           "sheetPrintAt": {
             "label": "Print the OPD sheet at",

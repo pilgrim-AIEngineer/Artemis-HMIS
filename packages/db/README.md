@@ -12,11 +12,12 @@ audit and number-series helpers (`src/`). Rules: `AGENTS.md` §3, `docs/02`, `do
 | `APP_DB_USER` (default `hmis_app_login`) | LOGIN, member of `hmis_app` | `apps/web` business queries                         | Inherits `hmis_app`                                                                                                                                                            |
 
 `pnpm db:migrate` creates or updates the app login from `APP_DB_USER` / `APP_DB_PASSWORD`
-(`ensureAppLoginRole`), then the web app connects with it (`resolveAppDatabaseUrl`). Without
-`APP_DB_PASSWORD` the web app falls back to the owner URL; that is acceptable only on a dev
-machine. Grants for future tables come from `ALTER DEFAULT PRIVILEGES` (same owner role);
-`src/platform.test.ts` asserts the whole privilege matrix, so a new table that needs different
-rights must update that test.
+(`ensureAppLoginRole`), then web and worker connect with it (`resolveAppDatabaseUrl`). Without
+`APP_DB_PASSWORD` they fall back to the owner URL on a dev machine. With `NODE_ENV=production` (set
+in both images) there is no fallback: if the app login is missing, or is the owner itself, the
+worker exits, `/api/health` answers 503 and the log says what to set. Grants for future tables come
+from `ALTER DEFAULT PRIVILEGES` (same owner role); `src/platform.test.ts` asserts the whole
+privilege matrix, so a new table that needs different rights must update that test.
 
 ## Transactions: `withTx(ctx, fn)`
 
@@ -107,7 +108,7 @@ to `admin.audit.view`). MTP-01 adds a restricted audit sink before the first res
 - `search_text` is a generated column (`hmis_search_text(...)`, migration 0005) with a trigram GIN
   index; query it with `search_text like '%q%' or q <% search_text` (see the masters router).
 - Rates: `setServiceRate` adds an effective-dated row (a same-day correction cancels the old row
-  with a reason), `getRate` resolves the price on a date (room-specific, else room-agnostic) and
+  with a reason), `getRate` resolves the price on a date (newest row wins, room-specific on a tie) and
   `pickTariff` the payer's tariff or the default one (docs/12 §1). Bills must snapshot the rate.
 - `pnpm db:seed` runs `seed/masters.ts` (docs/33 §1–3, §6–7): idempotent, never overwrites edits,
   no rates. `--demo` runs the steps listed in `seed/demo/index.ts` (synthetic doctors and rates;

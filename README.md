@@ -63,6 +63,8 @@ Notes:
 
 ## Full stack (Docker Compose)
 
+Set `APP_DB_PASSWORD` (12+ characters) in `.env` first: without it web and worker refuse to connect.
+
 ```bash
 docker compose --env-file .env -f infra/docker/docker-compose.yml up -d --build
 docker compose --env-file .env -f infra/docker/docker-compose.yml run --rm worker node dist/migrate.mjs
@@ -91,8 +93,9 @@ implements `docs/30-compliance.md` §1:
 - **USG / Form F scope** (every term, incl. Hindi words): `packages/print/**/usg*`,
   `packages/shared/**/usg*`, `packages/db/schema/usg*`, `packages/db/seed/**/usg*`,
   `packages/shared/forms/form-f*`, and AI prompt files (`**/prompts/**`, `**/*.prompt.*`).
-- **i18n files** (`**/messages/*.json` …): keys under `usg*`, `formF*`, `pcpndt*`, `ai*` get every
-  term; other keys get the unambiguous fetus-related terms.
+- **i18n files** (`**/messages/*.json` …): keys under `usg*`, `formF*`, `pcpndt*`, `ai*` and the
+  other D-5 segments (`anc*`, `pregnan*`, `ultrasound*`, `scan*`, `mtp*`, `labour*` …) get every
+  term; born-baby keys (`newborn*`, `birth*` …) and all others get the unambiguous fetus-related terms.
 - **Everything else** under `apps/`, `packages/`, `infra/`, `.github/`: unambiguous terms only.
 - Identifiers are split before matching (`camelCase`, `snake_case`, `kebab-case`), and file paths are
   checked too.

@@ -10,6 +10,7 @@ GST statements below are the expected treatment; the hospital's CA must confirm 
 - `payer` → default `tariff`. Phase 1 has one payer (Cash/Self) and one tariff (Standard).
 - Encounter carries `payer_id` and `tariff_id`; every bill line is priced from the encounter's tariff at the time the line is added (rate snapshot stored on the line).
 - Rate changes: new `service_rate` with `effective_from` today or later (IST); old bills keep their snapshot. A different price for a date that already has a rate is a correction: the old row is cancelled with the reason the user types (docs/40 D-7). The Rates screen and the rate-list import both refuse past dates; the import also refuses corrections. Backdating with a permission is not built yet (#152).
+- Room-specific and general (any room) rates: the newest `effective_from` on or before the date wins; on the same date the room-specific rate wins (docs/40 D-8). To keep a room's own price after a general price change, enter the room's rate again from that date.
 - Missing rate → line cannot be added; prompt admin (or allow manual rate with permission `billing.rate.override`, logged).
 
 ## 2. OPD bill (BIL-01)
