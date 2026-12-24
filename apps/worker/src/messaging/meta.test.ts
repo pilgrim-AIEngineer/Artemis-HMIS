@@ -80,34 +80,20 @@ describe('Meta Cloud API adapter', () => {
       const { provider } = mock(() => json(status, { error }));
       return (await provider.sendTemplate(req).catch((x: unknown) => x)) as MessagingError;
     };
-    const account: [number, object, string][] = [
-      [401, { code: 190 }, 'meta:401:190'],
-      [400, { code: 190 }, 'meta:400:190'],
-      [401, {}, 'meta:401'],
-      [403, {}, 'meta:403'],
-      [400, { code: 100, error_subcode: 33 }, 'meta:400:100'],
-      ...[10, 33, 200, 299, 368, 131005, 131031, 131042, 133010].map(
-        (code): [number, object, string] => [400, { code }, `meta:400:${code}`],
-      ),
-    ];
-    for (const [status, error, message] of account)
-      expect(await send(status, error)).toMatchObject({ message, accountLevel: true });
+    const refused = { accountLevel: true };
+    expect(await send(401, { code: 190 })).toMatchObject({ message: 'meta:401:190', ...refused });
+    for (const status of [401, 403])
+      expect(await send(status, {})).toMatchObject({ message: `meta:${status}`, ...refused });
+    for (const code of [10, 33, 190, 200, 299, 368, 131005, 131031, 131042, 133010])
+      expect(await send(400, { code })).toMatchObject({ message: `meta:400:${code}`, ...refused });
+    expect(await send(400, { code: 100, error_subcode: 33 })).toMatchObject(refused);
 
-    for (const error of [
-      { code: 100 },
-      { code: 100, error_subcode: 2494010 },
-      { code: 199 },
-      { code: 300 },
-      { code: 131026 },
-      { code: 132001 },
-      {},
-    ])
-      expect(await send(400, error)).toMatchObject({ accountLevel: false, retryable: false });
+    const oneMessage = { accountLevel: false, retryable: false };
+    for (const code of [undefined, 100, 199, 300, 131026, 132001])
+      expect(await send(400, { code })).toMatchObject(oneMessage);
+    expect(await send(400, { code: 100, error_subcode: 2494010 })).toMatchObject(oneMessage);
     for (const status of [429, 500, 503])
-      expect(await send(status, { code: 4 })).toMatchObject({
-        accountLevel: false,
-        retryable: true,
-      });
+      expect(await send(status, { code: 4 })).toMatchObject({ ...oneMessage, retryable: true });
   });
 
   it('never copies a code that is not a short number', async () => {

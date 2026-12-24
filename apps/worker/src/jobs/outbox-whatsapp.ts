@@ -30,7 +30,7 @@ import { defineJob } from './types';
 export const OUTBOX_WHATSAPP_QUEUE = 'outbox.whatsapp';
 /** Every minute: the counter only queues rows, this drains them whenever the internet allows. */
 export const OUTBOX_WHATSAPP_CRON = '* * * * *';
-/** A message waiting for an approved template or a working provider login is looked at again later. */
+/** A message waiting for an approved template or a missing provider login is looked at again later. */
 const DEFER_MS = 15 * 60 * 1000;
 
 export interface OutboxDeps {
@@ -47,23 +47,17 @@ export interface OutboxRun {
   failed: number;
   skippedNoConsent: number;
   deferred: number;
-  /**
-   * What each facility's provider last said about our login or account in this run: the short code
-   * of its refusal, or `null` when it accepted a message. Absent = this run does not tell.
-   */
+  /** Per facility: the short code of a refused login or account, `null` if a message was accepted. */
   account: Record<string, string | null>;
 }
 
-const errorOf = (e: unknown): { message: string; retryable: boolean } =>
+const errorOf = (e: unknown): Pick<MessagingError, 'message' | 'retryable' | 'accountLevel'> =>
   e instanceof MessagingError
-    ? { message: e.message, retryable: e.retryable }
+    ? e
     : // Never put the raw error text (it may echo a number or a body) into the row.
-      { message: 'send_error', retryable: true };
+      { message: 'send_error', retryable: true, accountLevel: false };
 
-const isAccountRefusal = (e: unknown): e is MessagingError =>
-  e instanceof MessagingError && e.accountLevel;
-
-/** Puts claimed messages back for `DEFER_MS` without counting the attempt. */
+/** Puts claimed messages back for `DEFER_MS` (reminders: not into the night) as if never tried. */
 async function putBack(
   d: OutboxDeps,
   messages: readonly ClaimedMessage[],
@@ -125,12 +119,12 @@ async function sendOne(
     out.account[m.facilityId] = null;
     d.logger.info({ messageId: m.id, kind: m.kind }, 'message sent');
   } catch (e) {
-    if (isAccountRefusal(e)) {
-      await putBack(d, [m], e.message, now, out);
-      out.account[m.facilityId] = e.message;
+    const err = errorOf(e);
+    if (err.accountLevel) {
+      await putBack(d, [m], err.message, now, out);
+      out.account[m.facilityId] = err.message;
       return;
     }
-    const err = errorOf(e);
     const result = await markAttemptFailed(d.db, m, err, now);
     out[result === 'failed' ? 'failed' : 'retried'] += 1;
     d.logger.warn(
@@ -151,8 +145,9 @@ async function sendOne(
       });
     } catch (e) {
       // The text message is out; the attachment is not retried (it would repeat the text).
-      d.logger.warn({ messageId: m.id, error: errorOf(e).message }, 'message attachment not sent');
-      if (isAccountRefusal(e)) out.account[m.facilityId] = e.message;
+      const err = errorOf(e);
+      d.logger.warn({ messageId: m.id, error: err.message }, 'message attachment not sent');
+      if (err.accountLevel) out.account[m.facilityId] = err.message;
     }
   }
 }
@@ -194,13 +189,10 @@ export async function processOutbox(d: OutboxDeps): Promise<OutboxRun> {
   return out;
 }
 
-const refusedAlert = (codes: readonly string[]): OpsAlert => ({
+const refusedAlert = (codes: string): OpsAlert => ({
   code: 'whatsapp.refused',
   severity: 'warning',
-  message:
-    `WhatsApp refuses to send: its login or account needs attention (error ${codes.join(', ')}). ` +
-    'Messages stay queued and are tried again every 15 minutes. ' +
-    'After putting a new token in the server environment, restart the worker.',
+  message: `WhatsApp refuses to send: its login or account needs attention (error ${codes}). Messages stay queued and are tried again every 15 minutes. After putting a new token in the server environment, restart the worker.`,
 });
 
 /**
@@ -220,7 +212,7 @@ export function createRefusalAlerter(sinks: AlertSinks) {
       else refused.add(facilityId);
     const codes = [...new Set(Object.values(run.account).filter((c) => c !== null))];
     if (codes.length === 0 && refused.size > 0) return;
-    const active = codes.length > 0 ? [refusedAlert(codes)] : [];
+    const active = codes.length > 0 ? [refusedAlert(codes.join(', '))] : [];
     await dispatchAlerts({ active, throttle, sinks, ...opts });
   };
 }
