@@ -157,7 +157,7 @@ describe('ANC procedures (OPD-05, AGENTS.md rule 6)', () => {
       who.assistant.call((c) => c.anc.saveVisit({ pregnancyId, visitDate: lmp(), remarks }));
     const visits = async () =>
       (await who.assistant.call((c) => c.anc.get({ pregnancyId }))).visits.map((v) => v.remarks);
-    for (const id of ['pn24', 'pn25', 'pn27', 'pn28', 'pn30', 'pn31']) {
+    for (const id of ['pn24', 'pn25', 'pn27', 'pn28', 'pn30', 'pn31', 'pn35', 'pn36', 'pn37']) {
       const err = await trpcError(save(forbidden(id)));
       expect(err.code, id).toBe('BAD_REQUEST');
       expect(err.message, id).toContain('validation.forbiddenTerm');

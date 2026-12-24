@@ -120,9 +120,33 @@ describe('sentence, Hindi and plural phrasings (issue #73, D-13)', () => {
     'baby is in female ward',
     'fetus is well, male partner tested',
     'baby movements good, patient is female',
+    'Fetal heart is regular, son present',
+    'Baby is fine, has one son',
+    'baby is fine and has one son',
+    'baby is active, daughter accompanied',
+    'baby is well, advised female sterilisation',
+    'baby is a bit restless, son present',
+    'baby is here with her daughter',
+    'गर्भ ठीक है, बच्ची साथ है',
+    'गर्भ ठीक है बच्ची को कल से बुखार है',
+    'गर्भ में महिला को तकलीफ है',
+    '2 माह का गर्भ व एक बच्ची है',
   ])('does not join %j into one phrase', (s) => {
     expect(findForbiddenTerms(s)).toEqual([]);
     expect(findForbiddenTerms(s.replace('. ', '\n'))).toEqual([]);
+  });
+
+  it.each([
+    'बच्ची को बुखार है',
+    'बच्ची का वजन कम है',
+    'बच्ची के पेट में दर्द है',
+    'पेट में दर्द है बच्ची को',
+    'पहले गर्भ से एक बच्ची है',
+    'पिछले गर्भ की बच्ची स्वस्थ है',
+    'bachchi theek hai',
+    'baby ki dawai bachi hai',
+  ])('leaves %j alone in both tiers: the girl is already born', (s) => {
+    expect(findForbiddenTerms(s)).toEqual([]);
   });
 
   it('keeps notes about a born baby usable in general free text', () => {
