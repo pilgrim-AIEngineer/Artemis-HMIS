@@ -64,18 +64,28 @@ const CHHORI = 'chh+or(?:a+|i+|e+|iy[ao]+n?)';
 // Three or more of c/h: with fewer it is also "bachi" ("left over"), see BACHI.
 const BACHCHI = String.raw`ba(?=[ch]{3})[ch]+(?:i+|ee+|iy[ao]+n?)`;
 const LADKA_HI = 'लड़?क(?:ा|े|ी|ि|ो)[\\p{L}\\p{M}]*';
-const BETA_HI = 'बेट(?:ा|े|ी|ि|ो)[\\p{L}\\p{M}]*';
+// Only the word's own endings, plus a case word written together with it: "बेटोनोवेट" is a cream.
+const BETA_HI = 'बेट(?:ा|े|ी|िय[\\p{L}\\p{M}]*|ो[ंँ]?)(?:को|का|की|के|से|ने|में)?';
 const CHHORI_HI = 'छोर(?:ा|े|ी|ि|ो)[\\p{L}\\p{M}]*';
 const BACHCHI_HI = 'बच्च(?:ी|िय)[\\p{L}\\p{M}]*';
+const HINDI_GENDERED =
+  `${LADKA}|${BETI}|${CHHORI}|chor[ai]|${BACHCHI}|kanya|putr[ai]|balak|balika|` +
+  `${LADKA_HI}|${BETA_HI}|${CHHORI_HI}|${BACHCHI_HI}|पुत्र|पुत्री|कन्या|बालक|बालिका|नर|मादा|` +
+  `बॉय|गर्ल|फ़?ीमेल|मेल(?!${SPACE}खा)`;
+/** Any gendered word, whatever follows it. */
+const ANY_GENDERED = word(
+  String.raw`(?:fe)?males?|boys?|girls?|sons?|daughters?|m\s*/\s*f|${HINDI_GENDERED}`,
+);
 // "female ward", "male partner", "son present", "female sterilisation": about somebody else, so
-// ordinary notes about the baby still save.
-const OTHER_PERSON = String.raw`(?!\s+(?:(?:ward|attendant|staff|nurse|doctor|partner|relative)s?|sterili[sz]ation)\b)`;
-const ELSEWHERE = String.raw`(?!\s+(?:present|accompan\w+|came|has|also|at\s+home)\b)`;
+// ordinary notes about the baby still save. In "female doctor said" the doctor only speaks.
+const OTHER_PERSON =
+  String.raw`(?!\s+(?:(?:ward|attendant|staff|nurse|doctor|partner|relative|\w+(?:ologist|ician))s?|` +
+  String.raw`sterili[sz]ation)\b(?!\s+(?:said|says|told|tells|confirmed)\b))`;
+const ELSEWHERE = String.raw`(?!\s+(?:(?:also|too)\s+)?(?:present|accompan\w+|came|has|at\s+home)\b)`;
+/** A gendered word that is not visibly about somebody else. */
 const GENDERED_WORD = word(
   String.raw`(?:fe)?males?${OTHER_PERSON}|boys?|girls?|(?:sons?|daughters?)${ELSEWHERE}|m\s*/\s*f|` +
-    `${LADKA}|${BETI}|${CHHORI}|chor[ai]|${BACHCHI}|kanya|putr[ai]|balak|balika|` +
-    `${LADKA_HI}|${BETA_HI}|${CHHORI_HI}|${BACHCHI_HI}|पुत्र|पुत्री|कन्या|बालक|बालिका|नर|मादा|` +
-    `बॉय|गर्ल|फ़?ीमेल|मेल(?!${SPACE}खा)`,
+    HINDI_GENDERED,
 );
 /** Words for an adult: they count only where the sentence says the fetus is one. */
 const ADULT_WORD = word('purush|mahila|stri|पुरुष|महिला|स्त्री');
@@ -85,12 +95,16 @@ const BACHI = word('bach(?:i+|ee+)');
 
 const UNBORN_WORD = word(`${FETUS}|garbh|bhrun|bhroon|भ्रूण|गर्भ|गर्भस्थ`);
 const BABY_WORD = word(`${BABY}|बेबी`);
-const IS = word(String.raw`is|are|be|may\s?be|seems?|looks?|appears?|s(?=\s+an?\s)`);
+/** The "s" of "baby's a girl", not of "baby's weight". */
+const S =
+  String.raw`s(?=\s+(?:(?:an?|her|his|the|not|going|most|likely|probably|definitely)\s|` +
+  String.raw`(?:boy|girl|(?:fe)?male)${CLAUSE_END}))`;
+const IS = word(String.raw`is|isn\W?t|are|be|may\s?be|seems?|looks?|appears?|${S}`);
 const WAS = word('was|were');
 const HAI_WORDS = 'hai|hain|है|हैं';
 const HOGA = word('hog[aei]+|hong[ei]|होगा|होगी|होंगे|होंगी');
 const HAI = `(?:${word(HAI_WORDS)}|${HOGA})`;
-const HI = `(?:${SPACE}(?:hi|ही))?`;
+const HI = `(?:${SPACE}(?:hi|bhi|ही|भी))?`;
 const EK = `(?:(?:ek|एक)${SPACE})?`;
 const MEIN = word('mein|main|mei|me|में|मे');
 const IN_WOMB = `${word('garbh|kokh|pet|गर्भ|कोख|पेट')}${SPACE}${MEIN}`;
@@ -106,23 +120,53 @@ const NOT_EARLIER =
 /** Unborn subject of a Hindi sentence; "garbh aur ek bachchi" starts something new. */
 const UNBORN_HI = `${UNBORN_WORD}${NOT_EARLIER}(?!${SPACE}${word('aur|और|व|तथा')})`;
 
+/** Small words that may stand between "is" and the gendered word: "is most likely her second son". */
+const ORDINAL = String.raw`first|second|third|fourth|\d+(?:st|nd|rd|th)`;
+const SMALL_WORDS = `(?:${word(
+  `an?|the|her|his|their|our|my|this|one|another|more|only|${ORDINAL}|s|not|now|also|again|just|` +
+    `it${SPACE}(?:is|will)|going${SPACE}to|to${SPACE}be|be|most|very|surely|definitely|` +
+    'certainly|really|likely|probably|possibly|perhaps',
+)}[^${LETTER}.;!?।|]+){0,8}`;
 /**
- * "is ... <gendered word>". A comma ends the statement ("baby is fine, has one son"), except in
+ * The word right after "is" (or "is...") says what the baby is, so nothing that follows can
+ * excuse it.
+ */
+const PREDICATE = String.raw`(?:\.{2,})?[^${LETTER}.;!?।|]+${SMALL_WORDS}${ANY_GENDERED}`;
+
+/** Where a clause turns to somebody else: "with her elder son", "has one son", "and her son is". */
+const CHILD = 'boys?|girls?|sons?|daughters?';
+const WHOSE = `(?:${word(String.raw`an?|the|her|his|their|one|two|\d+|elder|older|younger`)}${SPACE}){0,3}`;
+const SOMEONE_ELSE =
+  `(?:with|by|from|to)${SPACE}(?:her|his)${SPACE}${WHOSE}(?:sons?|daughters?)|` +
+  `(?:has|have|had)${gap(2)}(?:${CHILD}|(?:fe)?male${SPACE}child(?:ren)?)|` +
+  `and${SPACE}(?:her|his)${SPACE}${WHOSE}(?:sons?|daughters?)${SPACE}(?:is|was|will)`;
+/** Said of a born baby: "is with son", "normal for a girl" (pn38 refuses that one in `strict`). */
+const BORN_BABY =
+  `(?:with|by)${SPACE}${WHOSE}(?:sons?|daughters?)|` +
+  `for${SPACE}${WHOSE}(?:${CHILD}|(?:fe)?males?)`;
+
+/**
+ * "<is> ... <gendered word>". A comma ends the statement ("baby is fine, has one son"), except in
  * "is, probably, a son", "is a healthy, active boy" and an afterthought ("is fine, a boy").
  */
-const isGendered = (is: string) => {
-  const except = 'has|have|had|her|his|advised';
+const isGendered = (is: string, except = SOMEONE_ELSE) => {
   const comma = SPACE.replace(',.', '.');
   const withCommas = gap(3, { space: comma, except });
-  const afterthought =
-    String.raw`(?:${comma}[${LETTER}]+){1,4}\s*,\s*(?:(?:and|it|will|may)\s+){0,3}` +
-    String.raw`(?:${IS}\s+)?(?:(?:an?|most|very|likely|probably|possibly|healthy|normal)\s+){0,4}`;
+  const afterthought = String.raw`(?:${comma}[${LETTER}]+){1,4}\s*,\s*(?:(?:and|it|he|she|will|may)${SPACE}){0,3}`;
+  const guess =
+    String.raw`(?:(?:an?|most|very|likely|probably|possibly|healthy|normal)\s+){0,4}` +
+    String.raw`(?:(?:her|his|their)\s+(?:${ORDINAL})\s+)?`;
   return (
-    `${is}(?:(?:${gap(3, { except })}|\\s+(?:an?\\s+)?|` +
-    `(?:\\s*,|${SPACE}an?(?![${LETTER}]))${withCommas})${GENDERED_WORD}|` +
-    `${afterthought}${GENDERED_WORD}(?:(?<=${IS}\\s+(?:an?\\s+)?${GENDERED_WORD})|${CLAUSE_END}))`
+    `${is}(?:${PREDICATE}|` +
+    // "is a very active son": an article makes it a description too, except "is a bit restless".
+    `${SPACE}${word(String.raw`an?(?!\s+(?:bit|little)\b)|her|his|their`)}${gap(2, { except })}${ANY_GENDERED}|` +
+    `(?:${gap(3, { except })}|(?:\\s*,|${SPACE}${word('an?|her|his|their')})${withCommas})` +
+    `${SMALL_WORDS}${GENDERED_WORD}|` +
+    `${afterthought}(?:${IS}${PREDICATE}|${guess}${GENDERED_WORD}${CLAUSE_END}))`
   );
 };
+/** From the subject to its verb; right before the verb, loose punctuation does not matter. */
+const TO_VERB = `(?:${gap(3)}|[^${LETTER}]+)`;
 const GENITALIA = word(String.raw`gen[ie]t(?:alia|als|elia)|genital\s+(?:organs?|tubercle)|जननांग`);
 const CHROMOSOMES = word(String.raw`(?:4[5-7]\s*,?\s*)?x\s?[xy]|y\s+chromosome`);
 
@@ -190,26 +234,62 @@ export const FORBIDDEN_TERMS: readonly ForbiddenTerm[] = [
     'bhrun ka ling',
   ]),
   // Phrasings added for issue #73 (decision D-13).
-  phrase('pn24', 'always', `${UNBORN_WORD}${gap(3)}${isGendered(`(?:${IS}|${WAS})`)}`, [
-    'fetus is a boy',
-    'foetus will be a girl',
-    'unborn child is most likely male',
-    'fetus was a boy',
-    'fetus is, probably, a son',
-    'fetus is\na boy',
-    'fetus is cephalic, active, male.',
-    'fetus is active, will be a boy',
-  ]),
+  phrase(
+    'pn24',
+    'always',
+    `${UNBORN_WORD}(?:${TO_VERB}${isGendered(`(?:${IS}|${WAS})`)}|` +
+      `${SPACE}${SMALL_WORDS}${GENDERED_WORD})`,
+    [
+      'fetus is a boy',
+      'foetus will be a girl',
+      'unborn child is most likely male',
+      'fetus was a boy',
+      'fetus is, probably, a son',
+      'fetus is\na boy',
+      'fetus is cephalic, active, male.',
+      'fetus is active, will be a boy',
+      'fetus is her third girl',
+      'fetus is a daughter also',
+      'fetus is male doctor is sure',
+      'fetus is normal for a girl',
+      'fetus... is a boy',
+      'fetus, is a boy',
+      'fetus likely a boy',
+    ],
+  ),
   // Not "was": an earlier baby in the obstetric history is a born child.
-  phrase('pn25', 'always', `${BABY_WORD}${gap(3)}${isGendered(IS)}`, [
-    'baby is a girl',
-    'baby will be a girl',
-    'baby in the womb is a healthy boy',
-    "baby's a girl",
-    'babies are girls',
-    'baby is a healthy, active boy',
-    'baby is fine, it is a girl',
-  ]),
+  phrase(
+    'pn25',
+    'always',
+    isGendered(`(?:${BABY_WORD}${TO_VERB}${IS}|baby${S})`, `${SOMEONE_ELSE}|${BORN_BABY}`),
+    [
+      'baby is a girl',
+      'baby will be a girl',
+      'baby in the womb is a healthy boy',
+      "baby's a girl",
+      'babies are girls',
+      'baby is a healthy, active boy',
+      'baby is fine, it is a girl',
+      'baby is her first girl',
+      'baby is her second daughter',
+      'baby will be his first son',
+      'this time baby is her boy',
+      'baby will be a son also',
+      'baby will be a healthy son also',
+      'baby is a very active son present in the womb',
+      'baby is fine and it is a girl',
+      'baby is female doctor said',
+      'baby is healthy female doctor said',
+      'baby is most likely going to be her second son',
+      'baby is fine, it is her second girl',
+      'baby is fine, her second daughter.',
+      "baby isn't a boy",
+      'babys a girl',
+      "baby's her first girl",
+      'baby... is a girl',
+      'baby is... a girl',
+    ],
+  ),
   // Hindi word order: the verb comes last ("garbh mein ladka hoga") or directly before the word.
   // After "baby" the verb must follow directly, so a born baby's "baby girl ko bukhar hai" stays
   // allowed.
@@ -297,16 +377,33 @@ export const FORBIDDEN_TERMS: readonly ForbiddenTerm[] = [
   phrase(
     'pn32',
     'strict',
-    `${word('it')}${SPACE}${word('is|s(?=\\s+an?\\s)')}${gap(2)}${GENDERED_WORD}|` +
-      `${word('be')}${gap(2)}${word('boys?|girls?')}`,
-    ['it is a girl', "it's a boy", 'it will be a boy'],
+    `${word('it')}${gap(1)}${IS}(?:${PREDICATE}|${gap(2)}${GENDERED_WORD})|` +
+      `it\\W?s${PREDICATE}|` +
+      `${word('be')}(?:${gap(2)}${word('boys?|girls?')}|${SPACE}${SMALL_WORDS}${word('sons?|daughters?')})`,
+    [
+      'it is a girl',
+      "it's a boy",
+      'it will be a boy',
+      'it is a son also',
+      'it will be her second son',
+      'its a girl',
+      'will be a daughter',
+    ],
   ),
   phrase(
     'pn33',
     'strict',
-    `${BABY_WORD}${SPACE}${GENDERED_WORD}|${GENDERED_WORD}${SPACE}${BABY_WORD}|` +
+    `${BABY_WORD}${SPACE}${SMALL_WORDS}${GENDERED_WORD}|${GENDERED_WORD}${SPACE}${BABY_WORD}|` +
       near(word('twins?|triplets?'), GENDERED_WORD),
-    ['baby boy', 'baby: female', 'male baby', 'twin girls on scan', 'twins are boys'],
+    [
+      'baby boy',
+      'baby: female',
+      'male baby',
+      'twin girls on scan',
+      'twins are boys',
+      'baby her first girl',
+      'baby female doctor said',
+    ],
   ),
   phrase('pn34', 'strict', near(GENITALIA, GENDERED_WORD), [
     'external genitalia male',
@@ -340,6 +437,12 @@ export const FORBIDDEN_TERMS: readonly ForbiddenTerm[] = [
     'strict',
     `(?:${GENDERED_WORD}|${BETA})(?:${SPACE}(?:paida|पैदा))?${SPACE}${HOGA}`,
     ['बच्ची होगी', 'bachchi paida hogi', 'putra hoga'],
+  ),
+  phrase(
+    'pn38',
+    'strict',
+    `${BABY_WORD}${gap(3)}(?:${IS}${gap(3)})?${word('for')}${SPACE}${SMALL_WORDS}${GENDERED_WORD}`,
+    ['baby weight is normal for a girl', 'baby big for a boy'],
   ),
 ];
 

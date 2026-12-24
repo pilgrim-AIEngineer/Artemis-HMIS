@@ -22,8 +22,8 @@ const strictExample = example('pn15');
 
 describe('FORBIDDEN_TERMS', () => {
   it('covers every pattern in docs/30 §1 plus the issue #13 and #73 variants with unique ids', () => {
-    expect(FORBIDDEN_TERMS).toHaveLength(37);
-    expect(new Set(FORBIDDEN_TERMS.map((t) => t.id)).size).toBe(37);
+    expect(FORBIDDEN_TERMS).toHaveLength(38);
+    expect(new Set(FORBIDDEN_TERMS.map((t) => t.id)).size).toBe(38);
     expect(FORBIDDEN_TERMS.filter((t) => t.tier === 'always')).toHaveLength(23);
   });
 
