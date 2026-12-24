@@ -48,17 +48,20 @@ export interface OutboxRun {
   skippedNoConsent: number;
   deferred: number;
   /**
-   * What each facility's provider said about our login or account in this run: the short code of
-   * its refusal, or `null` when it accepted a message. Absent = this run does not tell.
+   * What each facility's provider last said about our login or account in this run: the short code
+   * of its refusal, or `null` when it accepted a message. Absent = this run does not tell.
    */
   account: Record<string, string | null>;
 }
 
-const errorOf = (e: unknown): { message: string; retryable: boolean; accountLevel: boolean } =>
+const errorOf = (e: unknown): { message: string; retryable: boolean } =>
   e instanceof MessagingError
-    ? { message: e.message, retryable: e.retryable, accountLevel: e.accountLevel }
+    ? { message: e.message, retryable: e.retryable }
     : // Never put the raw error text (it may echo a number or a body) into the row.
-      { message: 'send_error', retryable: true, accountLevel: false };
+      { message: 'send_error', retryable: true };
+
+const isAccountRefusal = (e: unknown): e is MessagingError =>
+  e instanceof MessagingError && e.accountLevel;
 
 /** Puts claimed messages back for `DEFER_MS` without counting the attempt. */
 async function putBack(
@@ -74,22 +77,19 @@ async function putBack(
   }
 }
 
-/**
- * Sends one claimed message: consent re-check, template approval, then the provider. Returns the
- * short error code when the provider refused our login or account, so the caller stops the batch.
- */
+/** Sends one claimed message: consent re-check, template approval, then the provider. */
 async function sendOne(
   d: OutboxDeps,
   provider: MessagingProvider,
   m: ClaimedMessage,
   now: Date,
   out: OutboxRun,
-): Promise<string | null> {
+): Promise<void> {
   const ctx = await loadSendContext(d.db, m);
   if (!ctx.consent) {
     await markSkippedNoConsent(d.db, m);
     out.skippedNoConsent += 1;
-    return null;
+    return;
   }
   const to = normalizeMobile(m.toMobile);
   if (!isMessageKind(m.kind) || !to) {
@@ -100,11 +100,12 @@ async function sendOne(
       now,
     );
     out.failed += 1;
-    return null;
+    return;
   }
   if (provider.requiresApprovedTemplates && ctx.templateApproved !== true) {
-    await putBack(d, [m], 'template_not_approved', now, out);
-    return null;
+    await deferMessage(d.db, m, 'template_not_approved', new Date(now.getTime() + DEFER_MS));
+    out.deferred += 1;
+    return;
   }
   const params = templateParams(m.kind, m.language, {
     ...m.variables,
@@ -121,20 +122,22 @@ async function sendOne(
     });
     await markSent(d.db, m, sent.providerMessageId, now);
     out.sent += 1;
+    out.account[m.facilityId] = null;
     d.logger.info({ messageId: m.id, kind: m.kind }, 'message sent');
   } catch (e) {
-    const err = errorOf(e);
-    if (err.accountLevel) {
-      await putBack(d, [m], err.message, now, out);
-      return err.message;
+    if (isAccountRefusal(e)) {
+      await putBack(d, [m], e.message, now, out);
+      out.account[m.facilityId] = e.message;
+      return;
     }
+    const err = errorOf(e);
     const result = await markAttemptFailed(d.db, m, err, now);
     out[result === 'failed' ? 'failed' : 'retried'] += 1;
     d.logger.warn(
       { messageId: m.id, attempts: m.attempts, error: err.message, result },
       'message not sent',
     );
-    return null;
+    return;
   }
   if (m.documentId && ctx.documentPath) {
     try {
@@ -148,24 +151,16 @@ async function sendOne(
       });
     } catch (e) {
       // The text message is out; the attachment is not retried (it would repeat the text).
-      const err = errorOf(e);
-      d.logger.warn({ messageId: m.id, error: err.message }, 'message attachment not sent');
-      if (err.accountLevel) return err.message;
+      d.logger.warn({ messageId: m.id, error: errorOf(e).message }, 'message attachment not sent');
+      if (isAccountRefusal(e)) out.account[m.facilityId] = e.message;
     }
   }
-  return null;
 }
 
 /** One drain of the outbox for every facility. Safe to run concurrently (rows are claimed). */
 export async function processOutbox(d: OutboxDeps): Promise<OutboxRun> {
-  const out: OutboxRun = {
-    sent: 0,
-    retried: 0,
-    failed: 0,
-    skippedNoConsent: 0,
-    deferred: 0,
-    account: {},
-  };
+  const counts = { sent: 0, retried: 0, failed: 0, skippedNoConsent: 0, deferred: 0 };
+  const out: OutboxRun = { ...counts, account: {} };
   for (const facilityId of await activeFacilityIds(d.db)) {
     const now = (d.now ?? (() => new Date()))();
     await withTx({ db: d.db, userId: null, facilityId }, (tx) =>
@@ -182,17 +177,15 @@ export async function processOutbox(d: OutboxDeps): Promise<OutboxRun> {
       await putBack(d, claim.messages, errorOf(e).message, now, out);
       continue;
     }
-    const sentBefore = out.sent;
     for (const [i, m] of claim.messages.entries()) {
-      const refusal = await sendOne(d, provider, m, now, out);
-      if (refusal === null) continue;
+      await sendOne(d, provider, m, now, out);
+      const refusal = out.account[facilityId];
+      if (!refusal) continue;
       // The other messages would get the same answer: keep them queued without asking again.
       await putBack(d, claim.messages.slice(i + 1), refusal, now, out);
-      out.account[facilityId] = refusal;
       d.logger.warn({ facilityId, error: refusal }, 'WhatsApp login or account refused');
       break;
     }
-    if (out.sent > sentBefore) out.account[facilityId] ??= null;
     const { cap, sent } = claim.usage;
     if (cap > 0 && sent < cap * 0.8 && sent + out.sent >= cap * 0.8) {
       d.logger.warn({ facilityId, cap }, 'WhatsApp monthly cap: 80% used');
@@ -222,17 +215,12 @@ export function createRefusalAlerter(sinks: AlertSinks) {
     run: Pick<OutboxRun, 'account'>,
     opts: { logger: Logger; now: Date; fetchImpl?: typeof fetch },
   ): Promise<void> => {
-    const codes = new Set<string>();
-    for (const [facilityId, refusal] of Object.entries(run.account)) {
-      if (refusal === null) {
-        refused.delete(facilityId);
-      } else {
-        refused.add(facilityId);
-        codes.add(refusal);
-      }
-    }
-    if (codes.size === 0 && refused.size > 0) return;
-    const active = codes.size > 0 ? [refusedAlert([...codes])] : [];
+    for (const [facilityId, refusal] of Object.entries(run.account))
+      if (refusal === null) refused.delete(facilityId);
+      else refused.add(facilityId);
+    const codes = [...new Set(Object.values(run.account).filter((c) => c !== null))];
+    if (codes.length === 0 && refused.size > 0) return;
+    const active = codes.length > 0 ? [refusedAlert(codes)] : [];
     await dispatchAlerts({ active, throttle, sinks, ...opts });
   };
 }
