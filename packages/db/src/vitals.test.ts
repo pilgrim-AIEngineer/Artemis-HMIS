@@ -1,8 +1,11 @@
+import { createPregnancySchema, istDateString, saveAncVisitSchema } from '@hmis/shared';
 import { eq, sql } from 'drizzle-orm';
+import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { auditLog, encounter, opdToken, patient, queueEvent, vitals } from '../schema';
-import { IST, setupOpdFixture, type OpdFixture } from '../testing/opd';
-import { advanceToken, markSeen } from './queue';
+import { IST, outcome, setupOpdFixture, type OpdFixture } from '../testing/opd';
+import { createPregnancy, saveAncVisit } from './anc';
+import { advanceToken, cancelVisit, markSeen, transfer } from './queue';
 import { writeSetting } from './settings';
 import { issueToken, VisitInputError } from './visits';
 import { activeVitals, recordVitals, vitalsContext, vitalsDesk } from './vitals';
@@ -362,5 +365,69 @@ describe('vitals form context', () => {
         ),
       ),
     ).toBe('queue.tokenNotFound');
+  });
+});
+
+describe('saving vitals while another screen acts on the visit (#106)', () => {
+  const ROUNDS = 20;
+
+  it('cancel visit always works; the vitals are saved or refused', async () => {
+    const at = nextDay()();
+    for (let i = 0; i < ROUNDS; i++) {
+      const t = await ticket(at);
+      const cancel = () =>
+        outcome(fx.run((tx) => cancelVisit(tx, fx.actor(), t.encounterId, 'Left', at)));
+      const vitalsSave = () =>
+        outcome(save(t.tokenId, 'adult', { bpSys: 120, bpDia: 80, pulse: 80 }, at));
+      const [c, v] =
+        i % 2 === 0
+          ? await Promise.all([cancel(), vitalsSave()])
+          : (await Promise.all([vitalsSave(), cancel()])).reverse();
+      expect(c).toBe('ok');
+      expect(['ok', 'vitals.notAllowed']).toContain(v);
+      const [enc] = await fx.t.app.select().from(encounter).where(eq(encounter.id, t.encounterId));
+      expect(enc?.status).toBe('cancelled');
+      expect((await tokenOf(t.tokenId)).queueState).toBe('cancelled');
+      const rows = await fx.t.app
+        .select()
+        .from(vitals)
+        .where(eq(vitals.encounterId, t.encounterId));
+      expect(rows).toHaveLength(v === 'ok' ? 1 : 0);
+    }
+  });
+
+  // Saving the ANC form locks the pregnancy and then updates the visit; vitals of a pregnant
+  // patient do it the other way round, so the vitals' lock on the visit must let that update pass.
+  it('the ANC form and a transfer of the same patient do not get in the way', async () => {
+    const at = nextDay()();
+    const anc = { ...fx.actor(), mtp: { view: false, edit: false } };
+    for (let i = 0; i < ROUNDS; i++) {
+      const t = await ticket(at, { dob: '1998-05-05' });
+      const { pregnancyId } = await fx.run((tx) =>
+        createPregnancy(
+          tx,
+          anc,
+          createPregnancySchema.parse({
+            patientId: t.patientId,
+            idempotencyKey: uuidv7(),
+            lmp: '2028-01-03',
+          }),
+          at,
+        ),
+      );
+      const form = saveAncVisitSchema.parse({
+        pregnancyId,
+        encounterId: t.encounterId,
+        visitDate: istDateString(at),
+        hb: 11,
+      });
+      expect(
+        await Promise.all([
+          outcome(save(t.tokenId, 'pregnant', { bpSys: 120, bpDia: 80 }, at)),
+          outcome(fx.run((tx) => saveAncVisit(tx, anc, form, at))),
+          outcome(fx.run((tx) => transfer(tx, fx.actor(), t.tokenId, fx.doctorA, at))),
+        ]),
+      ).toEqual(['ok', 'ok', 'ok']);
+    }
   });
 });
