@@ -108,7 +108,7 @@ to `admin.audit.view`). MTP-01 adds a restricted audit sink before the first res
 - `search_text` is a generated column (`hmis_search_text(...)`, migration 0005) with a trigram GIN
   index; query it with `search_text like '%q%' or q <% search_text` (see the masters router).
 - Rates: `setServiceRate` adds an effective-dated row (a same-day correction cancels the old row
-  with a reason), `getRate` resolves the price on a date (room-specific, else room-agnostic) and
+  with a reason), `getRate` resolves the price on a date (newest row wins, room-specific on a tie) and
   `pickTariff` the payer's tariff or the default one (docs/12 §1). Bills must snapshot the rate.
 - `pnpm db:seed` runs `seed/masters.ts` (docs/33 §1–3, §6–7): idempotent, never overwrites edits,
   no rates. `--demo` runs the steps listed in `seed/demo/index.ts` (synthetic doctors and rates;

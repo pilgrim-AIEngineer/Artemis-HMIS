@@ -349,6 +349,81 @@ describe('rates and tariffs (docs/12 §1)', () => {
     expect((await getRate(t.app, q))?.ratePaise).toBe(100000n);
   });
 
+  describe('room-specific against general rates: the newest one wins (docs/40 D-8)', () => {
+    /** Each test asks about its own invented room and service, so they share no rows. */
+    const setup = async (code: string) => {
+      const room = uuidv7();
+      const key = {
+        facilityId: f.facilityId,
+        serviceId: await svcId(code),
+        tariffId: m.defaultTariffId,
+      };
+      return {
+        room,
+        set: (roomCategoryId: string | null, amount: number, effectiveFrom: string) =>
+          withTx(ctx(), (tx) =>
+            setServiceRate(tx, {
+              ...key,
+              roomCategoryId,
+              ratePaise: rupees(amount),
+              effectiveFrom,
+            }),
+          ),
+        ask: (roomCategoryId: string | null, on: string) =>
+          getRate(t.app, { ...key, roomCategoryId, on }),
+      };
+    };
+
+    it('newer general rate beats an older room-specific rate, from its start date only', async () => {
+      const { room, set, ask } = await setup('PROC-NEB');
+      await set(room, 1000, '2026-04-01');
+      await set(null, 1000, '2026-04-01');
+      await set(null, 1500, '2026-11-01');
+      const general = { ratePaise: 150000n, roomCategoryId: null, effectiveFrom: '2026-11-01' };
+      const specific = { ratePaise: 100000n, roomCategoryId: room, effectiveFrom: '2026-04-01' };
+      expect(await ask(room, '2026-10-31')).toMatchObject(specific);
+      expect(await ask(room, '2026-11-01')).toMatchObject(general);
+      expect(await ask(room, '2026-11-05')).toMatchObject(general);
+    });
+
+    it('same start date: the room-specific rate wins, whichever was entered last', async () => {
+      const { room, set, ask } = await setup('PROC-INJ');
+      const otherRoom = uuidv7();
+      await set(room, 2500, '2026-04-01');
+      await set(null, 1000, '2026-04-01');
+      await set(otherRoom, 3000, '2026-04-01');
+      expect(await ask(room, '2026-04-01')).toMatchObject({
+        ratePaise: 250000n,
+        roomCategoryId: room,
+      });
+      expect(await ask(otherRoom, '2026-04-01')).toMatchObject({
+        ratePaise: 300000n,
+        roomCategoryId: otherRoom,
+      });
+    });
+
+    it('newer room-specific rate applies to that room only, from its start date', async () => {
+      const { room, set, ask } = await setup('PROC-NST');
+      await set(null, 1000, '2026-04-01');
+      await set(room, 2500, '2026-11-01');
+      const general = { ratePaise: 100000n, roomCategoryId: null };
+      const specific = { ratePaise: 250000n, roomCategoryId: room };
+      expect(await ask(room, '2026-10-31')).toMatchObject(general);
+      expect(await ask(room, '2026-11-01')).toMatchObject(specific);
+      expect(await ask(room, '2026-11-05')).toMatchObject(specific);
+      expect(await ask(uuidv7(), '2026-11-05')).toMatchObject(general);
+      expect(await ask(null, '2026-11-05')).toMatchObject(general);
+    });
+
+    it('a room-specific rate alone prices that room and nothing else', async () => {
+      const { room, set, ask } = await setup('PROC-COLPO');
+      await set(room, 2500, '2026-04-01');
+      expect(await ask(room, '2026-10-26')).toMatchObject({ ratePaise: 250000n });
+      expect(await ask(uuidv7(), '2026-10-26')).toBeNull();
+      expect(await ask(null, '2026-10-26')).toBeNull();
+    });
+  });
+
   it('refuses negative rates at the database and cancelled services/tariffs in the helper', async () => {
     const serviceId = await svcId('PROC-DRESS-S');
     const cancelledId = await svcId('PROC-PAP'); // cancelled in the soft-cancel test above
