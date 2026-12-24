@@ -9,7 +9,7 @@ import {
   isAllowedKeyPath,
   matchVariants,
 } from './forbidden-terms';
-import { scanRepo, scopeFor } from './scan';
+import { scanFile, scanRepo, scopeFor } from './scan';
 
 // Terms are never written literally here: they come from the term list's own examples.
 const example = (id: string) => {
@@ -180,6 +180,73 @@ describe('scanRepo', () => {
         `packages/print/src/${alwaysExample.replace(' ', '-')}.tsx#path#pn16`,
       ].sort(),
     );
+  });
+});
+
+describe('i18n key scope (D-5 applies to key paths)', () => {
+  const file = 'apps/web/messages/en.json';
+  let root: string;
+
+  /** Key paths reported for a message file that holds `phrase` under every given key path. */
+  const reportedKeys = (keyPaths: readonly string[], phrase: string, rel = file) => {
+    const messages: Record<string, unknown> = {};
+    for (const keyPath of keyPaths) {
+      const segments = keyPath.split('.');
+      const leaf = segments.pop()!;
+      let node = messages;
+      for (const s of segments) node = (node[s] ??= {}) as Record<string, unknown>;
+      node[leaf] = phrase;
+    }
+    const abs = path.join(root, rel);
+    mkdirSync(path.dirname(abs), { recursive: true });
+    writeFileSync(abs, JSON.stringify(messages));
+    const findings = scanFile(root, rel);
+    expect(findings.every((f) => f.file === rel)).toBe(true);
+    return [...new Set(findings.map((f) => f.location))].sort();
+  };
+
+  beforeAll(() => {
+    root = mkdtempSync(path.join(tmpdir(), 'hmis-forbidden-i18n-'));
+  });
+
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  const strictKeys = [
+    ...['anc', 'antenatal', 'pregnancy', 'obstetrics', 'ultrasound', 'sonography'],
+    ...['scan', 'mtp', 'labour', 'usg', 'formF', 'form_f', 'form-f', 'pcpndt', 'ai'],
+  ];
+  // Hinglish, English and Devanagari strict-only phrases.
+  const strictPhrases = ['pn10', 'pn11', 'pn13', 'pn15'].map(example);
+
+  it.each(strictKeys)('%s keys get every term, at the top level and nested', (key) => {
+    const keyPaths = [`${key}.hint`, `opd.${key}.hint`, `opd.${key}Hint`].sort();
+    for (const phrase of strictPhrases) {
+      expect(reportedKeys(keyPaths, phrase), phrase).toEqual(keyPaths);
+    }
+  });
+
+  it.each(['newborn', 'birth', 'death', 'vaccine', 'paeds', 'patient'])(
+    '%s keys only get the unambiguous terms',
+    (key) => {
+      const keyPaths = [`${key}.hint`, `opd.${key}.hint`].sort();
+      for (const phrase of strictPhrases) {
+        expect(reportedKeys(keyPaths, phrase), phrase).toEqual([]);
+      }
+      expect(reportedKeys(keyPaths, alwaysExample)).toEqual(keyPaths);
+    },
+  );
+
+  it('uses the scopeFor order when a key path has both kinds of segment', () => {
+    // USG / Form F / AI first, then born baby, then the wider D-5 list.
+    expect(
+      reportedKeys(['usg.newborn.hint', 'newborn.ai.hint', 'labour.newborn.hint'], strictExample),
+    ).toEqual(['newborn.ai.hint', 'usg.newborn.hint']);
+  });
+
+  it('keeps a message file on a strict path strict for every key', () => {
+    expect(
+      reportedKeys(['newborn.hint', 'title'], strictExample, 'apps/web/src/anc/messages/en.json'),
+    ).toEqual(['newborn.hint', 'title']);
   });
 });
 
