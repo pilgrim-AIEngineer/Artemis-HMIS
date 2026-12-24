@@ -375,6 +375,14 @@ export async function registerPatient(
   const dob = resolveDob(input, istToday(now));
   if (!dob) throw new PatientInputError('patient.ageInvalid');
 
+  // One registration at a time per facility, until commit: the check below then sees a patient
+  // another desk is saving right now (#59). Always taken before the UHID row, which queues
+  // registrations anyway. A lock per mobile could deadlock with an import, which keeps that row
+  // while it goes through many mobiles.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`patient_register:${facilityId}`}, 0))`,
+  );
+
   if (input.mobile && !input.duplicateOverride) {
     const matches = await findDuplicates(tx, facilityId, {
       firstName: input.firstName,

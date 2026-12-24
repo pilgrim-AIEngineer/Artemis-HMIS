@@ -123,10 +123,11 @@ Covered in `11-opd-clinical` (OPD-01). The vitals desk list shows tokens in `wai
 - Two receptionists issuing tokens for the same doctor simultaneously never get the same number (concurrency test, 100 parallel requests).
 - Queue updates appear on other screens within 2 s.
 
-## 11. Implementation notes: visit and queue (REG-03, REG-04)
+## 11. Implementation notes: registration, visit and queue (REG-01, REG-03, REG-04)
 
 Decisions made while building PR 8; each is a setting or a one-line change.
 
+- **Same person saved twice at once** (two desks, a repeated request): `registerPatient` takes one advisory lock per facility before the duplicate check and keeps it until commit, so the second save gets the "Possible existing patient" list. Lock order: register lock, then the UHID series row.
 - **Follow-up window** runs from the patient's latest consultation with the same doctor that was not itself a follow-up (a follow-up does not extend it). The last valid day is `consultation date + validity days` (7 days = same weekday next week), counted on IST calendar days. The free count is the number of follow-ups allowed per consultation; when used up (or the window is over) the visit is `new`. Validity and free count come from `consultation_rule` (follow-up row), then `opd.followUpRulesByDoctor[doctor]`, then `opd.followUpValidityDays` / `opd.freeFollowUps` (Q6 defaults 7 / 1).
 - **Follow-up fee** is the rate of the follow-up consultation service in the payer's tariff (set it to ₹0 for a free follow-up). A doctor without a follow-up rule gets ₹0. Reception cannot choose `follow_up` when the patient is not entitled; a concession goes through a discount with approval (BIL-03).
 - **A missing fee is not given away**: a visit type without a consultation rule or rate gets ₹0 with `fee_basis` `no_rule` / `no_rate` and no automatic token; the queue shows it under "Visits without a token" with a warning.

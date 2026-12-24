@@ -246,6 +246,18 @@ describe('DPDP notice and consent at registration (D-9, #39)', () => {
     expect(all).toHaveLength(2); // only the first registration's two rows
   });
 
+  it('records consent once when the same registration arrives twice together (#59)', async () => {
+    const consentCount = () =>
+      f.db.$count(patientConsent, eq(patientConsent.facilityId, f.a.facilityId));
+    const before = await consentCount();
+    const create = () => reception.call((c) => c.patients.create(form({ mobile: '9415000807' })));
+    const out = await Promise.all([create(), create()]);
+    expect(out.map((o) => o.status).sort()).toEqual(['created', 'duplicates']);
+    const created = out.find((o) => o.status === 'created')!;
+    expect(await rowsOf(created.id)).toHaveLength(2);
+    expect(await consentCount()).toBe(before + 2);
+  });
+
   it('lets the desk give and withdraw WhatsApp; the latest answer wins', async () => {
     const out = await reception.call((c) => c.patients.create(form({ mobile: '9415000805' })));
     if (out.status !== 'created') throw new Error('not created');

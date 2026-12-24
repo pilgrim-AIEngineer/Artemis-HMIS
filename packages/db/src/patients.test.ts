@@ -5,7 +5,7 @@ import {
   updatePatientSchema,
   type CreatePatientInput,
 } from '@hmis/shared';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { auditLog, locality, patient } from '../schema';
 import {
@@ -323,6 +323,54 @@ describe('duplicate check (REG-01, docs/10 §3)', () => {
       );
       expect(Number(res.rows[0]?.s)).toBeCloseTo(trigramSimilarity(a, b), 5);
     }
+  });
+});
+
+describe('registering one person twice at the same moment (#59)', () => {
+  const attempt = (f: SeededFacility, over: Partial<CreatePatientInput> = {}) =>
+    withTx(ctx(f), (tx) =>
+      registerPatient(tx, f.facilityId, createPatientSchema.parse(form(over)), NOW),
+    );
+  const onMobile = (f: SeededFacility, mobile: string) =>
+    t.app
+      .select({ id: patient.id, uhid: patient.uhid })
+      .from(patient)
+      .where(and(eq(patient.facilityId, f.facilityId), eq(patient.mobile, mobile)));
+
+  it('creates one patient and shows it to the other desk, every time', async () => {
+    const f = await seedFacility(t.owner);
+    for (let round = 0; round < 12; round++) {
+      const mobile = `97100000${String(10 + round)}`;
+      const out = await Promise.all([attempt(f, { mobile }), attempt(f, { mobile })]);
+      expect(out.map((o) => o.status).sort()).toEqual(['created', 'duplicates']);
+      const created = out.find((o) => o.status === 'created')!;
+      const refused = out.find((o) => o.status === 'duplicates')!;
+      expect(refused.matches.map((m) => m.id)).toEqual([created.id]);
+      expect(await onMobile(f, mobile)).toEqual([{ id: created.id, uhid: created.uhid }]);
+    }
+  });
+
+  it('creates one patient out of ten requests and uses one UHID', async () => {
+    const f = await seedFacility(t.owner);
+    const before = await register(f, { firstName: 'Meena', mobile: '9720000001' });
+    const out = await Promise.all(
+      Array.from({ length: 10 }, () => attempt(f, { mobile: '9720000002' })),
+    );
+    expect(out.filter((o) => o.status === 'created')).toHaveLength(1);
+    expect(out.filter((o) => o.status === 'duplicates')).toHaveLength(9);
+    expect(await onMobile(f, '9720000002')).toHaveLength(1);
+    const after = await register(f, { firstName: 'Geeta', mobile: '9720000003' });
+    expect([before.uhid, after.uhid]).toEqual(['UH-000001', 'UH-000003']);
+  });
+
+  it('still registers two family members on one mobile together', async () => {
+    const f = await seedFacility(t.owner);
+    const [wife, husband] = await Promise.all([
+      register(f),
+      register(f, { firstName: 'Rakesh', sex: 'M', age: '31' }),
+    ]);
+    expect([wife.uhid, husband.uhid].sort()).toEqual(['UH-000001', 'UH-000002']);
+    expect(await onMobile(f, '9876543210')).toHaveLength(2);
   });
 });
 
