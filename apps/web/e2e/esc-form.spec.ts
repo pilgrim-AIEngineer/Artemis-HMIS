@@ -62,14 +62,27 @@ test('patient form: what the system filled in is not "typed", a changed tick is'
   await signInReady(page, E2E_USERS.reception);
   await registerPatient(page, { first: 'Kiran', last: 'Escwala', age: '31', mobile: '9415100086' });
   const patient = page.url().split('?')[0]!;
+  const first = page.getByLabel('First name');
+  const nameHi = page.getByLabel('Name in Hindi');
+
+  // Edit by a click, not a page load: the form then opens on what the earlier pages have already
+  // fetched, here the patient and the district and state suggested for a new one.
+  const openEdit = async () => {
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+    await expect(first).toHaveValue('Kiran');
+    await expect(nameHi).toHaveValue('किरण एस्क्वला');
+    await first.focus();
+  };
+  await openEdit();
+  await escTwice(page);
+  await expect(page).toHaveURL(patient);
 
   // Defaults (district, state) and the suggested Hindi name: typing a name and erasing it again.
   await page.goto('/reception/patients/new');
-  const first = page.getByLabel('First name');
   await first.fill('Esc');
-  await expect(page.getByLabel('Name in Hindi')).not.toHaveValue('');
+  await expect(nameHi).not.toHaveValue('');
   await first.fill('');
-  await expect(page.getByLabel('Name in Hindi')).toHaveValue('');
+  await expect(nameHi).toHaveValue('');
   await escTwice(page);
   await expect(page).toHaveURL(/\/reception$/);
 
@@ -81,7 +94,7 @@ test('patient form: what the system filled in is not "typed", a changed tick is'
   await escTwice(page);
   await expect(page).toHaveURL(/\/reception$/);
 
-  // Edit: untouched goes back to the patient; a tick alone is a change.
+  // Edit by a page load: untouched goes back to the patient; a tick alone is a change.
   await page.goto(`${patient}/edit`);
   await expect(first).toHaveValue('Kiran');
   await first.focus();
@@ -95,34 +108,8 @@ test('patient form: what the system filled in is not "typed", a changed tick is'
   await expect(keep(page)).toBeFocused();
   await question(page).getByRole('button', { name: 'Discard' }).click();
   await expect(page).toHaveURL(patient);
-});
 
-test('edit opened from the patient page: untouched goes straight back, and the Hindi name is safe', async ({
-  page,
-}) => {
-  await signInReady(page, E2E_USERS.reception);
-  // By clicks, not page loads: the form then opens on what the earlier pages have already fetched,
-  // here the patient and the district and state suggested for a new one.
-  await registerPatient(page, {
-    first: 'Pushpa',
-    last: 'Escwala',
-    age: '28',
-    mobile: '9415100088',
-  });
-  const patient = page.url().split('?')[0]!;
-  const first = page.getByLabel('First name');
-  const nameHi = page.getByLabel('Name in Hindi');
-  const openEdit = async () => {
-    await page.getByRole('link', { name: 'Edit', exact: true }).click();
-    await expect(first).toHaveValue('Pushpa');
-    await expect(nameHi).toHaveValue('पुश्पा एस्क्वला');
-    await first.focus();
-  };
-  await openEdit();
-  await escTwice(page);
-  await expect(page).toHaveURL(patient);
-
-  // The same with only the patient fetched before.
+  // Edit by a click again, now with only the patient fetched before.
   await page.goto(patient);
   await openEdit();
   await escTwice(page);
@@ -131,16 +118,16 @@ test('edit opened from the patient page: untouched goes straight back, and the H
   // A real change is still asked about, and correcting the English name leaves the Hindi one alone.
   await page.goto(patient);
   await openEdit();
-  await first.fill('Pushpaa');
+  await first.fill('Kirann');
   await escTwice(page);
   await expect(keep(page)).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(first).toHaveValue('Pushpaa');
+  await expect(first).toHaveValue('Kirann');
   await page.getByRole('button', { name: 'Save patient' }).click();
   await expect(page).toHaveURL(patient);
   await page.reload();
-  await expect(page.getByText('Pushpaa Escwala').first()).toBeVisible();
-  await expect(page.getByText('पुश्पा एस्क्वला').first()).toBeVisible();
+  await expect(page.getByText('Kirann Escwala').first()).toBeVisible();
+  await expect(page.getByText('किरण एस्क्वला').first()).toBeVisible();
 });
 
 test('the Esc that closes "Possible existing patient" stays on the form', async ({ page }) => {
