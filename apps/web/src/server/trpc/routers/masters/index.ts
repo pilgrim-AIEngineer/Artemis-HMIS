@@ -1,4 +1,10 @@
-import { getRate, MasterRefError, pickTariff, setServiceRate } from '@hmis/db';
+import {
+  getRate,
+  MasterRefError,
+  pickTariff,
+  RateReasonRequiredError,
+  setServiceRate,
+} from '@hmis/db';
 import {
   appUser,
   consultationRule,
@@ -582,8 +588,14 @@ export const mastersRouter = router({
     };
   }),
 
-  /** Sets a rate from a date (new row, or a same-day correction; see `setServiceRate`). */
+  /**
+   * Sets a rate from today or a later date (docs/40 D-7): a new row, or a correction of that
+   * date's rate, which needs a reason (see `setServiceRate`).
+   */
   setServiceRate: tariffs.input(serviceRateInputSchema).mutation(async ({ ctx, input }) => {
+    if (input.effectiveFrom < toIsoDate(istToday(ctx.now()))) {
+      throw appError('BAD_REQUEST', 'errors.masters.rateDatePast');
+    }
     try {
       return await ctx.tx((tx) =>
         setServiceRate(tx, {
@@ -593,9 +605,13 @@ export const mastersRouter = router({
           roomCategoryId: input.roomCategoryId,
           ratePaise: input.ratePaise,
           effectiveFrom: input.effectiveFrom,
+          reason: input.reason,
         }),
       );
     } catch (err) {
+      if (err instanceof RateReasonRequiredError) {
+        throw appError('BAD_REQUEST', 'errors.masters.rateReasonRequired');
+      }
       if (err instanceof MasterRefError) throw appError('NOT_FOUND', 'errors.notFound');
       translateDbError(err);
     }
@@ -609,6 +625,7 @@ export const mastersRouter = router({
         .db()
         .select({
           id: serviceRate.id,
+          roomCategoryId: serviceRate.roomCategoryId,
           ratePaise: serviceRate.ratePaise,
           effectiveFrom: serviceRate.effectiveFrom,
           status: serviceRate.status,

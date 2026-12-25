@@ -992,7 +992,10 @@
         "currentRate": "Rate today: {rate}",
         "history": "Rate history",
         "noHistory": "No rates entered yet.",
-        "replaced": "corrected"
+        "replaced": "corrected",
+        "reason": "Why is this rate being corrected?",
+        "reasonPlaceholder": "For example: typing mistake",
+        "reasonHelp": "This date already has a different rate. It stays in the history with your reason."
       }
     },
     "display": {
@@ -1148,7 +1151,9 @@
       "selfPayerProtected": "Cash / Self is needed for billing and cannot be removed or switched off.",
       "defaultTariffProtected": "There must always be one active default tariff.",
       "drugTaken": "A drug with the same name, strength, form and maker already exists.",
-      "notConsultation": "Choose a consultation service."
+      "notConsultation": "Choose a consultation service.",
+      "rateDatePast": "The start date must be today or later. Rates for past days cannot be changed.",
+      "rateReasonRequired": "This date already has a rate. Write why you are correcting it, then save again."
     },
     "patient": {
       "notFound": "This patient was not found. It may have been changed; please search again.",
@@ -3144,6 +3149,8 @@
       "dateRequired": "Effective date is missing",
       "dateInvalid": "Date cannot be read",
       "dateOutOfRange": "Date is before 2000 or more than a year ahead",
+      "dateInPast": "This date is in the past. Use today or a later date",
+      "rateExistsForDate": "This date already has a different rate. Correct it on the Rates screen",
       "dateDefaulted": "No date in the file; the chosen default date is used",
       "serviceConflictInFile": "Same code with a different name or category elsewhere in this file",
       "serviceCancelled": "This service was cancelled in Master data",

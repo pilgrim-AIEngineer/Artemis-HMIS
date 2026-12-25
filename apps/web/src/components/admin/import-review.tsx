@@ -2,7 +2,9 @@
 
 import {
   buildErrorReport,
+  istToday,
   toCsv,
+  toIsoDate,
   type ImportKind,
   type ImportRowStatus,
   type RowIssue,
@@ -222,6 +224,7 @@ export function ImportReview({ batchId }: { batchId: string }) {
               <Input
                 id="rv-date"
                 type="date"
+                min={toIsoDate(istToday())}
                 defaultValue={b.options.defaultEffectiveFrom ?? ''}
                 disabled={busy}
                 onBlur={(e) => {

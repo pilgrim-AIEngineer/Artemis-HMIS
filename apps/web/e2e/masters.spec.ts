@@ -2,6 +2,7 @@
  * FND-07: master data screens. Keyboard first (docs/05 §1.11), taps on the tablet project; soft
  * cancel with Undo; rates in rupees stored as paise; reception is kept out.
  */
+import { addDays, parseIsoDate, toIsoDate } from '@hmis/shared';
 import { expect, test, type Page } from '@playwright/test';
 import { E2E_USERS } from './fixtures';
 import { signInReady } from './helpers';
@@ -116,9 +117,24 @@ test('rates: set a price in rupees, see it, correct it, history keeps the old on
   await expect(dialog).toHaveCount(0);
   await expect(row).toContainText('₹400.00');
 
+  // Past days are not offered, and a typed one is refused in plain words.
   await row.getByRole('button', { name: svc.name }).click();
+  const from = dialog.getByLabel('Applies from');
+  const today = await from.inputValue();
+  await expect(from).toHaveAttribute('min', today);
   await dialog.getByLabel('New rate (₹)').fill('450');
+  await from.fill(toIsoDate(addDays(parseIsoDate(today), -1)));
   await dialog.getByRole('button', { name: 'Save rate' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('must be today or later');
+
+  // A different price for the same date is a correction: it needs a reason.
+  await from.fill(today);
+  const reason = dialog.getByLabel('Why is this rate being corrected?');
+  await expect(reason).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Save rate' })).toBeDisabled();
+  await reason.fill('Typing mistake');
+  await dialog.getByRole('button', { name: 'Save rate' }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(row).toContainText('₹450.00');
 
   await row.getByRole('button', { name: svc.name }).click();
@@ -126,6 +142,7 @@ test('rates: set a price in rupees, see it, correct it, history keeps the old on
   await expect(history).toContainText('₹450.00');
   await expect(history).toContainText('₹400.00');
   await expect(history).toContainText('corrected');
+  await expect(history).toContainText('Typing mistake');
 });
 
 test('payers: only Cash / Self can be switched on', async ({ page }, info) => {

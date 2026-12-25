@@ -435,6 +435,7 @@ describe('patient import (MIG-01)', () => {
 });
 
 describe('rate list import (MIG-01)', () => {
+  const NOW = new Date('2026-04-01T05:00:00Z'); // the lists start this day: no earlier (D-7)
   const HEAD = ['Code', 'Particulars', 'Type', 'Tariff', 'Rate', 'W.E.F', 'GST %'];
   const rateSheet = (): Cell[][] => [
     ['Rate list 2026', null, null, null, null, null, null],
@@ -567,9 +568,39 @@ describe('rate list import (MIG-01)', () => {
       .from(serviceRate)
       .where(and(eq(serviceRate.serviceId, svc!.id), eq(serviceRate.status, 'active')));
     expect(rates).toHaveLength(1);
+
+    // Months later the same rates are still "already there", not backdated.
+    const later = await createImportBatch(
+      ctx,
+      { kind: 'services_rates', fileName: 'rates.xlsx', bytes: await xlsx(rateSheet()) },
+      new Date('2026-10-26T05:00:00Z'),
+    );
+    expect((await statuses(ctx, later)).slice(0, 2)).toEqual(['unchanged', 'unchanged']);
   });
 
-  it('a corrected rate for the same date cancels the old row instead of overwriting it', async () => {
+  it('refuses a new rate dated before today, in the check and again in the commit', async () => {
+    const { f, ctx } = await facilityWithMasters();
+    const csv =
+      'Code,Particulars,Type,Tariff,Rate,W.E.F\n' +
+      'SVC-PAST,Past,misc,Standard (Cash),10,31/03/2026\n' +
+      'SVC-TODAY,Today,misc,Standard (Cash),10,01/04/2026\n';
+    const id = await createImportBatch(
+      ctx,
+      { kind: 'services_rates', fileName: 'x.csv', bytes: csvBytes(csv) },
+      NOW,
+    );
+    expect(await statuses(ctx, id)).toEqual(['error', 'ok']);
+    const out = await commitImportBatch(ctx, id, new Date('2026-04-01T18:30:00Z')); // 2 Apr IST
+    expect(out.counts).toEqual({ error: 1, failed: 1 });
+    expect((await rowsOf(ctx, id)).map(codes)).toEqual([['dateInPast'], ['dateInPast']]);
+    const made = await t.app
+      .select()
+      .from(service)
+      .where(and(eq(service.facilityId, f.facilityId), sql`${service.code} like 'SVC-%'`));
+    expect(made).toEqual([]);
+  });
+
+  it('refuses to correct the rate of a date; a later date is a new rate', async () => {
     const { f, ctx } = await facilityWithMasters();
     const head = [
       'service_code',
@@ -579,23 +610,21 @@ describe('rate list import (MIG-01)', () => {
       'rate_inr',
       'effective_from',
     ];
-    const one = (rate: string) =>
-      xlsx([head, ['SVC-ONE', 'One', 'misc', 'Standard (Cash)', rate, '2026-04-01']], 'Data');
-    await commitImportBatch(
-      ctx,
-      await createImportBatch(
-        ctx,
-        { kind: 'services_rates', fileName: 'a.xlsx', bytes: await one('100') },
-        NOW,
-      ),
-      NOW,
-    );
+    const upload = async (rate: string, from = '2026-04-01') => {
+      const row = ['SVC-ONE', 'One', 'misc', 'Standard (Cash)', rate, from];
+      const bytes = await xlsx([head, row], 'Data');
+      return createImportBatch(ctx, { kind: 'services_rates', fileName: 'a.xlsx', bytes }, NOW);
+    };
+    const first = await upload('100');
+    const checkedTooEarly = await upload('1000');
+    await commitImportBatch(ctx, first, NOW);
+    await commitImportBatch(ctx, checkedTooEarly, NOW);
+    const [late] = await rowsOf(ctx, checkedTooEarly);
+    expect([late!.status, codes(late!)]).toEqual(['failed', ['rateExistsForDate']]);
+    const [refused] = await rowsOf(ctx, await upload('1000'));
+    expect([refused!.status, codes(refused!)]).toEqual(['error', ['rateExistsForDate']]);
 
-    const second = await createImportBatch(
-      ctx,
-      { kind: 'services_rates', fileName: 'b.xlsx', bytes: await one('1000') },
-      NOW,
-    );
+    const second = await upload('1000', '2026-04-02');
     const [row] = await rowsOf(ctx, second);
     expect(row!.status).toBe('ok');
     expect(codes(row!)).toContain('rateChangeLarge'); // 10x: probably a typo, flagged for the user
@@ -608,7 +637,7 @@ describe('rate list import (MIG-01)', () => {
       .where(and(eq(service.facilityId, f.facilityId), eq(service.code, 'SVC-ONE')));
     const all = await t.app.select().from(serviceRate).where(eq(serviceRate.serviceId, svc!.id));
     expect(all.map((r) => [r.ratePaise, r.status]).sort()).toEqual([
-      [10000n, 'cancelled'],
+      [10000n, 'active'],
       [100000n, 'active'],
     ]);
   });
@@ -757,7 +786,7 @@ describe('the committed Excel templates (docs/33 §9)', () => {
         'Standard (Cash)',
         '',
         '1250.50',
-        '2026-04-01',
+        '2026-10-26',
       ],
     ]);
     const id = await createImportBatch(

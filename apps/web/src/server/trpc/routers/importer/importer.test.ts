@@ -1,4 +1,7 @@
 import { patient, service } from '@hmis/db/schema';
+import { buildWorkbook } from '@hmis/db/templates';
+import { TEMPLATES } from '@hmis/db/templates/spec';
+import { istToday, toIsoDate } from '@hmis/shared';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
@@ -114,11 +117,12 @@ describe('importer flow (MIG-01)', () => {
     expect((await admin.call((c) => c.importer.get({ batchId: up.batchId }))).counts).toEqual({
       error: 1,
     });
+    const today = toIsoDate(istToday());
     await admin.call((c) =>
-      c.importer.remap({ batchId: up.batchId, options: { defaultEffectiveFrom: '2026-04-01' } }),
+      c.importer.remap({ batchId: up.batchId, options: { defaultEffectiveFrom: today } }),
     );
     const got = await admin.call((c) => c.importer.get({ batchId: up.batchId }));
-    expect(got.options.defaultEffectiveFrom).toBe('2026-04-01');
+    expect(got.options.defaultEffectiveFrom).toBe(today);
     // The fixture facility has no tariffs: the row is reported, never guessed.
     expect(
       (await admin.call((c) => c.importer.rows({ batchId: up.batchId })))[0]!.issues.map(
@@ -173,5 +177,17 @@ describe('importer flow (MIG-01)', () => {
       expect(tpl.fileName).toBe(file);
       expect(Buffer.from(tpl.base64, 'base64').subarray(0, 2).toString()).toBe('PK'); // a zip
     }
+  });
+
+  it('the rate template says "today or later" and its example date is today', async () => {
+    const tpl = await admin.call((c) => c.importer.template({ kind: 'services_rates' }));
+    const wb = buildWorkbook(TEMPLATES[0]!); // any workbook: load() replaces what it holds
+    await wb.xlsx.load(Buffer.from(tpl.base64, 'base64') as unknown as ArrayBuffer);
+    const row = wb
+      .getWorksheet('Instructions')!
+      .getRows(2, 20)!
+      .find((r) => r.getCell(1).value === 'effective_from')!;
+    expect(row.getCell(3).value).toContain('today or later');
+    expect(row.getCell(5).value).toBe(toIsoDate(istToday()));
   });
 });
