@@ -21,10 +21,10 @@ const alwaysExample = example('pn01');
 const strictExample = example('pn15');
 
 describe('FORBIDDEN_TERMS', () => {
-  it('covers every pattern in docs/30 §1 plus the issue #13 variants with unique ids', () => {
-    expect(FORBIDDEN_TERMS).toHaveLength(23);
-    expect(new Set(FORBIDDEN_TERMS.map((t) => t.id)).size).toBe(23);
-    expect(FORBIDDEN_TERMS.filter((t) => t.tier === 'always')).toHaveLength(17);
+  it('covers every pattern in docs/30 §1 plus the issue #13 and #73 variants with unique ids', () => {
+    expect(FORBIDDEN_TERMS).toHaveLength(29);
+    expect(new Set(FORBIDDEN_TERMS.map((t) => t.id)).size).toBe(29);
+    expect(FORBIDDEN_TERMS.filter((t) => t.tier === 'always')).toHaveLength(19);
   });
 
   it.each(FORBIDDEN_TERMS.flatMap((t) => t.examples.map((e) => [t.id, e] as const)))(
@@ -180,6 +180,24 @@ describe('scanRepo', () => {
         `packages/print/src/${alwaysExample.replace(' ', '-')}.tsx#path#pn16`,
       ].sort(),
     );
+  });
+});
+
+describe('scanFile', () => {
+  it('reports a repeated line every time, in the tier of its file (#158)', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'hmis-forbidden-lines-'));
+    try {
+      const scan = (rel: string) => {
+        mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+        writeFileSync(path.join(root, rel), `${strictExample}\nok\n${strictExample}\n`);
+        return scanFile(root, rel).map((f) => `${f.file}#${f.location}`);
+      };
+      expect(scan('billing/a.ts')).toEqual([]);
+      expect(scan('anc/a.ts')).toEqual(['anc/a.ts#1', 'anc/a.ts#3']);
+      expect(scan('anc/b.ts')).toEqual(['anc/b.ts#1', 'anc/b.ts#3']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

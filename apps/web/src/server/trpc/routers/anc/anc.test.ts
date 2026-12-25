@@ -151,6 +151,24 @@ describe('ANC procedures (OPD-05, AGENTS.md rule 6)', () => {
     expect(err2.code).toBe('BAD_REQUEST');
   });
 
+  it('stores no visit whose remarks carry one of the D-13 phrasings (#73)', async () => {
+    const { pregnancyId } = await create(await woman());
+    const save = (remarks: string) =>
+      who.assistant.call((c) => c.anc.saveVisit({ pregnancyId, visitDate: lmp(), remarks }));
+    const saved = async () =>
+      (await who.assistant.call((c) => c.anc.get({ pregnancyId }))).visits.map((v) => v.remarks);
+    for (const id of ['pn24', 'pn25', 'pn26', 'pn27', 'pn28', 'pn29']) {
+      const err = await trpcError(save(forbidden(id)));
+      expect(err.code, id).toBe('BAD_REQUEST');
+      expect(err.message, id).toContain('validation.forbiddenTerm');
+      expect(err.message, id).not.toContain(forbidden(id));
+    }
+    expect(await saved()).toEqual([]);
+    const ok = 'baby movements good, beta-hCG positive, बेटाडीन से साफ करें';
+    await save(ok);
+    expect(await saved()).toEqual([ok]);
+  });
+
   it('shows the assessment of a dating scan without saving it', async () => {
     const patientId = await woman();
     const { pregnancyId } = await create(patientId);

@@ -46,6 +46,47 @@ const SEX = String.raw`(?:s[e3]x|gender)`;
 const BABY = String.raw`(?:baby|babies)`;
 const GENDERED = String.raw`(?:male|female|boy|girl|m\s*/\s*f)`;
 
+// Building blocks for the D-13 phrasings (pn24 onwards), which match whole words near each other.
+const LETTER = String.raw`\p{L}\p{M}`;
+/**
+ * The end of a word in any script: JavaScript's `\b` does not work around Devanagari. A digit may
+ * follow (or come before, see `phrase`), because "2" is often typed onto the word.
+ */
+const END = `(?![${LETTER}])`;
+const word = (alternatives: string) => `(?:${alternatives})${END}`;
+/** Between two words of one clause: anything but a letter, a comma or the end of a sentence. */
+const SPACE = String.raw`[^${LETTER}\p{N},.;!?।|\n]+`;
+/** `a` and `b` in either order, at most three words apart in one sentence. */
+const near = (a: string, b: string) => {
+  const gap = String.raw`(?:${SPACE}[${LETTER}\p{N}]+){0,3}${SPACE}`;
+  return `${a}${gap}${b}|${b}${gap}${a}`;
+};
+/** A term that starts at the beginning of a word, in any script. */
+const phrase = (id: string, tier: ForbiddenTier, source: string, examples: readonly string[]) =>
+  term(id, tier, `(?<![${LETTER}])(?:${source})`, examples);
+
+const LADKA = 'la+(?:rr?|dd?)a*k(?:a+|i+|e+|iy?[ao]+n?|on?)';
+const CHHORI = 'chh+or(?:a+|i+|e+|iy?[ao]+n?)';
+const LADKA_HI = String.raw`लड़?क(?:ा|ि|ी|े|ो)[\p{L}\p{M}]*`;
+const CHHORI_HI = String.raw`छोर(?:ा|ी|े|िय[\p{L}\p{M}]*)`;
+/** Small words often typed onto the noun; any other ending makes another word, like बेटाडीन. */
+const ATTACHED_HI = String.raw`(?:को|का|की|के|से|ने|में|है|हैं|हो[\p{L}\p{M}]*)?`;
+const BETA_HI = String.raw`बेट(?:ा|ी|े|ों?|िय[\p{L}\p{M}]*)${ATTACHED_HI}`;
+const GENDERED_WORD = word(
+  `(?:fe)?males?|boys?|girls?|sons?|daughters?|${LADKA}|${CHHORI}|${LADKA_HI}|${CHHORI_HI}|${BETA_HI}`,
+);
+
+const UNBORN_HI = 'garbh|bhrun|bhroon|भ्रूण|गर्भ|गर्भस्थ';
+const UNBORN = `${FETUS}|${UNBORN_HI}`;
+const TWINS = 'twins?|triplets?';
+/** " is a ", " will be ", "'s a ": up to the next word. A line break after the verb ends nothing. */
+const IS_A =
+  String.raw`(?:${SPACE}(?:is|are|will${SPACE}be)(?:(?:${SPACE}|\s+)an?)?|` +
+  String.raw`[^${LETTER}\s]?s${SPACE}an?)(?:${SPACE}|\s+)`;
+const GENDER_HI = 'जे(?:ं|न्)डर|सेक्स|लिंग';
+const GENITALIA = String.raw`genitalia|genitals|genital\s+organs?|जननांग`;
+const CHROMOSOMES = String.raw`(?:4[5-7]\s*,?\s*)?x\s?[xy]y?|y\s+chromosome`;
+
 export const FORBIDDEN_TERMS: readonly ForbiddenTerm[] = [
   term('pn01', 'always', String.raw`fetal\s*sex`, ['fetal sex', 'Fetal  Sex']),
   term('pn02', 'always', String.raw`foetal\s*sex`, ['foetal sex']),
@@ -93,7 +134,7 @@ export const FORBIDDEN_TERMS: readonly ForbiddenTerm[] = [
     'girl unborn child',
   ]),
   term('pn20', 'always', String.raw`\bs[e3]x\s*determination\b`, ['sex determination']),
-  term('pn21', 'always', 'बेटा|बेटी', ['बेटा', 'बेटी', 'पेट में बेटा']),
+  term('pn21', 'always', `बेट(?:ा|ी)${ATTACHED_HI}${END}`, ['बेटा', 'बेटी', 'पेट में बेटा']),
   term('pn22', 'always', 'लिंग\\s*(निर्धारण|परीक्षण|जांच|जाँच|पता)', [
     'लिंग निर्धारण',
     'लिंग परीक्षण',
@@ -101,6 +142,86 @@ export const FORBIDDEN_TERMS: readonly ForbiddenTerm[] = [
   term('pn23', 'always', String.raw`\b(?:garbh|bhrun|bhroon)\s+(?:ka|ki|ke)?\s*ling\b`, [
     'garbh ka ling',
     'bhrun ka ling',
+  ]),
+  // Added for issue #73 (decision D-13). In the sentence patterns the words stand side by side.
+  phrase('pn24', 'always', `(?:${UNBORN}|${BABY})${IS_A}${GENDERED_WORD}`, [
+    'fetus is a boy',
+    'fetus will be a girl',
+    'unborn child is female',
+    'baby is a girl',
+    'baby will be a boy',
+    'baby is a son',
+    'babies are girls',
+    "baby's a girl",
+    'fetus is\na boy',
+    'garbh is ladka',
+  ]),
+  phrase('pn25', 'always', near(word(`${UNBORN}|${BABY}`), word(`${GENITALIA}|${CHROMOSOMES}`)), [
+    'fetal genitalia',
+    'genitalia of the fetus',
+    'XY fetus',
+    'fetus karyotype 46,XX',
+    'भ्रूण XY',
+  ]),
+  phrase(
+    'pn26',
+    'strict',
+    `(?:it|${TWINS})${IS_A}${GENDERED_WORD}|` +
+      `(?:${BABY}|${TWINS})${SPACE}${GENDERED_WORD}|${GENDERED_WORD}${SPACE}${word(`${BABY}|${TWINS}`)}`,
+    [
+      'it is a girl',
+      'it will be a boy',
+      "it's a boy",
+      'its a girl',
+      'baby boy',
+      'baby: female',
+      'male baby',
+      'twin girls on scan',
+      'twins are boys',
+    ],
+  ),
+  phrase(
+    'pn27',
+    'strict',
+    // The English pairs are pn01-pn09, pn16 and pn17.
+    near(
+      word(`${UNBORN_HI}|ba(?:ch|c)?ch+[ae]|बेबी|शिशु|बच्च(?:ा|े|ों)`),
+      word(`${SEX}|${GENDER_HI}`),
+    ) +
+      '|' +
+      near(word(`${FETUS}|${BABY}`), word(GENDER_HI)),
+    [
+      'भ्रूण जेंडर',
+      'बच्चे का जेंडर',
+      'बच्चा सेक्स',
+      'गर्भ का लिंग',
+      'जेंडर क्या है बच्चे का',
+      'bachche ka gender',
+      'baby का जेंडर',
+    ],
+  ),
+  phrase('pn28', 'strict', word(`${LADKA_HI}|${CHHORI_HI}|${BETA_HI}`), [
+    'लड़के',
+    'लड़कों',
+    'लड़कियां',
+    'लड़कियाँ',
+    'लडका',
+    'बेटे',
+    'बेटों',
+    'बेटियां',
+    'बेटियाँ',
+    'छोरा',
+    'छोरी',
+    '2बेटियां',
+  ]),
+  phrase('pn29', 'strict', word(`${LADKA}|${CHHORI}`), [
+    'ladkaa',
+    'ladkii',
+    'ladkiya',
+    'ladkiyan',
+    'ladakaa',
+    'ladke',
+    'chhori',
   ]),
 ];
 
@@ -129,6 +250,8 @@ export function matchVariants(text: string): string[] {
   const split = nfc
     .replace(/([\p{Ll}\d])(\p{Lu})/gu, '$1 $2')
     .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1 $2')
+    // A full stop that ends a sentence becomes a line break, so `near` still sees the end.
+    .replace(/\.(?=\s|$)/g, '\n')
     .replace(/[_\-./]+/g, ' ');
   return split === nfc ? [nfc] : [nfc, split];
 }
