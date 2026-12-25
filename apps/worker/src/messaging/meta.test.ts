@@ -75,6 +75,35 @@ describe('Meta Cloud API adapter', () => {
     expect(e.message).not.toContain('9198');
   });
 
+  it('tells a refused login or account from a fault of one message', async () => {
+    const send = async (status: number, error: unknown) => {
+      const { provider } = mock(() => json(status, { error }));
+      return (await provider.sendTemplate(req).catch((x: unknown) => x)) as MessagingError;
+    };
+    const refused = { accountLevel: true };
+    expect(await send(401, { code: 190 })).toMatchObject({ message: 'meta:401:190', ...refused });
+    for (const status of [401, 403])
+      expect(await send(status, {})).toMatchObject({ message: `meta:${status}`, ...refused });
+    for (const code of [10, 33, 190, 200, 299, 368, 131005, 131031, 131042, 133010])
+      expect(await send(400, { code })).toMatchObject({ message: `meta:400:${code}`, ...refused });
+    expect(await send(400, { code: 100, error_subcode: 33 })).toMatchObject(refused);
+
+    const oneMessage = { accountLevel: false, retryable: false };
+    for (const code of [undefined, 100, 199, 300, 131026, 132001])
+      expect(await send(400, { code })).toMatchObject(oneMessage);
+    expect(await send(400, { code: 100, error_subcode: 2494010 })).toMatchObject(oneMessage);
+    for (const status of [429, 500, 503])
+      expect(await send(status, { code: 4 })).toMatchObject({ ...oneMessage, retryable: true });
+  });
+
+  it('never copies a code that is not a short number', async () => {
+    for (const code of ['to 919876543210', '919876543210', 'tok', { a: 1 }]) {
+      const { provider } = mock(() => json(401, { error: { code } }));
+      const e = (await provider.sendTemplate(req).catch((x: unknown) => x)) as MessagingError;
+      expect(e.message).toBe('meta:401');
+    }
+  });
+
   it('uploads a document, then sends it by media id', async () => {
     const { calls, provider } = mock((url) =>
       url.endsWith('/media')
