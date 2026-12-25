@@ -11,6 +11,7 @@ import {
   providerTemplateName,
   receiptVariables,
   reminderInstant,
+  reminderRunDate,
   renderTemplate,
   RETRY_WINDOW_MS,
   templateParams,
@@ -58,6 +59,12 @@ describe('quiet hours 9 pm – 8 am', () => {
     const noon = IST('2026-10-26T12:00:00');
     expect(afterQuietHours(noon)).toEqual(noon);
     expect(reminderInstant('2026-10-27')).toEqual(IST('2026-10-27T10:00:00'));
+  });
+
+  it('knows the date of the latest 7 pm reminder run', () => {
+    expect(reminderRunDate(IST('2026-10-26T18:59:59'))).toBe('2026-10-25');
+    expect(reminderRunDate(IST('2026-10-26T19:00:00'))).toBe('2026-10-26');
+    expect(reminderRunDate(IST('2026-10-27T00:30:00'))).toBe('2026-10-26');
   });
 });
 

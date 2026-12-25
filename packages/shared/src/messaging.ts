@@ -64,6 +64,8 @@ export const QUIET_FROM_HOUR = 21;
 export const QUIET_UNTIL_HOUR = 8;
 /** Reminders are scheduled for 10 am (docs/21 §3). */
 export const REMINDER_HOUR_IST = 10;
+/** The run that queues the next morning's reminders is due at 7 pm (docs/01 §2). */
+export const REMINDER_RUN_HOUR_IST = 19;
 
 const istHour = (d: Date) => new Date(d.getTime() + IST_OFFSET_MS).getUTCHours();
 
@@ -82,6 +84,12 @@ export function afterQuietHours(d: Date): Date {
 /** 10:00 IST on the IST calendar date `date` (`YYYY-MM-DD`). */
 export const reminderInstant = (date: string): Date =>
   new Date(`${date}T${String(REMINDER_HOUR_IST).padStart(2, '0')}:00:00+05:30`);
+
+/** The IST calendar date of the latest 7 pm reminder run due at or before `now`. */
+export const reminderRunDate = (now: Date): string =>
+  new Date(now.getTime() + IST_OFFSET_MS - REMINDER_RUN_HOUR_IST * 3_600_000)
+    .toISOString()
+    .slice(0, 10);
 
 // ---------------------------------------------------------------- templates
 
