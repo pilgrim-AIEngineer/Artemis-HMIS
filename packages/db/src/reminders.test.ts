@@ -253,6 +253,25 @@ describe('a missed or failed run (#82)', () => {
     for (const p of [bad, good]) expect(await outbox(p)).toHaveLength(1);
   });
 
+  it.each([
+    { days: 2, queuedAt: '2027-10-19T19:00:00', sendAt: '2027-10-20T10:00:00' },
+    { days: 0, queuedAt: '2027-10-21T18:00:00', sendAt: '2027-10-22T10:00:00' },
+  ])('keeps a vaccine reminder still waiting on the due date, lead time $days', async (c) => {
+    const setLead = (days: number) =>
+      fx.run((tx) => writeSetting(tx, fx.f.facilityId, 'immunisation.reminderLeadDays', days));
+    await setLead(c.days);
+    const p = await child('2027-09-10'); // due on 22 Oct
+    // Queued, then the server is off. Back late the evening before, or in the morning of the day.
+    await run(c.queuedAt);
+    for (const back of ['2027-10-21T22:00:00', '2027-10-22T07:00:00', '2027-10-22T18:59:00']) {
+      await run(back);
+      expect(await outbox(p)).toMatchObject([{ status: 'queued', sendAfter: IST(c.sendAt) }]);
+    }
+    await run('2027-10-22T19:00:00');
+    expect(await outbox(p)).toMatchObject([{ status: 'cancelled', cancelReason: 'too_late' }]);
+    await setLead(2);
+  });
+
   it('a facility whose visits cannot be read fails too, without the query in the error', async () => {
     await fx.t.owner.execute(sql`alter table clinical_note rename to clinical_note_gone`);
     const run = queueDailyRemindersAll(fx.t.app, at7pm('2027-09-01'));

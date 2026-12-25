@@ -169,7 +169,7 @@ export async function queueDailyReminders(
     }
   }
 
-  const vaccine = await refreshDueVaccineReminders(db, facilityId, now);
+  const vaccine = await refreshDueVaccineReminders(db, facilityId, now, tomorrow);
   out.vaccine = vaccine.queued;
   failed += vaccine.failed;
   if (failed > 0) throw new ReminderRunError(failed);

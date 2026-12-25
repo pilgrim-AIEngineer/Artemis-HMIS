@@ -317,7 +317,8 @@ export interface ReminderOutcome {
  * one message per next due date, listing every compulsory dose due that day, going out `lead` days
  * before at 10:00 IST (not in quiet hours). Anything queued for another date is cancelled. Needs
  * the WhatsApp consent on record and a mobile; the counter never waits for the internet (rule 11),
- * the worker's sender (MSG-01) delivers the queued rows later.
+ * the worker's sender (MSG-01) delivers the queued rows later. With `keepFrom` (the daily run) it is
+ * never too late for a message already waiting for a due date from that day on: it still goes out.
  */
 export async function refreshVaccineReminder(
   tx: Tx,
@@ -326,6 +327,7 @@ export async function refreshVaccineReminder(
   rows: readonly ScheduleRow[],
   lead: number,
   now: Date,
+  keepFrom?: string,
 ): Promise<ReminderOutcome> {
   const cancel = async (keepKey: string | null, reason: string) => {
     const open = await tx
@@ -361,12 +363,12 @@ export async function refreshVaccineReminder(
     await cancel(null, 'no_mobile');
     return { queued: null, skipped: 'no_mobile' };
   }
+  const key = `${VACCINE_REMINDER}:${p.id}:${next}`;
   const sendAt = reminderSendAt(next, lead, now);
   if (sendAt === null) {
-    await cancel(null, 'too_late');
+    await cancel(keepFrom && next >= keepFrom ? key : null, 'too_late');
     return { queued: null, skipped: 'too_late' };
   }
-  const key = `${VACCINE_REMINDER}:${p.id}:${next}`;
   await cancel(key, 'schedule_changed');
   const doses = dosesDueOn(rows, next);
   const variables = {
@@ -1366,12 +1368,14 @@ export async function paedsRxContext(
  * whose next dose falls within the lead window, so a reminder missed at the time of the last dose
  * (consent given later, setting changed) still goes out. One transaction per child:
  * one that fails is only counted (the error can carry patient data) and the others go on. A message
- * already sent for the due date is not queued again when the run repeats (retry, missed run).
+ * already sent for the due date is not queued again when the run repeats (retry, missed run), and
+ * one still waiting for a due date from `firstDay` (the first day this run is for) on is kept.
  */
 export async function refreshDueVaccineReminders(
   db: Db,
   facilityId: string,
   now: Date,
+  firstDay: string,
 ): Promise<{ queued: number; failed: number }> {
   const rules = await paedsRules(db, facilityId);
   const due = await dueSoon(db, facilityId, now, {
@@ -1404,6 +1408,7 @@ export async function refreshDueVaccineReminders(
         card.rows,
         card.rules.reminderLeadDays,
         now,
+        firstDay,
       );
       if (out.queued) run.queued += 1;
     }).catch(() => {
