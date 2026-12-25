@@ -1,7 +1,7 @@
 /**
  * Esc on the entry forms (REG-01, FND-06; docs/05 §1.9 "Forgiving"): the first press leaves the
  * field, the next goes back, and a form with something typed in it asks first. Keyboard only, so
- * these run on the desktop project. Nothing here changes a saved value.
+ * these run on the desktop project. The only saved values changed are those of patients made here.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { E2E_USERS } from './fixtures';
@@ -95,6 +95,52 @@ test('patient form: what the system filled in is not "typed", a changed tick is'
   await expect(keep(page)).toBeFocused();
   await question(page).getByRole('button', { name: 'Discard' }).click();
   await expect(page).toHaveURL(patient);
+});
+
+test('edit opened from the patient page: untouched goes straight back, and the Hindi name is safe', async ({
+  page,
+}) => {
+  await signInReady(page, E2E_USERS.reception);
+  // By clicks, not page loads: the form then opens on what the earlier pages have already fetched,
+  // here the patient and the district and state suggested for a new one.
+  await registerPatient(page, {
+    first: 'Sunita',
+    last: 'Escwala',
+    age: '28',
+    mobile: '9415100088',
+  });
+  const patient = page.url().split('?')[0]!;
+  const first = page.getByLabel('First name');
+  const nameHi = page.getByLabel('Name in Hindi');
+  const openEdit = async () => {
+    await page.getByRole('link', { name: 'Edit', exact: true }).click();
+    await expect(first).toHaveValue('Sunita');
+    await expect(nameHi).toHaveValue('सुनीता एस्क्वला');
+    await first.focus();
+  };
+  await openEdit();
+  await escTwice(page);
+  await expect(page).toHaveURL(patient);
+
+  // The same with only the patient fetched before.
+  await page.goto(patient);
+  await openEdit();
+  await escTwice(page);
+  await expect(page).toHaveURL(patient);
+
+  // A real change is still asked about, and correcting the English name leaves the Hindi one alone.
+  await page.goto(patient);
+  await openEdit();
+  await first.fill('Sunitaa');
+  await escTwice(page);
+  await expect(keep(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(first).toHaveValue('Sunitaa');
+  await page.getByRole('button', { name: 'Save patient' }).click();
+  await expect(page).toHaveURL(patient);
+  await page.reload();
+  await expect(page.getByText('Sunitaa Escwala').first()).toBeVisible();
+  await expect(page.getByText('सुनीता एस्क्वला').first()).toBeVisible();
 });
 
 test('the Esc that closes "Possible existing patient" stays on the form', async ({ page }) => {

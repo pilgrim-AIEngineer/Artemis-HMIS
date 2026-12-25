@@ -186,12 +186,13 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
 
   useEffect(() => {
     const d = defaults.data;
-    if (!d || familyOf) return;
+    // `enabled` stops the fetch, not data cached by an earlier New patient: check `edit` here too.
+    if (!d || edit || familyOf) return;
     const region = { district: d.district ?? '', state: d.state ?? '' };
     if (!form.getValues('district')) setValue('district', region.district);
     if (!form.getValues('state')) setValue('state', region.state);
     prefilled.current = { ...blank, ...region };
-  }, [defaults.data, familyOf, form, setValue]);
+  }, [defaults.data, edit, familyOf, form, setValue]);
 
   // --- derived hints
   const [firstName, middleName, lastName, age, dob, mobile, localityName, noMobileTick, hiTouched] =
@@ -220,14 +221,15 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
     whatsapp: v.consentWhatsapp === '1' && v.noMobile !== '1',
   });
 
-  // Hindi name: suggested from the English one until the receptionist types their own.
+  // Hindi name: suggested from the English one until the receptionist types their own. Never when
+  // editing: `hiTouched` is still blank on the first render, even if the patient is already loaded.
   useEffect(() => {
-    if (hiTouched) return;
+    if (edit || hiTouched) return;
     const s = transliterateToDevanagari(
       joinName({ firstName: firstName ?? '', middleName, lastName }),
     );
     setValue('nameHi', s);
-  }, [firstName, middleName, lastName, hiTouched, setValue]);
+  }, [edit, firstName, middleName, lastName, hiTouched, setValue]);
 
   const ageHint = useMemo(() => {
     if (age) {
