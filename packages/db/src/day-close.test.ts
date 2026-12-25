@@ -6,7 +6,7 @@
  * Each group works in its own facility, because a facility close is facility-wide and permanent.
  * Synthetic data only.
  */
-import type { RoleKey, TenderInput } from '@hmis/shared';
+import { ZERO_MODE_TOTALS, type RoleKey, type TenderInput } from '@hmis/shared';
 import { eq, sql } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import { uuidv7 } from 'uuidv7';
@@ -36,6 +36,7 @@ import {
 import { IdempotencyConflictError } from './idempotency';
 import { hashSecret } from './password';
 import { ensureFacilityRbac, grantRoles } from './rbac';
+import { collectionReport } from './reports';
 import { withTx, type Tx } from './tx';
 
 let t: PlatformTestDb;
@@ -530,6 +531,126 @@ describe('open counters at facility close (BIL-06)', () => {
       IST('2026-10-26T22:00:00'),
     );
     expect(next.closeDate).toBe('2026-10-27');
+  });
+});
+
+describe('collection report against the facility close (D-15, #83)', () => {
+  const D27 = IST('2026-10-27T10:00:00');
+  const report = async (w: World, day: string) => {
+    const r = await collectionReport(t.app, w.f.facilityId, { from: day, to: day });
+    for (const b of r.reconciliation) {
+      const received = r.byDay.find((d) => d.key === b.date) ?? ZERO_MODE_TOTALS;
+      for (const mode of ['cashPaise', 'upiPaise', 'cardPaise', 'otherPaise'] as const) {
+        const explained = b.lines.reduce((s, l) => s + l[mode], b.counted[mode]);
+        expect(explained).toBe(received[mode]);
+      }
+    }
+    return r;
+  };
+  /** Counts a drawer that holds exactly `rupees` (a multiple of 100). */
+  const count = (w: World, who: TestUser, rupees: number, at: Date) =>
+    closeOwn(
+      w,
+      who,
+      { denominations: { ...DEN0, n100: rupees / 100 }, expectedCashPaise: `${rupees * 100}` },
+      at,
+    );
+  const businessDates = (w: World) =>
+    t.app
+      .select({ id: payment.id, day: payment.businessDate })
+      .from(payment)
+      .where(eq(payment.facilityId, w.f.facilityId))
+      .orderBy(payment.id);
+
+  it('explains an acknowledged pending cashier before and after they count, and the day they land on', async () => {
+    const w = await world();
+    const late = `Test ${w.cashier2.username}`;
+    await pay(w, w.cashier, [cash(50_000)], D1);
+    await pay(w, w.cashier2, [cash(30_000), upi(10_000, '4455')], D1);
+    await count(w, w.cashier, 500, EVENING);
+    // Not closed yet: nothing to compare with.
+    expect((await report(w, '2026-10-26')).reconciliation).toEqual([]);
+    const fc = await closeFacility(w, w.admin, '2026-10-26', EVENING, {
+      acknowledgePending: true,
+      note: 'Counter 2 cashier went home sick',
+    });
+    const dates = await businessDates(w);
+
+    const counted = { cashPaise: 50_000n, upiPaise: 0n, netPaise: 50_000n };
+    const waiting = { userName: late, cashPaise: 30_000n, upiPaise: 10_000n, netPaise: 40_000n };
+    const before = await report(w, '2026-10-26');
+    expect(before.total.netPaise).toBe(90_000n);
+    expect(before.reconciliation).toMatchObject([
+      { date: '2026-10-26', counted, lines: [{ kind: 'notCounted', date: null, ...waiting }] },
+    ]);
+    expect(before.reconciliation[0]!.counted.cashPaise).toBe(BigInt(fc.cashExpectedPaise));
+
+    await count(w, w.cashier2, 300, D27);
+    const after = await report(w, '2026-10-26');
+    expect(after.total.netPaise).toBe(90_000n);
+    expect(after.reconciliation).toMatchObject([
+      { counted, lines: [{ kind: 'countedLater', date: '2026-10-27', ...waiting }] },
+    ]);
+
+    await pay(w, w.cashier, [cash(20_000)], D27);
+    await count(w, w.cashier, 200, D27);
+    await closeFacility(w, w.admin, '2026-10-27', IST('2026-10-27T20:00:00'));
+    const next = await report(w, '2026-10-27');
+    expect(next.total.netPaise).toBe(20_000n);
+    expect(next.reconciliation).toMatchObject([
+      {
+        counted: { cashPaise: 50_000n, upiPaise: 10_000n, netPaise: 60_000n },
+        lines: [{ kind: 'carriedIn', date: '2026-10-26', userName: late, cashPaise: -30_000n }],
+      },
+    ]);
+    // The first day still reads the same, a range has a block per day, nothing was re-dated.
+    expect(await report(w, '2026-10-26')).toEqual(after);
+    const both = await collectionReport(t.app, w.f.facilityId, {
+      from: '2026-10-26',
+      to: '2026-10-27',
+    });
+    expect(both.reconciliation).toEqual([...after.reconciliation, ...next.reconciliation]);
+    expect(await businessDates(w)).toEqual(expect.arrayContaining(dates));
+    // Another facility sees none of it.
+    const other = await collectionReport(t.app, uuidv7(), { from: '2026-10-26', to: '2026-10-27' });
+    expect(other.reconciliation).toEqual([]);
+  });
+
+  it('a day never closed for the hospital shows as carried in to the next close; a matching day shows nothing', async () => {
+    const w = await world();
+    await pay(w, w.cashier, [cash(50_000)], D1);
+    await count(w, w.cashier, 500, EVENING);
+    await closeFacility(w, w.admin, '2026-10-27', IST('2026-10-27T20:00:00'));
+    // Money left only from the day before: the report of the 27th is zero, the close is not.
+    const next = await report(w, '2026-10-27');
+    expect(next.total.netPaise).toBe(0n);
+    expect(next.reconciliation).toMatchObject([
+      {
+        counted: { netPaise: 50_000n },
+        lines: [{ kind: 'carriedIn', date: '2026-10-26', netPaise: -50_000n }],
+      },
+    ]);
+    expect((await report(w, '2026-10-26')).reconciliation).toEqual([]);
+
+    const D28 = IST('2026-10-28T10:00:00');
+    await pay(w, w.cashier, [cash(50_000)], D28);
+    await count(w, w.cashier, 500, D28);
+    await closeFacility(w, w.admin, '2026-10-28', IST('2026-10-28T20:00:00'));
+    expect((await report(w, '2026-10-28')).reconciliation).toEqual([]);
+  });
+
+  it('shows money moving both ways even when the two totals happen to be equal', async () => {
+    const w = await world();
+    await pay(w, w.cashier, [cash(50_000)], D1);
+    await count(w, w.cashier, 500, EVENING);
+    await pay(w, w.cashier2, [cash(50_000)], D27);
+    await closeFacility(w, w.admin, '2026-10-27', IST('2026-10-27T20:00:00'), {
+      acknowledgePending: true,
+      note: 'Counter 2 not counted',
+    });
+    const r = await report(w, '2026-10-27');
+    expect(r.reconciliation[0]!.counted.netPaise).toBe(r.total.netPaise);
+    expect(r.reconciliation[0]!.lines.map((l) => l.kind)).toEqual(['carriedIn', 'notCounted']);
   });
 });
 
