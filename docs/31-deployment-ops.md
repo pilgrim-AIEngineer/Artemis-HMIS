@@ -51,7 +51,7 @@ Feature IDs: OPS-01 (Phase 1), OPS-02 (Phase 2A).
 
 ## 5. Monitoring and alerts (to vendor via WhatsApp/Telegram, critical also to admin)
 
-App down, DB down, replication lag > 60 s, disk > 80%, backup age > 24 h, cloud backup lag > 48 h, USB not rotated, UPS on battery/low, CPU temp high, certificate expiry, error rate spike, queue (outbox) backlog > 500.
+App down, DB down, replication lag > 60 s, disk > 80%, backup age > 24 h, cloud backup lag > 48 h, USB not rotated, UPS on battery/low, CPU temp high, certificate expiry, error rate spike, queue (outbox) backlog > 500, WhatsApp login or account refused by Meta.
 
 ## 6. Downtime kit (paper)
 

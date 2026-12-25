@@ -10,6 +10,8 @@ export class MessagingError extends Error {
     message: string,
     /** Temporary (network, 5xx, rate limit): the sender retries. Permanent ones fail at once. */
     readonly retryable: boolean,
+    /** Our login or account is refused, not this message: every other one would be refused too. */
+    readonly accountLevel = false,
   ) {
     super(message);
     this.name = 'MessagingError';

@@ -278,7 +278,7 @@ export const messageOutbox = pgTable(
     entityId: uuid(),
     /** PDF to upload and send with the message (docs/21 §4). */
     documentId: uuid().references(() => document.id),
-    /** When the current attempt was claimed by a worker (`sending`). */
+    /** When the current attempt was claimed by a worker (`sending`); on a `queued` row, held since. */
     claimedAt: timestamp({ withTimezone: true }),
     /** First claim: the 48 h retry window runs from here (docs/21 §4). */
     firstAttemptAt: timestamp({ withTimezone: true }),

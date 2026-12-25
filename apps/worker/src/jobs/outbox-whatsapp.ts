@@ -19,10 +19,12 @@ import {
   normalizeMobile,
   templateParams,
   type MessagingProviderKey,
+  type OpsAlert,
 } from '@hmis/shared';
 import { z } from 'zod';
 import { absolutePath } from '../files';
 import { createProvider, MessagingError, type MessagingProvider } from '../messaging';
+import { AlertThrottle, alertSinksFromEnv, dispatchAlerts, type AlertSinks } from '../ops/alerts';
 import { defineJob } from './types';
 
 export const OUTBOX_WHATSAPP_QUEUE = 'outbox.whatsapp';
@@ -45,13 +47,29 @@ export interface OutboxRun {
   failed: number;
   skippedNoConsent: number;
   deferred: number;
+  /** Per facility: the short code of a refused login or account, `null` if a message was accepted. */
+  account: Record<string, string | null>;
 }
 
-const errorOf = (e: unknown): { message: string; retryable: boolean } =>
+const errorOf = (e: unknown): Pick<MessagingError, 'message' | 'retryable' | 'accountLevel'> =>
   e instanceof MessagingError
-    ? { message: e.message, retryable: e.retryable }
+    ? e
     : // Never put the raw error text (it may echo a number or a body) into the row.
-      { message: 'send_error', retryable: true };
+      { message: 'send_error', retryable: true, accountLevel: false };
+
+/** Puts claimed messages back for `DEFER_MS` (reminders: not into the night) as if never tried. */
+async function putBack(
+  d: OutboxDeps,
+  messages: readonly ClaimedMessage[],
+  reason: string,
+  now: Date,
+  out: OutboxRun,
+): Promise<void> {
+  for (const m of messages) {
+    await deferMessage(d.db, m, reason, new Date(now.getTime() + DEFER_MS));
+    out.deferred += 1;
+  }
+}
 
 /** Sends one claimed message: consent re-check, template approval, then the provider. */
 async function sendOne(
@@ -98,9 +116,15 @@ async function sendOne(
     });
     await markSent(d.db, m, sent.providerMessageId, now);
     out.sent += 1;
+    out.account[m.facilityId] = null;
     d.logger.info({ messageId: m.id, kind: m.kind }, 'message sent');
   } catch (e) {
     const err = errorOf(e);
+    if (err.accountLevel) {
+      await putBack(d, [m], err.message, now, out);
+      out.account[m.facilityId] = err.message;
+      return;
+    }
     const result = await markAttemptFailed(d.db, m, err, now);
     out[result === 'failed' ? 'failed' : 'retried'] += 1;
     d.logger.warn(
@@ -121,14 +145,17 @@ async function sendOne(
       });
     } catch (e) {
       // The text message is out; the attachment is not retried (it would repeat the text).
-      d.logger.warn({ messageId: m.id, error: errorOf(e).message }, 'message attachment not sent');
+      const err = errorOf(e);
+      d.logger.warn({ messageId: m.id, error: err.message }, 'message attachment not sent');
+      if (err.accountLevel) out.account[m.facilityId] = err.message;
     }
   }
 }
 
 /** One drain of the outbox for every facility. Safe to run concurrently (rows are claimed). */
 export async function processOutbox(d: OutboxDeps): Promise<OutboxRun> {
-  const out: OutboxRun = { sent: 0, retried: 0, failed: 0, skippedNoConsent: 0, deferred: 0 };
+  const counts = { sent: 0, retried: 0, failed: 0, skippedNoConsent: 0, deferred: 0 };
+  const out: OutboxRun = { ...counts, account: {} };
   for (const facilityId of await activeFacilityIds(d.db)) {
     const now = (d.now ?? (() => new Date()))();
     await withTx({ db: d.db, userId: null, facilityId }, (tx) =>
@@ -142,13 +169,18 @@ export async function processOutbox(d: OutboxDeps): Promise<OutboxRun> {
       provider = d.providerFor(key);
     } catch (e) {
       // No login for the provider on this server: put everything back, try again later.
-      for (const m of claim.messages) {
-        await deferMessage(d.db, m, errorOf(e).message, new Date(now.getTime() + DEFER_MS));
-        out.deferred += 1;
-      }
+      await putBack(d, claim.messages, errorOf(e).message, now, out);
       continue;
     }
-    for (const m of claim.messages) await sendOne(d, provider, m, now, out);
+    for (const [i, m] of claim.messages.entries()) {
+      await sendOne(d, provider, m, now, out);
+      const refusal = out.account[facilityId];
+      if (!refusal) continue;
+      // The other messages would get the same answer: keep them queued without asking again.
+      await putBack(d, claim.messages.slice(i + 1), refusal, now, out);
+      d.logger.warn({ facilityId, error: refusal }, 'WhatsApp login or account refused');
+      break;
+    }
     const { cap, sent } = claim.usage;
     if (cap > 0 && sent < cap * 0.8 && sent + out.sent >= cap * 0.8) {
       d.logger.warn({ facilityId, cap }, 'WhatsApp monthly cap: 80% used');
@@ -156,6 +188,36 @@ export async function processOutbox(d: OutboxDeps): Promise<OutboxRun> {
   }
   return out;
 }
+
+const refusedAlert = (codes: string): OpsAlert => ({
+  code: 'whatsapp.refused',
+  severity: 'warning',
+  message: `WhatsApp refuses to send: its login or account needs attention (error ${codes}). Messages stay queued and are tried again every 15 minutes. After putting a new token in the server environment, restart the worker.`,
+});
+
+/**
+ * Alerts the vendor when a run was refused. The job runs every minute but refused messages come
+ * back only after `DEFER_MS`, so most runs in between send nothing and do not tell whether the
+ * problem is solved: the alert closes only once every refused facility has sent a message again.
+ */
+export function createRefusalAlerter(sinks: AlertSinks) {
+  const throttle = new AlertThrottle(sinks.repeatMs);
+  const refused = new Set<string>();
+  return async (
+    run: Pick<OutboxRun, 'account'>,
+    opts: { logger: Logger; now: Date; fetchImpl?: typeof fetch },
+  ): Promise<void> => {
+    for (const [facilityId, refusal] of Object.entries(run.account))
+      if (refusal === null) refused.delete(facilityId);
+      else refused.add(facilityId);
+    const codes = [...new Set(Object.values(run.account).filter((c) => c !== null))];
+    if (codes.length === 0 && refused.size > 0) return;
+    const active = codes.length > 0 ? [refusedAlert(codes.join(', '))] : [];
+    await dispatchAlerts({ active, throttle, sinks, ...opts });
+  };
+}
+
+const alertRefusal = createRefusalAlerter(alertSinksFromEnv(process.env));
 
 export const outboxWhatsappJob = defineJob({
   name: OUTBOX_WHATSAPP_QUEUE,
@@ -173,6 +235,7 @@ export const outboxWhatsappJob = defineJob({
         return known;
       },
     });
+    await alertRefusal(run, { logger, now: new Date() });
     return run;
   },
 });

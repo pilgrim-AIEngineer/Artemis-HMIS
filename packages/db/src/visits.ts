@@ -435,6 +435,11 @@ export async function createVisit(
       payload: input,
     },
     async () => {
+      // Two desks booking the same patient and doctor queue here until the first one commits, so
+      // the second sees that visit in `existingToday`. Taken before the number series row.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`visit:${actor.facilityId}:${input.patientId}:${input.doctorId}`}, 0))`,
+      );
       const preview = await previewVisit(tx, actor.facilityId, input, now);
       if (input.visitType === 'follow_up' && !preview.followUp.eligible) {
         throw new VisitInputError('visit.followUpNotEligible');

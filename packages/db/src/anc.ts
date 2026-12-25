@@ -449,6 +449,18 @@ export interface ViewContext {
   now: Date;
 }
 
+/** Every permitted read of an MTP pregnancy leaves one `access_log` row (AGENTS.md rule 5, docs/14). */
+async function logMtpRead(q: Queryable, actor: AncActor, pregnancyId: string): Promise<void> {
+  await q.insert(accessLog).values({
+    id: uuidv7(),
+    facilityId: actor.facilityId,
+    userId: actor.userId,
+    entity: 'pregnancy',
+    entityId: pregnancyId,
+    purpose: 'mtp_pregnancy_view',
+  });
+}
+
 async function buildView(
   q: Queryable,
   actor: AncActor,
@@ -564,16 +576,7 @@ async function buildView(
       : null;
 
   const masked = row.status === 'mtp' && !actor.mtp.view;
-  if (row.status === 'mtp' && actor.mtp.view) {
-    await q.insert(accessLog).values({
-      id: uuidv7(),
-      facilityId: f,
-      userId: actor.userId,
-      entity: 'pregnancy',
-      entityId: row.id,
-      purpose: 'mtp_pregnancy_view',
-    });
-  }
+  if (row.status === 'mtp' && actor.mtp.view) await logMtpRead(q, actor, row.id);
   const g: Gpal = { g: row.gravida, p: row.para, a: row.abortions, l: row.living };
   const ga = gaToday === null ? null : { ...splitGa(gaToday) };
   return {
@@ -720,6 +723,9 @@ export async function patientAnc(
     .where(and(eq(pregnancy.patientId, patientId), eq(pregnancy.facilityId, actor.facilityId)))
     .orderBy(desc(pregnancy.createdAt));
   const activeRow = rows.find((r) => r.status === 'active');
+  if (actor.mtp.view) {
+    for (const r of rows) if (r.status === 'mtp') await logMtpRead(q, actor, r.id);
+  }
   return {
     patient: { id: pt.id, uhid: pt.uhid, fullName: pt.fullName, nameHi: pt.nameHi, sex: pt.sex },
     eligible: pt.sex !== 'M',

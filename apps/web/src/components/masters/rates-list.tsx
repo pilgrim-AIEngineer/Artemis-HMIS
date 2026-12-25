@@ -17,6 +17,7 @@ import { Checkbox, Select } from '@hmis/ui/components/select';
 import { cn } from '@hmis/ui/lib/utils';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createColumnHelper, useTable, type SortingState } from '@tanstack/react-table';
+import { TRPCClientError } from '@trpc/client';
 import { ArrowLeft, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useMastersT } from '@/lib/masters-t';
@@ -49,6 +50,7 @@ interface RatePage {
 
 interface HistoryRow {
   id: string;
+  roomCategoryId: string | null;
   ratePaise: bigint;
   effectiveFrom: string;
   status: string;
@@ -333,6 +335,9 @@ function RateForm({
   const qc = useQueryClient();
   const [rupees, setRupees] = useState('');
   const [from, setFrom] = useState(today);
+  const [reason, setReason] = useState('');
+  /** Date for which the server asked for a reason (the history here was missing or out of date). */
+  const [reasonAskedFor, setReasonAskedFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const history = useQuery({
@@ -348,12 +353,22 @@ function RateForm({
   });
 
   const valid = RUPEE_RE.test(rupees.trim());
-  const preview = valid ? formatINR(rupeesToPaise(rupees.trim())) : null;
+  const paise = valid ? rupeesToPaise(rupees.trim()) : null;
+  const preview = paise === null ? null : formatINR(paise);
+  // A different price for a date that already has one is a correction: it needs a reason (D-7).
+  const replaces =
+    from < today
+      ? undefined
+      : history.data?.find(
+          (h) => h.status === 'active' && h.roomCategoryId === null && h.effectiveFrom === from,
+        );
+  const needsReason =
+    paise !== null && (replaces ? replaces.ratePaise !== paise : reasonAskedFor === from);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!valid) {
+    if (paise === null) {
       setError(t('rates.invalidAmount'));
       return;
     }
@@ -361,11 +376,16 @@ function RateForm({
       await save.mutateAsync({
         serviceId: row.serviceId,
         tariffId,
-        ratePaise: rupeesToPaise(rupees.trim()).toString(),
+        ratePaise: paise.toString(),
         effectiveFrom: from,
+        reason: needsReason ? reason : undefined,
       });
       onDone();
     } catch (err) {
+      if (err instanceof TRPCClientError && err.message === 'errors.masters.rateReasonRequired') {
+        setReasonAskedFor(from);
+        void history.refetch();
+      }
       setError(errorText(err));
     }
   };
@@ -411,18 +431,42 @@ function RateForm({
             <Input
               id="rate-from"
               type="date"
+              min={today}
               value={from}
               onChange={(e) => setFrom(e.target.value)}
             />
             <p className="text-sm text-muted-foreground">{t('rates.effectiveHelp')}</p>
           </div>
         </div>
+        {needsReason && (
+          <div className="space-y-2">
+            <Label htmlFor="rate-reason">{t('rates.reason')}</Label>
+            <Input
+              id="rate-reason"
+              autoComplete="off"
+              maxLength={200}
+              aria-describedby="rate-reason-help"
+              placeholder={t('rates.reasonPlaceholder')}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+            <p id="rate-reason-help" className="text-sm text-muted-foreground">
+              {t('rates.reasonHelp')}
+            </p>
+          </div>
+        )}
         <FormStatus error={error} />
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" onClick={onDone}>
             {t('close')}
           </Button>
-          <Button type="submit" variant="money" disabled={save.isPending || !valid || !from}>
+          <Button
+            type="submit"
+            variant="money"
+            disabled={
+              save.isPending || !valid || !from || (needsReason && reason.trim().length < 3)
+            }
+          >
             {t('rates.save')}
           </Button>
         </div>
@@ -443,15 +487,20 @@ function RateForm({
                 key={h.id}
                 className={cn(
                   'flex flex-wrap items-center justify-between gap-2 px-3 py-2',
-                  h.status === 'cancelled' && 'text-muted-foreground line-through',
+                  h.status === 'cancelled' && 'text-muted-foreground',
                 )}
               >
-                <span className="tabular-nums">
+                <span className={cn('tabular-nums', h.status === 'cancelled' && 'line-through')}>
                   {formatDate(h.effectiveFrom)} · {formatINR(h.ratePaise)}
                 </span>
-                <span className="text-sm no-underline">
+                <span className="text-sm">
                   {h.status === 'cancelled' ? t('rates.replaced') : formatDateTime(h.createdAt)}
                 </span>
+                {h.cancelReason && (
+                  <span className="min-w-0 basis-full text-sm [overflow-wrap:anywhere]">
+                    {h.cancelReason}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

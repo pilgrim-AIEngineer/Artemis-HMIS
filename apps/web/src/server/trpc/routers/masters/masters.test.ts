@@ -5,6 +5,7 @@ import { seedMasters } from '@hmis/db/seed';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
+  createClock,
   setupAuthFixture,
   trpcError,
   type AuthFixture,
@@ -13,6 +14,7 @@ import {
 
 let f: AuthFixture;
 let admin: TestBrowser;
+let owner: TestBrowser;
 let adminB: TestBrowser;
 let reception: TestBrowser;
 let defaultTariffId: string;
@@ -26,8 +28,12 @@ beforeAll(async () => {
   });
   defaultTariffId = seeded.defaultTariffId;
   selfPayerId = seeded.selfPayerId;
-  admin = f.browser();
+  // 1 April 00:30 in India, still 31 March in UTC: "today or later" for rates is an IST day.
+  const clock = { ...createClock(), now: new Date('2026-03-31T19:00:00Z') };
+  admin = f.browser(clock);
   await admin.login(f.users.admin.username);
+  owner = f.browser(clock);
+  await owner.login(f.users.owner.username);
   adminB = f.browser();
   await adminB.login(f.users.adminB.username);
   reception = f.browser();
@@ -434,23 +440,42 @@ describe('rates (paise, effective-dated, audited)', () => {
         tariffId: defaultTariffId,
         ratePaise: '42500',
         effectiveFrom: '2026-04-01',
+        reason: 'Typing mistake',
       }),
     );
     const rows = await f.db.select().from(serviceRate).where(eq(serviceRate.serviceId, nst.id));
     expect(
       rows
         .filter((r) => r.effectiveFrom === '2026-04-01')
-        .map((r) => [r.ratePaise, r.status])
+        .map((r) => [r.ratePaise, r.status, r.cancelReason])
         .sort(),
     ).toEqual([
-      [42500n, 'active'],
-      [45000n, 'cancelled'],
+      [42500n, 'active', null],
+      [45000n, 'cancelled', 'Typing mistake'],
     ]);
     const audits = await f.db
       .select()
       .from(auditLog)
       .where(and(eq(auditLog.tableName, 'service_rate'), eq(auditLog.changedBy, f.users.admin.id)));
     expect(audits.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('refuses past dates for admin and owner, and a correction without a reason', async () => {
+    const key = { serviceId: (await svc('PROC-NST')).id, tariffId: defaultTariffId };
+    const history = () => admin.call((c) => c.masters.listRateHistory(key));
+    const before = await history();
+    const set = (user: TestBrowser, effectiveFrom: string, ratePaise: string, reason?: string) =>
+      user.call((c) => c.masters.setServiceRate({ ...key, effectiveFrom, ratePaise, reason }));
+    for (const user of [admin, owner]) {
+      const err = await trpcError(set(user, '2026-03-31', '1', 'Typing mistake'));
+      expect([err.code, err.message]).toEqual(['BAD_REQUEST', 'errors.masters.rateDatePast']);
+      for (const blank of [undefined, '  ']) {
+        const { message } = await trpcError(set(user, '2026-04-01', '43000', blank));
+        expect(message).toBe('errors.masters.rateReasonRequired');
+      }
+    }
+    expect((await set(admin, '2026-04-01', '42500')).changed).toBe(false); // same price: no reason
+    expect(await history()).toEqual(before);
   });
 
   it('refuses fractions, negatives and unknown services', async () => {

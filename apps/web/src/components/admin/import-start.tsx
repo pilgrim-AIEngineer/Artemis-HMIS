@@ -1,6 +1,6 @@
 'use client';
 
-import { formatDateTime, IMPORT_KINDS, type ImportKind } from '@hmis/shared';
+import { formatDateTime, IMPORT_KINDS, istToday, toIsoDate, type ImportKind } from '@hmis/shared';
 import { Button } from '@hmis/ui/components/button';
 import { Input } from '@hmis/ui/components/input';
 import { Label } from '@hmis/ui/components/label';
@@ -134,6 +134,7 @@ export function ImportStart() {
               <Input
                 id="import-date"
                 type="date"
+                min={toIsoDate(istToday())}
                 value={defaultDate}
                 onChange={(e) => setDefaultDate(e.target.value)}
               />

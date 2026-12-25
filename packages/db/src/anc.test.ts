@@ -9,7 +9,7 @@ import {
   setGpalSchema,
   updatePregnancySchema,
 } from '@hmis/shared';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import {
@@ -840,6 +840,72 @@ describe('closing a pregnancy and MTP privacy (docs/11 §3.1, acceptance §5)', 
     expect(nv.history.map((h) => h.outcome)).toEqual(['abortion']);
     expect(nv.gpal).toMatchObject({ g: 2, a: 1 });
     expect(JSON.stringify(nv)).not.toMatch(/mtp/i);
+  });
+
+  it('the past list logs every permitted read of an MTP pregnancy, and nothing else', async () => {
+    const viewer = actor({ view: true, edit: false });
+    const { patientId, pregnancyId: delivered } = await start({ lmp: '2026-01-25' });
+    await close(delivered, { outcome: 'delivered', obOutcome: 'nvd' });
+    const others = [delivered];
+    for (const outcome of ['aborted', 'ectopic', 'lost_to_follow_up', 'transferred']) {
+      const { pregnancyId } = await start({}, patientId);
+      await close(pregnancyId, { outcome });
+      others.push(pregnancyId);
+    }
+    const list = (a: AncActor) => run((tx) => patientAnc(tx, a, patientId, NOW));
+    const logged = (ids: string[]) =>
+      fx.t.owner
+        .select({
+          facilityId: accessLog.facilityId,
+          userId: accessLog.userId,
+          entity: accessLog.entity,
+          entityId: accessLog.entityId,
+          purpose: accessLog.purpose,
+        })
+        .from(accessLog)
+        .where(inArray(accessLog.entityId, ids));
+
+    // No MTP among the earlier pregnancies: nothing to log.
+    expect((await list(viewer)).past).toHaveLength(others.length);
+    expect(await logged(others)).toEqual([]);
+
+    const mtp: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const { pregnancyId } = await start({}, patientId);
+      await close(pregnancyId, { outcome: 'mtp' }, actor({ view: true, edit: true }));
+      mtp.push(pregnancyId);
+    }
+    const { pregnancyId: active } = await start({}, patientId);
+    const all = [...others, ...mtp, active];
+
+    // Without MTP-view the rows are masked, so no MTP record was read.
+    const masked = (await list(actor())).past.filter((p) => mtp.includes(p.id));
+    expect(masked.map((p) => [p.status, p.outcomeDate])).toEqual([
+      ['closed', null],
+      ['closed', null],
+    ]);
+    expect(await logged(all)).toEqual([]);
+
+    // With it, each MTP row shown is logged once per read, and no other pregnancy is.
+    const row = (entityId: string) => ({
+      facilityId: fx.f.facilityId,
+      userId: viewer.userId,
+      entity: 'pregnancy',
+      entityId,
+      purpose: 'mtp_pregnancy_view',
+    });
+    const shown = (await list(viewer)).past.filter((p) => mtp.includes(p.id));
+    expect(shown.map((p) => [p.status, p.outcomeDate])).toEqual([
+      ['mtp', '2026-10-26'],
+      ['mtp', '2026-10-26'],
+    ]);
+    const once = await logged(all);
+    expect(once).toHaveLength(2);
+    expect(once).toEqual(expect.arrayContaining(mtp.map(row)));
+    await list(viewer);
+    const twice = await logged(all);
+    expect(twice).toHaveLength(4);
+    for (const id of mtp) expect(twice.filter((l) => l.entityId === id)).toHaveLength(2);
   });
 
   it('the active list and summary never show closed pregnancies, and show the active one', async () => {

@@ -30,6 +30,27 @@ const STATUS: Record<string, DeliveryStatus> = {
   failed: 'failed',
 };
 
+/**
+ * Error codes about our login, phone number or account, whatever the message was: no permission
+ * (10), number deleted (33), token expired or revoked (190), blocked for policy (368), access
+ * denied (131005), account locked (131031), payment problem (131042), number not registered (133010).
+ */
+const ACCOUNT_CODES = new Set([10, 33, 190, 368, 131005, 131031, 131042, 133010]);
+
+const isAccountRefusal = (status: number, code: number | null, subcode: number | null): boolean =>
+  status === 401 ||
+  status === 403 ||
+  (code !== null &&
+    (ACCOUNT_CODES.has(code) ||
+      (code >= 200 && code <= 299) || // missing API permissions
+      (code === 100 && subcode === 33))); // 100 alone is a bad parameter; with 33, a wrong sender ID
+
+/** Only a short number: the code is stored, logged and sent in alerts, so free text never passes. */
+const errorCode = (v: unknown): number | null =>
+  (typeof v === 'number' || typeof v === 'string') && /^\d{1,9}$/.test(String(v))
+    ? Number(v)
+    : null;
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 /** WhatsApp Business Cloud API (Graph API) adapter. */
@@ -58,12 +79,14 @@ export class MetaCloudProvider implements MessagingProvider {
     }
     const body = (await res.json().catch(() => null)) as unknown;
     if (!res.ok) {
-      const raw = isObj(body) && isObj(body.error) ? body.error.code : null;
-      const code = typeof raw === 'number' || typeof raw === 'string' ? String(raw) : '';
-      // 429 and 5xx are temporary; anything else (bad number, template not approved) is not.
+      const error = isObj(body) && isObj(body.error) ? body.error : {};
+      const code = errorCode(error.code);
+      const accountLevel = isAccountRefusal(res.status, code, errorCode(error.error_subcode));
+      // 429, 5xx and a refused login or account pass; a bad number or template does not.
       throw new MessagingError(
-        `meta:${res.status}${code ? `:${code}` : ''}`,
-        res.status === 429 || res.status >= 500,
+        `meta:${res.status}${code === null ? '' : `:${code}`}`,
+        accountLevel || res.status === 429 || res.status >= 500,
+        accountLevel,
       );
     }
     return isObj(body) ? body : {};

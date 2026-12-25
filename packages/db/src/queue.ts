@@ -5,6 +5,10 @@
  *
  * Concurrency: per-doctor, per-day advisory lock (`queue:` key) serialises call-next / skip so two
  * doctor-room tablets never pick the same patient; token numbers use the separate token lock.
+ *
+ * Lock order, everywhere: the queue lock (where used), the encounter row, the token row, then the
+ * bill. A function that starts from a token id reads the token without a lock (`peekToken`) to
+ * find what comes before it, takes those locks, and only then locks and checks the token.
  */
 import {
   ACTIVE_STATES,
@@ -45,6 +49,20 @@ async function lockQueue(tx: Tx, facilityId: string, doctorId: string, date: str
   );
 }
 
+/** Reads a token without locking it: only to find what to lock first (see the lock order above). */
+async function peekToken(tx: Tx, facilityId: string, tokenId: string) {
+  const [row] = await tx
+    .select({
+      encounterId: opdToken.encounterId,
+      doctorId: opdToken.doctorId,
+      tokenDate: opdToken.tokenDate,
+    })
+    .from(opdToken)
+    .where(and(eq(opdToken.id, tokenId), eq(opdToken.facilityId, facilityId)));
+  if (!row) throw new VisitInputError('queue.tokenNotFound');
+  return row;
+}
+
 /** Loads and row-locks a token of the actor's facility. */
 async function loadToken(tx: Tx, facilityId: string, tokenId: string): Promise<TokenRow> {
   const [row] = await tx
@@ -54,6 +72,25 @@ async function loadToken(tx: Tx, facilityId: string, tokenId: string): Promise<T
     .for('update');
   if (!row) throw new VisitInputError('queue.tokenNotFound');
   return row;
+}
+
+/**
+ * Locks the token's encounter, then the token, and returns both as they are under the locks.
+ * `update` is for changing the visit; `key share` only stops others from cancelling it.
+ */
+export async function lockVisitAndToken(
+  tx: Tx,
+  facilityId: string,
+  tokenId: string,
+  visitLock: 'update' | 'key share',
+) {
+  const { encounterId } = await peekToken(tx, facilityId, tokenId);
+  const [visit] = await tx
+    .select({ id: encounter.id, patientId: encounter.patientId, status: encounter.status })
+    .from(encounter)
+    .where(eq(encounter.id, encounterId))
+    .for(visitLock);
+  return { visit: visit!, token: await loadToken(tx, facilityId, tokenId) };
 }
 
 async function priorityOrder(tx: Tx, facilityId: string): Promise<PriorityClass[]> {
@@ -179,9 +216,11 @@ export async function recall(tx: Tx, actor: Actor, tokenId: string, now: Date) {
  * called patient who did not come in returns to the queue (`vitals_done` if the vitals were taken).
  */
 export async function skip(tx: Tx, actor: Actor, tokenId: string, now: Date) {
-  const probe = await loadToken(tx, actor.facilityId, tokenId);
-  await lockQueue(tx, actor.facilityId, probe.doctorId, probe.tokenDate);
+  const { doctorId, tokenDate } = await peekToken(tx, actor.facilityId, tokenId);
+  await lockQueue(tx, actor.facilityId, doctorId, tokenDate);
   const t = await loadToken(tx, actor.facilityId, tokenId);
+  // Transferred while we waited: the lock we hold is for the queue the patient has left.
+  if (t.doctorId !== doctorId) throw new VisitInputError('queue.invalidTransition');
   const from = t.queueState as QueueState;
   if (from !== 'with_doctor' && !PENDING_STATES.includes(from)) {
     throw new VisitInputError('queue.invalidTransition');
@@ -261,7 +300,7 @@ export async function setPriority(
   priority: QueuePriority,
   now: Date,
 ) {
-  const t = await loadToken(tx, actor.facilityId, tokenId);
+  const { token: t } = await lockVisitAndToken(tx, actor.facilityId, tokenId, 'update');
   const state = t.queueState as QueueState;
   if (!PENDING_STATES.includes(state)) throw new VisitInputError('queue.notPending');
   if (t.priority === priority) return t;
@@ -295,7 +334,7 @@ export async function transfer(
   newDoctorId: string,
   now: Date,
 ) {
-  const t = await loadToken(tx, actor.facilityId, tokenId);
+  const { token: t } = await lockVisitAndToken(tx, actor.facilityId, tokenId, 'update');
   const state = t.queueState as QueueState;
   if (!PENDING_STATES.includes(state) && state !== 'with_doctor') {
     throw new VisitInputError('queue.invalidTransition');

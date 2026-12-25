@@ -2,7 +2,7 @@ import { rupeesToPaise, type CreateVisitInput } from '@hmis/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { auditLog, encounter, opdToken, queueEvent } from '../schema';
+import { auditLog, bill, encounter, opdToken, queueEvent } from '../schema';
 import type { MasterSeedResult } from '../seed/masters';
 import { seedFacility, type PlatformTestDb, type SeededFacility } from '../testing/platform';
 import { IST, setupOpdFixture, type OpdFixture } from '../testing/opd';
@@ -312,6 +312,72 @@ describe('visit creation guards and tokens', () => {
     expect(new Set(rows.map((r) => r.table))).toEqual(
       new Set(['encounter', 'opd_token', 'queue_event']),
     );
+  });
+});
+
+describe('one patient booked twice at the same moment (#60)', () => {
+  /** Saves the same visit `times` times together, each with its own idempotency key. */
+  const bookTogether = async (over: Partial<CreateVisitInput>, at: Date, times = 2) => {
+    const results = await Promise.allSettled(Array.from({ length: times }, () => visit(over, at)));
+    return {
+      saved: results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
+      refused: results.flatMap((r) =>
+        r.status === 'rejected' ? [(r.reason as VisitInputError).key] : [],
+      ),
+    };
+  };
+  const serial = (number: string) => Number(number.split('/').at(-1));
+
+  it('saves one visit and one draft bill, and asks the other desk to confirm', async () => {
+    const at = IST('2027-01-11T09:00:00');
+    for (const patientId of await newPatients(12)) {
+      const { saved, refused } = await bookTogether({ patientId }, at);
+      expect(refused).toEqual(['visit.alreadyToday']);
+      const visits = await t.app.select().from(encounter).where(eq(encounter.patientId, patientId));
+      expect(visits.map((v) => v.id)).toEqual([saved[0]?.encounterId]);
+      const bills = await t.app.select().from(bill).where(eq(bill.patientId, patientId));
+      expect(bills.map((b) => [b.id, b.status])).toEqual([[saved[0]?.billId, 'draft']]);
+    }
+  });
+
+  it('skips no visit number when ten saves arrive together', async () => {
+    const at = IST('2027-01-12T09:00:00');
+    const [patientId, nextPatient] = await newPatients(2);
+    const { saved, refused } = await bookTogether({ patientId }, at, 10);
+    expect(saved).toHaveLength(1);
+    expect(refused).toEqual(Array.from({ length: 9 }, () => 'visit.alreadyToday'));
+    const next = await visit({ patientId: nextPatient }, at);
+    expect(serial(next.number)).toBe(serial(saved[0]!.number) + 1);
+  });
+
+  it('gives one token when tokens are issued before payment', async () => {
+    const at = IST('2027-01-13T09:00:00');
+    const patientId = await newPatient();
+    await run((tx) => writeSetting(tx, f.facilityId, 'queue.issueTokenBeforePayment', true));
+    try {
+      const { saved, refused } = await bookTogether({ patientId }, at);
+      expect(refused).toEqual(['visit.alreadyToday']);
+      const tokens = await t.app
+        .select({ id: opdToken.id, tokenNo: opdToken.tokenNo })
+        .from(opdToken)
+        .innerJoin(encounter, eq(encounter.id, opdToken.encounterId))
+        .where(eq(encounter.patientId, patientId));
+      expect(tokens).toEqual([{ id: saved[0]?.tokenId, tokenNo: 1 }]);
+    } finally {
+      await run((tx) => writeSetting(tx, f.facilityId, 'queue.issueTokenBeforePayment', false));
+    }
+  });
+
+  it('still books two doctors at once, and a confirmed second visit', async () => {
+    const at = IST('2027-01-14T09:00:00');
+    const patientId = await newPatient();
+    await Promise.all([
+      visit({ patientId, doctorId: doctorA }, at),
+      visit({ patientId, doctorId: doctorB }, at),
+    ]);
+    await visit({ patientId, doctorId: doctorA, allowRepeatToday: true }, at);
+    const visits = await t.app.select().from(encounter).where(eq(encounter.patientId, patientId));
+    expect(visits).toHaveLength(3);
   });
 });
 

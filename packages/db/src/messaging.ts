@@ -10,6 +10,7 @@
 import {
   afterQuietHours,
   CLAIM_TIMEOUT_MS,
+  inQuietHours,
   isMessageKind,
   MESSAGE_KINDS,
   MESSAGE_TEMPLATES,
@@ -19,7 +20,7 @@ import {
   type MessageKind,
   type MessageLanguage,
 } from '@hmis/shared';
-import { and, count, eq, gte, inArray, lt, lte, or, sql } from 'drizzle-orm';
+import { and, count, eq, gte, inArray, lt, lte, notInArray, or, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { document, facility, messageOutbox, messageTemplate, patient } from '../schema';
 import type { Db } from './client';
@@ -32,6 +33,9 @@ type Queryable = Db | Tx;
 const DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** A batch is small so one slow provider call cannot hold many rows in `sending`. */
 export const OUTBOX_BATCH = 20;
+const REMINDER_KINDS: string[] = MESSAGE_KINDS.filter((k) => MESSAGE_TEMPLATES[k].reminder);
+const outsideQuietHours = (kind: string, at: Date): Date =>
+  REMINDER_KINDS.includes(kind) ? afterQuietHours(at) : at;
 
 // ---------------------------------------------------------------- templates
 
@@ -180,8 +184,7 @@ export async function enqueueMessage(
     return { id: null, skipped: 'no_consent' };
   }
 
-  const wanted = input.sendAfter ?? now;
-  const sendAfter = MESSAGE_TEMPLATES[input.kind].reminder ? afterQuietHours(wanted) : wanted;
+  const sendAfter = outsideQuietHours(input.kind, input.sendAfter ?? now);
   const id = uuidv7();
   const [made] = await tx
     .insert(messageOutbox)
@@ -216,6 +219,8 @@ export interface ClaimedMessage {
   attempts: number;
   firstAttemptAt: Date;
   documentId: string | null;
+  /** The row as it was before this claim, for `deferMessage`. */
+  before: Pick<typeof messageOutbox.$inferSelect, 'attempts' | 'firstAttemptAt' | 'claimedAt'>;
 }
 
 const monthStartIst = (now: Date): Date => {
@@ -232,7 +237,8 @@ export interface ClaimResult {
 /**
  * Takes the due messages of one facility for sending: puts abandoned claims back first, then
  * claims up to `limit` queued rows with `send_after <= now` (fewer when the monthly cap is near),
- * counting the attempt. Does nothing while `whatsapp.enabled` is off.
+ * counting the attempt. Does nothing while `whatsapp.enabled` is off. In quiet hours reminders wait.
+ * `first_attempt_at` moves on by the time a row was held (`deferMessage`): the 48 h leave it out.
  */
 export async function claimDueMessages(
   db: Db,
@@ -248,7 +254,7 @@ export async function claimDueMessages(
 
     await tx
       .update(messageOutbox)
-      .set({ status: 'queued' })
+      .set({ status: 'queued', claimedAt: null })
       .where(
         and(
           eq(messageOutbox.facilityId, facilityId),
@@ -270,13 +276,14 @@ export async function claimDueMessages(
     if (room === 0) return { messages: [], usage: { sent, cap } };
 
     const due = await tx
-      .select({ id: messageOutbox.id })
+      .select()
       .from(messageOutbox)
       .where(
         and(
           eq(messageOutbox.facilityId, facilityId),
           eq(messageOutbox.status, 'queued'),
           lte(messageOutbox.sendAfter, now),
+          inQuietHours(now) ? notInArray(messageOutbox.templateKind, REMINDER_KINDS) : undefined,
         ),
       )
       .orderBy(messageOutbox.sendAfter, messageOutbox.id)
@@ -290,7 +297,7 @@ export async function claimDueMessages(
         status: 'sending',
         claimedAt: now,
         attempts: sql`${messageOutbox.attempts} + 1`,
-        firstAttemptAt: sql`coalesce(${messageOutbox.firstAttemptAt}, ${now.toISOString()}::timestamptz)`,
+        firstAttemptAt: sql`coalesce(${messageOutbox.firstAttemptAt} + (${now.toISOString()}::timestamptz - ${messageOutbox.claimedAt}), ${messageOutbox.firstAttemptAt}, ${now.toISOString()}::timestamptz)`,
       })
       .where(
         inArray(
@@ -299,6 +306,7 @@ export async function claimDueMessages(
         ),
       )
       .returning();
+    const before = new Map(due.map((d) => [d.id, d]));
     return {
       usage: { sent, cap },
       messages: rows.map((r) => ({
@@ -312,6 +320,7 @@ export async function claimDueMessages(
         attempts: r.attempts,
         firstAttemptAt: r.firstAttemptAt ?? now,
         documentId: r.documentId,
+        before: before.get(r.id)!,
       })),
     };
   });
@@ -394,11 +403,12 @@ export async function markSkippedNoConsent(
 
 /**
  * Puts a claimed message back for later without counting it as an attempt: the template is not
- * approved yet, or the monthly cap is reached. `reason` is a short code.
+ * approved yet, or the provider login or account does not work. `reason` is a short code. The row
+ * keeps the `claimed_at` of the first claim that was put back: it is held since then.
  */
 export async function deferMessage(
   db: Db,
-  m: Pick<ClaimedMessage, 'id' | 'facilityId'>,
+  m: Pick<ClaimedMessage, 'id' | 'facilityId' | 'kind' | 'before'>,
   reason: string,
   until: Date,
 ): Promise<void> {
@@ -407,11 +417,11 @@ export async function deferMessage(
       .update(messageOutbox)
       .set({
         status: 'queued',
-        sendAfter: until,
+        sendAfter: outsideQuietHours(m.kind, until),
         lastError: short(reason),
-        claimedAt: null,
-        attempts: sql`greatest(${messageOutbox.attempts} - 1, 0)`,
-        firstAttemptAt: sql`case when ${messageOutbox.attempts} <= 1 then null else ${messageOutbox.firstAttemptAt} end`,
+        claimedAt: m.before.claimedAt ?? undefined, // undefined = keep this claim's time
+        attempts: m.before.attempts,
+        firstAttemptAt: m.before.firstAttemptAt,
       })
       .where(and(eq(messageOutbox.id, m.id), eq(messageOutbox.status, 'sending'))),
   );

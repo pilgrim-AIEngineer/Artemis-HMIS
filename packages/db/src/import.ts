@@ -402,6 +402,46 @@ function serviceChanges(
 
 const rupees = (p: bigint) => formatINR(p);
 
+/** The active room-agnostic rate that starts on exactly this date; `null` when there is none. */
+async function rateStartingOn(
+  tx: Tx,
+  facilityId: string,
+  serviceId: string | undefined,
+  tariffId: string | undefined,
+  from: string,
+): Promise<bigint | null> {
+  if (!serviceId || !tariffId) return null;
+  const [row] = await tx
+    .select({ ratePaise: serviceRate.ratePaise })
+    .from(serviceRate)
+    .where(
+      and(
+        eq(serviceRate.facilityId, facilityId),
+        eq(serviceRate.serviceId, serviceId),
+        eq(serviceRate.tariffId, tariffId),
+        sql`${serviceRate.roomCategoryId} is null`,
+        eq(serviceRate.effectiveFrom, from),
+        eq(serviceRate.status, 'active'),
+      ),
+    );
+  return row?.ratePaise ?? null;
+}
+
+/**
+ * Why a file may not write this rate (docs/40 D-7): it starts before today, or it would correct a
+ * rate, which needs a typed reason. A rate that is already there as is stays fine, so an old list
+ * can be uploaded again.
+ */
+function rateRefusal(
+  row: ParsedRateRow,
+  samePaise: bigint | null,
+  todayIso: string,
+): RowIssue | null {
+  if (samePaise === row.ratePaise) return null;
+  if (row.effectiveFrom < todayIso) return { field: 'effective_from', code: 'dateInPast' };
+  return samePaise === null ? null : { field: 'rate_inr', code: 'rateExistsForDate' };
+}
+
 async function classifyRates(
   tx: Tx,
   facilityId: string,
@@ -478,6 +518,10 @@ async function classifyRates(
       if (prior !== r.ratePaise) errors.push({ field: 'rate_inr', code: 'rateConflictInFile' });
     } else seenKey.set(dupKey, r.ratePaise);
 
+    const samePaise = await rateStartingOn(tx, facilityId, existing?.id, tariffId, r.effectiveFrom);
+    const refusal = rateRefusal(r, samePaise, todayIso);
+    if (refusal) errors.push(refusal);
+
     if (errors.length) {
       out.push({
         status: 'error',
@@ -498,22 +542,8 @@ async function classifyRates(
     }
 
     // What the rate is today (on the effective date) and whether this exact row is already there.
-    let unchanged = false;
+    const unchanged = samePaise === r.ratePaise && changes.length === 0;
     if (existing && tariffId) {
-      const [same] = await tx
-        .select({ ratePaise: serviceRate.ratePaise })
-        .from(serviceRate)
-        .where(
-          and(
-            eq(serviceRate.facilityId, facilityId),
-            eq(serviceRate.serviceId, existing.id),
-            eq(serviceRate.tariffId, tariffId),
-            sql`${serviceRate.roomCategoryId} is null`,
-            eq(serviceRate.effectiveFrom, r.effectiveFrom),
-            eq(serviceRate.status, 'active'),
-          ),
-        );
-      unchanged = same?.ratePaise === r.ratePaise && changes.length === 0;
       const [current] = await tx
         .select({ ratePaise: serviceRate.ratePaise })
         .from(serviceRate)
@@ -690,6 +720,10 @@ async function commitRateRow(
   let serviceId: string;
   let serviceChanged = false;
   const existing = refs.services.get(r.serviceCode.toLowerCase());
+  // Checked again before anything is written: the day or the rates may have changed since the dry run.
+  const samePaise = await rateStartingOn(tx, facilityId, existing?.id, tariffId, r.effectiveFrom);
+  const refusal = rateRefusal(r, samePaise, toIsoDate(istToday(now)));
+  if (refusal) return fail(refusal.field, refusal.code);
   if (existing) {
     if (existing.status !== 'active') return fail('service_code', 'serviceCancelled');
     serviceId = existing.id;

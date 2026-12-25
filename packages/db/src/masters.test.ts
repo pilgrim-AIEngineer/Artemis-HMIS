@@ -31,7 +31,13 @@ import {
   type PlatformTestDb,
   type SeededFacility,
 } from '../testing/platform';
-import { getRate, MasterRefError, pickTariff, setServiceRate } from './masters';
+import {
+  getRate,
+  MasterRefError,
+  pickTariff,
+  RateReasonRequiredError,
+  setServiceRate,
+} from './masters';
 import { withTx } from './tx';
 
 let t: PlatformTestDb;
@@ -310,8 +316,13 @@ describe('rates and tariffs (docs/12 §1)', () => {
       setServiceRate(tx, { ...base, ratePaise: rupees(400) }),
     );
     expect(same).toEqual({ changed: false, id: a.id });
+    // A correction without the user's reason changes nothing (docs/40 D-7).
+    await expect(
+      withTx(ctx(), (tx) => setServiceRate(tx, { ...base, ratePaise: rupees(450) })),
+    ).rejects.toBeInstanceOf(RateReasonRequiredError);
+    expect((await getRate(t.app, { ...base, on: '2026-10-26' }))?.id).toBe(a.id);
     const fixed = await withTx(ctx(), (tx) =>
-      setServiceRate(tx, { ...base, ratePaise: rupees(450) }),
+      setServiceRate(tx, { ...base, ratePaise: rupees(450), reason: 'Typing mistake' }),
     );
     expect(fixed).toMatchObject({ changed: true, replacedId: a.id });
     const rows = await t.app.select().from(serviceRate).where(eq(serviceRate.serviceId, serviceId));
@@ -321,7 +332,7 @@ describe('rates and tariffs (docs/12 §1)', () => {
         ['active', 45000n],
       ]),
     );
-    expect(rows.find((r) => r.status === 'cancelled')?.cancelReason).toBeTruthy();
+    expect(rows.find((r) => r.status === 'cancelled')?.cancelReason).toBe('Typing mistake');
     expect((await getRate(t.app, { ...base, on: '2026-10-26' }))?.ratePaise).toBe(45000n);
   });
 
