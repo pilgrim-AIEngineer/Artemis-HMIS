@@ -152,6 +152,25 @@ describe('registration flow (REG-01)', () => {
     expect(JSON.stringify(audit[0]?.after)).toContain('Sisters, different people');
   });
 
+  it('warns when only the second number matches, in the live check and on save (#59)', async () => {
+    const [stored, main] = ['9415000011', '9415000012'];
+    const person = { firstName: 'Savita', lastName: 'Mishra' };
+    const first = await reception.call((c) =>
+      c.patients.create(form({ ...person, mobile: stored })),
+    );
+    if (first.status !== 'created') throw new Error('not created');
+    for (const numbers of [{ mobile: main, altMobile: stored }, { altMobile: stored }]) {
+      const live = await reception.call((c) =>
+        c.patients.checkDuplicates({ ...person, ...numbers, age: form().age }),
+      );
+      expect(live.map((m) => m.id)).toEqual([first.id]);
+    }
+    const again = await reception.call((c) =>
+      c.patients.create(form({ ...person, mobile: main, altMobile: stored })),
+    );
+    expect(again).toMatchObject({ status: 'duplicates', matches: [{ id: first.id }] });
+  });
+
   it('validates input with i18n keys, not SQL errors', async () => {
     const e1 = await trpcError(reception.call((c) => c.patients.create(form({ mobile: '12345' }))));
     expect(e1.code).toBe('BAD_REQUEST');
@@ -244,6 +263,18 @@ describe('DPDP notice and consent at registration (D-9, #39)', () => {
       .innerJoin(patient, eq(patient.id, patientConsent.patientId))
       .where(eq(patient.mobile, '9415000804'));
     expect(all).toHaveLength(2); // only the first registration's two rows
+  });
+
+  it('records consent once when the same registration arrives twice together (#59)', async () => {
+    const consentCount = () =>
+      f.db.$count(patientConsent, eq(patientConsent.facilityId, f.a.facilityId));
+    const before = await consentCount();
+    const create = () => reception.call((c) => c.patients.create(form({ mobile: '9415000807' })));
+    const out = await Promise.all([create(), create()]);
+    expect(out.map((o) => o.status).sort()).toEqual(['created', 'duplicates']);
+    const created = out.find((o) => o.status === 'created')!;
+    expect(await rowsOf(created.id)).toHaveLength(2);
+    expect(await consentCount()).toBe(before + 2);
   });
 
   it('lets the desk give and withdraw WhatsApp; the latest answer wins', async () => {
