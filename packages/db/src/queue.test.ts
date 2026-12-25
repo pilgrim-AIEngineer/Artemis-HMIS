@@ -1,8 +1,8 @@
 import type { QueuePriority } from '@hmis/shared';
 import { eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { encounter, opdToken, queueEvent } from '../schema';
-import { IST, setupOpdFixture, type OpdFixture } from '../testing/opd';
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
+import { bill, encounter, opdToken, queueEvent } from '../schema';
+import { IST, outcome, setupOpdFixture, type OpdFixture } from '../testing/opd';
 import { seedFacility } from '../testing/platform';
 import {
   advanceToken,
@@ -66,6 +66,15 @@ const state = async (tokenId: string) =>
   (await fx.t.app.select().from(opdToken).where(eq(opdToken.id, tokenId)))[0]!;
 const act = <T>(fn: (tx: Parameters<Parameters<OpdFixture['run']>[0]>[0]) => Promise<T>) =>
   fx.run(fn);
+
+/** Resolves once some transaction of this test database is waiting for a lock. */
+const waitForLockWaiter = () =>
+  vi.waitFor(async () => {
+    const r = await fx.t.owner.execute(
+      sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    expect(r.rows).toHaveLength(1);
+  }, 10_000);
 
 describe('call next and priorities (REG-04)', () => {
   it('calls in token order, but emergency and labour jump ahead (red first)', async () => {
@@ -318,6 +327,99 @@ describe('state machine (REG-04)', () => {
       .where(eq(queueEvent.tokenId, toks[3]!.tokenId))
       .orderBy(sql`at desc`);
     expect(ev).toMatchObject({ action: 'auto_no_show', byUser: null });
+  });
+});
+
+describe('two screens acting at the same moment (#57, #58, #106)', () => {
+  const ROUNDS = 20;
+
+  /** Runs `other` together with "cancel visit" on fresh tokens; each goes first in turn. */
+  async function raceWithCancel(other: (tokenId: string, at: Date) => Promise<unknown>) {
+    const at = nextDay()();
+    const toks = await queueUp(at, ROUNDS);
+    const rounds: { cancel: string; other: string; tok: (typeof toks)[number] }[] = [];
+    for (const [i, tok] of toks.entries()) {
+      const cancel = () =>
+        outcome(act((tx) => cancelVisit(tx, fx.actor(), tok.encounterId, 'Left', at)));
+      const rival = () => outcome(other(tok.tokenId, at));
+      const [c, o] =
+        i % 2 === 0
+          ? await Promise.all([cancel(), rival()])
+          : (await Promise.all([rival(), cancel()])).reverse();
+      rounds.push({ cancel: c!, other: o!, tok });
+    }
+    expect(rounds.map((r) => r.cancel)).toEqual(Array(ROUNDS).fill('ok'));
+    for (const { tok } of rounds) {
+      const [enc] = await fx.t.app
+        .select()
+        .from(encounter)
+        .where(eq(encounter.id, tok.encounterId));
+      const bills = await fx.t.app.select().from(bill).where(eq(bill.encounterId, tok.encounterId));
+      expect(enc?.status).toBe('cancelled');
+      expect((await state(tok.tokenId)).queueState).toBe('cancelled');
+      expect(bills.map((b) => b.status)).toEqual(['cancelled']);
+    }
+    return rounds;
+  }
+
+  it('transfer and cancel visit: the cancel always works', async () => {
+    const rounds = await raceWithCancel((tokenId, at) =>
+      act((tx) => transfer(tx, fx.actor(), tokenId, fx.doctorA, at)),
+    );
+    for (const { other, tok } of rounds) {
+      expect(['ok', 'queue.invalidTransition']).toContain(other);
+      const [enc] = await fx.t.app
+        .select()
+        .from(encounter)
+        .where(eq(encounter.id, tok.encounterId));
+      const doctor = other === 'ok' ? fx.doctorA : fx.doctorB;
+      expect(enc?.doctorId).toBe(doctor);
+      expect((await state(tok.tokenId)).doctorId).toBe(doctor);
+    }
+  });
+
+  it('change priority and cancel visit: the cancel always works', async () => {
+    const rounds = await raceWithCancel((tokenId, at) =>
+      act((tx) => setPriority(tx, fx.actor(), tokenId, 'elderly', at)),
+    );
+    for (const { other } of rounds) expect(['ok', 'queue.notPending']).toContain(other);
+  });
+
+  it('skip the first patient and call next: both finish cleanly', async () => {
+    const seen: string[] = [];
+    for (let i = 0; i < ROUNDS; i++) {
+      // A new day each round, so every round starts with five waiting patients.
+      const at = IST(`2028-05-${String(i + 1).padStart(2, '0')}T09:00:00`);
+      const [head] = await queueUp(at, 5);
+      seen.push(
+        ...(await Promise.all([
+          outcome(act((tx) => skip(tx, fx.actor(), head!.tokenId, at))),
+          outcome(act((tx) => callNext(tx, fx.actor(), fx.doctorB, at))),
+        ])),
+      );
+    }
+    expect(seen).toEqual(Array(ROUNDS * 2).fill('ok'));
+  });
+
+  it('skip is refused when the patient moves to another doctor while it waits its turn', async () => {
+    const at = nextDay()();
+    const [, second] = await queueUp(at, 2);
+    let skipped!: Promise<string>;
+    // Call next holds the doctor's queue until it commits, so the skip waits behind it.
+    await act(async (tx) => {
+      await callNext(tx, fx.actor(), fx.doctorB, at);
+      skipped = outcome(act((tx2) => skip(tx2, fx.actor(), second!.tokenId, at)));
+      await waitForLockWaiter();
+      await act(async (tx3) => {
+        // Fail instead of hanging if the waiting skip already holds the patient's token.
+        await tx3.execute(sql`set local lock_timeout = '5s'`);
+        await transfer(tx3, fx.actor(), second!.tokenId, fx.doctorA, at);
+      });
+    });
+    expect(await skipped).toBe('queue.invalidTransition');
+    const row = await state(second!.tokenId);
+    expect(row).toMatchObject({ doctorId: fx.doctorA, queueState: 'waiting' });
+    expect(row.queueOrder).toBe(row.tokenNo * 1000);
   });
 });
 

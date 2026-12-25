@@ -35,7 +35,7 @@ import { doctorProfile, encounter, opdToken, patient, vitals } from '../schema';
 import type { Db } from './client';
 import { activePregnancyId, syncAncVisitFromVitals } from './anc';
 import { syncGrowthFromVitals } from './paeds';
-import { advanceToken } from './queue';
+import { advanceToken, lockVisitAndToken } from './queue';
 import { readSetting, readSettings } from './settings';
 import type { Tx } from './tx';
 import { VisitInputError, type Actor } from './visits';
@@ -359,21 +359,19 @@ export async function recordVitals(
   input: RecordVitalsInput,
   now: Date,
 ): Promise<RecordedVitals> {
-  const [token] = await tx
-    .select()
-    .from(opdToken)
-    .where(and(eq(opdToken.id, input.tokenId), eq(opdToken.facilityId, actor.facilityId)))
-    .for('update');
-  if (!token) throw new VisitInputError('queue.tokenNotFound');
-  const [enc] = await tx
-    .select({ id: encounter.id, patientId: encounter.patientId, status: encounter.status })
-    .from(encounter)
-    .where(eq(encounter.id, token.encounterId));
+  // Not a full lock on the visit: the ANC form holds the pregnancy while it updates the visit, and
+  // we need that pregnancy below (`syncAncVisitFromVitals`).
+  const { visit: enc, token } = await lockVisitAndToken(
+    tx,
+    actor.facilityId,
+    input.tokenId,
+    'key share',
+  );
   const [p] = await tx
     .select({ dob: patient.dob, sex: patient.sex })
     .from(patient)
-    .where(eq(patient.id, enc!.patientId));
-  if (enc!.status !== 'open' || !OPEN_STATES.includes(token.queueState as QueueState)) {
+    .where(eq(patient.id, enc.patientId));
+  if (enc.status !== 'open' || !OPEN_STATES.includes(token.queueState as QueueState)) {
     throw new VisitInputError('vitals.notAllowed');
   }
 
@@ -399,7 +397,7 @@ export async function recordVitals(
     id,
     facilityId: actor.facilityId,
     encounterId: token.encounterId,
-    patientId: enc!.patientId,
+    patientId: enc.patientId,
     formGroup: input.group,
     recordedAt: now,
     bpSys: stored.bpSys,
@@ -429,7 +427,7 @@ export async function recordVitals(
     { ...actor, userId: actor.userId, mtp: { view: false, edit: false } },
     {
       encounterId: token.encounterId,
-      patientId: enc!.patientId,
+      patientId: enc.patientId,
       formGroup: input.group,
       visitType: (
         await tx
@@ -447,7 +445,7 @@ export async function recordVitals(
       tx,
       { facilityId: actor.facilityId, userId: actor.userId },
       {
-        patientId: enc!.patientId,
+        patientId: enc.patientId,
         encounterId: token.encounterId,
         measuredOn: istDateString(now),
         weightKg: stored.weightKg,

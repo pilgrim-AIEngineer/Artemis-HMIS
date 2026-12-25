@@ -10,7 +10,7 @@ import { consultationRule, department, doctorProfile, patient, service } from '.
 import { seedMasters, type MasterSeedResult } from '../seed/masters';
 import { setServiceRate } from '../src/masters';
 import { withTx, type Tx } from '../src/tx';
-import { createVisit } from '../src/visits';
+import { createVisit, VisitInputError } from '../src/visits';
 import {
   seedFacility,
   setupPlatformDb,
@@ -20,6 +20,19 @@ import {
 
 /** `IST('2026-10-26T10:00:00')` is that wall-clock time in Asia/Kolkata. */
 export const IST = (iso: string) => new Date(`${iso}+05:30`);
+
+/**
+ * How a call in a race test ended: `ok`, the domain error key, or what the database said (the
+ * Postgres code, so a deadlock reads `40P01`).
+ */
+export const outcome = (p: Promise<unknown>): Promise<string> =>
+  p.then(
+    () => 'ok',
+    (e: unknown) => {
+      if (e instanceof VisitInputError) return e.key;
+      return (e as { cause?: { code?: string } }).cause?.code ?? String(e);
+    },
+  );
 
 export interface OpdFixture {
   t: PlatformTestDb;
