@@ -104,7 +104,7 @@ test('edit opened from the patient page: untouched goes straight back, and the H
   // By clicks, not page loads: the form then opens on what the earlier pages have already fetched,
   // here the patient and the district and state suggested for a new one.
   await registerPatient(page, {
-    first: 'Sunita',
+    first: 'Pushpa',
     last: 'Escwala',
     age: '28',
     mobile: '9415100088',
@@ -114,8 +114,8 @@ test('edit opened from the patient page: untouched goes straight back, and the H
   const nameHi = page.getByLabel('Name in Hindi');
   const openEdit = async () => {
     await page.getByRole('link', { name: 'Edit', exact: true }).click();
-    await expect(first).toHaveValue('Sunita');
-    await expect(nameHi).toHaveValue('सुनीता एस्क्वला');
+    await expect(first).toHaveValue('Pushpa');
+    await expect(nameHi).toHaveValue('पुश्पा एस्क्वला');
     await first.focus();
   };
   await openEdit();
@@ -131,16 +131,16 @@ test('edit opened from the patient page: untouched goes straight back, and the H
   // A real change is still asked about, and correcting the English name leaves the Hindi one alone.
   await page.goto(patient);
   await openEdit();
-  await first.fill('Sunitaa');
+  await first.fill('Pushpaa');
   await escTwice(page);
   await expect(keep(page)).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(first).toHaveValue('Sunitaa');
+  await expect(first).toHaveValue('Pushpaa');
   await page.getByRole('button', { name: 'Save patient' }).click();
   await expect(page).toHaveURL(patient);
   await page.reload();
-  await expect(page.getByText('Sunitaa Escwala').first()).toBeVisible();
-  await expect(page.getByText('सुनीता एस्क्वला').first()).toBeVisible();
+  await expect(page.getByText('Pushpaa Escwala').first()).toBeVisible();
+  await expect(page.getByText('पुश्पा एस्क्वला').first()).toBeVisible();
 });
 
 test('the Esc that closes "Possible existing patient" stays on the form', async ({ page }) => {
