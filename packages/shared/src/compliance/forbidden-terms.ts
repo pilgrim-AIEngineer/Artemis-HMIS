@@ -68,10 +68,14 @@ const phrase = (id: string, tier: ForbiddenTier, source: string, examples: reado
 const LADKA = 'la+(?:rr?|dd?)a*k(?:a+|i+|e+|iy?[ao]+n?|on?)';
 const CHHORI = 'chh+or(?:a+|i+|e+|iy?[ao]+n?)';
 const LADKA_HI = String.raw`लड़?क(?:ा|ि|ी|े|ो)[\p{L}\p{M}]*`;
-const CHHORI_HI = String.raw`छोर(?:ा|ी|े|िय[\p{L}\p{M}]*)`;
-/** Small words often typed onto the noun; any other ending makes another word, like बेटाडीन. */
-const ATTACHED_HI = String.raw`(?:को|का|की|के|से|ने|में|है|हैं|हो[\p{L}\p{M}]*)?`;
-const BETA_HI = String.raw`बेट(?:ा|ी|े|ों?|िय[\p{L}\p{M}]*)${ATTACHED_HI}`;
+const CHHORI_HI = String.raw`छोर(?:ा|ी|े|िय)[\p{L}\p{M}]*`;
+/**
+ * How medicine names that begin like the Hindi word for son go on (Betadine, betamethasone,
+ * Betnovate, betahistine, Betaloc, beta-hCG). Any other ending is refused, because small words are
+ * often typed onto the noun.
+ */
+const NOT_MEDICINE_HI = '(?!ड(?:ी|ि|ा[इईय])न|म[ेैिी]था?[सज]|नोव|हिस्ट|लोक|एचसीजी)';
+const BETA_HI = String.raw`बेट(?:ा|ी|े|ो|िय)${NOT_MEDICINE_HI}[\p{L}\p{M}]*`;
 const GENDERED_WORD = word(
   `(?:fe)?males?|boys?|girls?|sons?|daughters?|${LADKA}|${CHHORI}|${LADKA_HI}|${CHHORI_HI}|${BETA_HI}`,
 );
@@ -134,7 +138,7 @@ export const FORBIDDEN_TERMS: readonly ForbiddenTerm[] = [
     'girl unborn child',
   ]),
   term('pn20', 'always', String.raw`\bs[e3]x\s*determination\b`, ['sex determination']),
-  term('pn21', 'always', `बेट(?:ा|ी)${ATTACHED_HI}${END}`, ['बेटा', 'बेटी', 'पेट में बेटा']),
+  term('pn21', 'always', `बेट(?:ा|ी)${NOT_MEDICINE_HI}`, ['बेटा', 'बेटी', 'पेट में बेटा']),
   term('pn22', 'always', 'लिंग\\s*(निर्धारण|परीक्षण|जांच|जाँच|पता)', [
     'लिंग निर्धारण',
     'लिंग परीक्षण',
@@ -210,6 +214,7 @@ export const FORBIDDEN_TERMS: readonly ForbiddenTerm[] = [
     'बेटों',
     'बेटियां',
     'बेटियाँ',
+    'बेटेही',
     'छोरा',
     'छोरी',
     '2बेटियां',
@@ -250,9 +255,10 @@ export function matchVariants(text: string): string[] {
   const split = nfc
     .replace(/([\p{Ll}\d])(\p{Lu})/gu, '$1 $2')
     .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1 $2')
-    // A full stop that ends a sentence becomes a line break, so `near` still sees the end.
-    .replace(/\.(?=\s|$)/g, '\n')
-    .replace(/[_\-./]+/g, ' ');
+    // A full stop becomes a line break, so `near` still sees the end of the sentence. The space
+    // after it is often left out.
+    .replace(/\./g, '\n')
+    .replace(/[_\-/]+/g, ' ');
   return split === nfc ? [nfc] : [nfc, split];
 }
 

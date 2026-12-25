@@ -105,6 +105,10 @@ describe('direct sentence, Hindi and plural phrasings (issue #73, D-13)', () => 
     // The words belong to two different sentences.
     'Seen with baby. Girl attendant present',
     'Examined external genitalia. Fetal heart 140',
+    'Examined external genitalia.Fetal heart 140',
+    'examined external genitalia.fetal heart 140',
+    'Seen with baby.Girl attendant present',
+    'गर्भ ठीक है.सेक्स से परहेज',
     'गर्भ ठीक है। सेक्स से परहेज',
   ])('ANC remarks still accept %j', (s) => {
     expect(ancVisit(s).data?.remarks).toBe(s);
@@ -112,17 +116,26 @@ describe('direct sentence, Hindi and plural phrasings (issue #73, D-13)', () => 
 });
 
 describe('Hindi medicine names (issue #174)', () => {
-  it.each(['बेटाडीन से साफ करें', 'इंजेक्शन बेटामेथासोन 12 mg', 'बेटनोवेट लगाएं', 'बेटोनोवेट'])(
-    'accepts %j in both tiers',
-    (s) => {
-      expect(findForbiddenTerms(s)).toEqual([]);
-    },
-  );
+  it.each([
+    'बेटाडीन से साफ करें',
+    'बेटाडिनसे साफ करें',
+    'बेटाडाइन',
+    'इंजेक्शन बेटामेथासोन 12 mg',
+    'बेटामैथाज़ोन',
+    'बेटनोवेट लगाएं',
+    'बेटोनोवेट',
+    'बेटाहिस्टीन',
+    'बेटालोक',
+    'बेटाएचसीजी',
+  ])('accepts %j in both tiers', (s) => {
+    expect(findForbiddenTerms(s)).toEqual([]);
+  });
 
   it.each(FORBIDDEN_TERMS.find((t) => t.id === 'pn21')!.examples)(
-    'still refuses %j, alone or with a small word after it',
+    'still refuses %j, alone, beside a medicine or with any other word typed onto it',
     (s) => {
-      for (const text of [s, `${s} को`, `${s}को`, `${s}है`, `${s}।`, `${s}1`]) {
+      const attached = 'को है ही भी था थी हुआ हुई वाला या डॉक्टर मेथा'.split(' ').map((w) => s + w);
+      for (const text of [s, `${s} को`, `${s}।`, `${s}1`, `बेटाडीन ${s}`, ...attached]) {
         expect(findForbiddenTerms(text, { tier: 'always' }), text).not.toEqual([]);
       }
     },
