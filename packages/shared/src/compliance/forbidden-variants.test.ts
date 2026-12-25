@@ -110,6 +110,11 @@ describe('direct sentence, Hindi and plural phrasings (issue #73, D-13)', () => 
     'Seen with baby.Girl attendant present',
     'गर्भ ठीक है.सेक्स से परहेज',
     'गर्भ ठीक है। सेक्स से परहेज',
+    'Mother asked how the baby is. Female attendant present',
+    'Mother asked how the baby is.Female attendant present',
+    'Mother asked how the baby is.\nFemale attendant present',
+    'Asked how the twins are. Girl attendant present',
+    'Mother told how it is. Son present',
   ])('ANC remarks still accept %j', (s) => {
     expect(ancVisit(s).data?.remarks).toBe(s);
   });

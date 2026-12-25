@@ -54,8 +54,13 @@ const LETTER = String.raw`\p{L}\p{M}`;
  */
 const END = `(?![${LETTER}])`;
 const word = (alternatives: string) => `(?:${alternatives})${END}`;
+/**
+ * What `matchVariants` puts in place of a full stop: a paragraph separator. It is white space, as
+ * `\s` in the older terms expects, but not the line break somebody may type inside a sentence.
+ */
+const FULL_STOP = '\u2029';
 /** Between two words of one clause: anything but a letter, a comma or the end of a sentence. */
-const SPACE = String.raw`[^${LETTER}\p{N},.;!?।|\n]+`;
+const SPACE = String.raw`[^${LETTER}\p{N},.;!?।|\n${FULL_STOP}]+`;
 /** `a` and `b` in either order, at most three words apart in one sentence. */
 const near = (a: string, b: string) => {
   const gap = String.raw`(?:${SPACE}[${LETTER}\p{N}]+){0,3}${SPACE}`;
@@ -83,10 +88,12 @@ const GENDERED_WORD = word(
 const UNBORN_HI = 'garbh|bhrun|bhroon|भ्रूण|गर्भ|गर्भस्थ';
 const UNBORN = `${FETUS}|${UNBORN_HI}`;
 const TWINS = 'twins?|triplets?';
-/** " is a ", " will be ", "'s a ": up to the next word. A line break after the verb ends nothing. */
+/** Like `SPACE`, but a typed line break ends nothing. A full stop still does. */
+const SPACE_OR_BREAK = String.raw`(?:${SPACE}|[^\S${FULL_STOP}]+)`;
+/** " is a ", " will be ", "'s a ": up to the next word. */
 const IS_A =
-  String.raw`(?:${SPACE}(?:is|are|will${SPACE}be)(?:(?:${SPACE}|\s+)an?)?|` +
-  String.raw`[^${LETTER}\s]?s${SPACE}an?)(?:${SPACE}|\s+)`;
+  String.raw`(?:${SPACE}(?:is|are|will${SPACE}be)(?:${SPACE_OR_BREAK}an?)?|` +
+  String.raw`[^${LETTER}\s]?s${SPACE}an?)${SPACE_OR_BREAK}`;
 const GENDER_HI = 'जे(?:ं|न्)डर|सेक्स|लिंग';
 const GENITALIA = String.raw`genitalia|genitals|genital\s+organs?|जननांग`;
 const CHROMOSOMES = String.raw`(?:4[5-7]\s*,?\s*)?x\s?[xy]y?|y\s+chromosome`;
@@ -255,9 +262,8 @@ export function matchVariants(text: string): string[] {
   const split = nfc
     .replace(/([\p{Ll}\d])(\p{Lu})/gu, '$1 $2')
     .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1 $2')
-    // A full stop becomes a line break, so `near` still sees the end of the sentence. The space
-    // after it is often left out.
-    .replace(/\./g, '\n')
+    // The space after a full stop is often left out, so it cannot just become a space.
+    .replace(/\./g, FULL_STOP)
     .replace(/[_\-/]+/g, ' ');
   return split === nfc ? [nfc] : [nfc, split];
 }
