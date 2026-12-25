@@ -1,5 +1,6 @@
 import { encounter, opdToken, queueEvent } from '@hmis/db/schema';
 import { seedOpdData, type OpdFixture } from '@hmis/db/testing/opd';
+import type { TRPCError } from '@trpc/server';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { uuidv7 } from 'uuidv7';
@@ -141,6 +142,23 @@ describe('visit input and errors', () => {
     const e = await trpcError(book(reception, { patientId }));
     expect([e.code, e.message]).toEqual(['CONFLICT', 'errors.visit.alreadyToday']);
     await book(reception, { patientId, allowRepeatToday: true, visitType: 'new' });
+  });
+
+  it('asks for the same confirmation when two desks book the patient at once (#60)', async () => {
+    const patientId = await opd.newPatient();
+    const results = await Promise.allSettled([
+      book(reception, { patientId }),
+      book(owner, { patientId }),
+    ]);
+    const refused = results.flatMap((r) =>
+      r.status === 'rejected' ? [r.reason as TRPCError] : [],
+    );
+    expect(refused.map((e) => [e.code, e.message])).toEqual([
+      ['CONFLICT', 'errors.visit.alreadyToday'],
+    ]);
+    expect(
+      await f.db.select().from(encounter).where(eq(encounter.patientId, patientId)),
+    ).toHaveLength(1);
   });
 
   it('writes queue events for the token it issues', async () => {
