@@ -136,6 +136,14 @@ test('reception screens work in Hindi', async ({ page }) => {
   await page.keyboard.press('F2');
   await expect(page.getByRole('heading', { level: 1, name: 'नया मरीज़' })).toBeVisible();
   await expect(page.getByLabel('पहला नाम')).toBeFocused();
+  // Esc with something typed asks in Hindi too (#86).
+  await page.getByLabel('पहला नाम').fill('सुनीता');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  const question = page.getByRole('dialog', { name: 'जो टाइप किया है उसे हटा दें?' });
+  await expect(question.getByRole('button', { name: 'हटा दें' })).toBeVisible();
+  await question.getByRole('button', { name: 'टाइप करते रहें' }).click();
+  await expect(page.getByLabel('पहला नाम')).toHaveValue('सुनीता');
   // Put the account back to English for the other specs.
   await page.goto('/account');
   await page.getByRole('button', { name: 'English' }).first().click();
