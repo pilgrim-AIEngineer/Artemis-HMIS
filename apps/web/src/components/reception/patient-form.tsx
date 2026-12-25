@@ -89,7 +89,7 @@ const blank: FormValues = Object.fromEntries(FIELDS.map((f) => [f, '']));
 /**
  * Patient registration and edit form (REG-01, docs/10 §3). Minimum fields first (name, sex, age or
  * date of birth, mobile), the rest under "More details". Age is typed as 25 / 6m / 15d and becomes
- * an estimated DOB on the server. A duplicate on the same mobile opens the "Possible existing
+ * an estimated DOB on the server. A duplicate on either mobile opens the "Possible existing
  * patient" prompt instead of saving.
  */
 export function PatientForm({ patientId, familyOf }: { patientId?: string; familyOf?: string }) {

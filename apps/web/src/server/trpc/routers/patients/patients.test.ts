@@ -152,6 +152,25 @@ describe('registration flow (REG-01)', () => {
     expect(JSON.stringify(audit[0]?.after)).toContain('Sisters, different people');
   });
 
+  it('warns when only the second number matches, in the live check and on save (#59)', async () => {
+    const [stored, main] = ['9415000011', '9415000012'];
+    const person = { firstName: 'Savita', lastName: 'Mishra' };
+    const first = await reception.call((c) =>
+      c.patients.create(form({ ...person, mobile: stored })),
+    );
+    if (first.status !== 'created') throw new Error('not created');
+    for (const numbers of [{ mobile: main, altMobile: stored }, { altMobile: stored }]) {
+      const live = await reception.call((c) =>
+        c.patients.checkDuplicates({ ...person, ...numbers, age: form().age }),
+      );
+      expect(live.map((m) => m.id)).toEqual([first.id]);
+    }
+    const again = await reception.call((c) =>
+      c.patients.create(form({ ...person, mobile: main, altMobile: stored })),
+    );
+    expect(again).toMatchObject({ status: 'duplicates', matches: [{ id: first.id }] });
+  });
+
   it('validates input with i18n keys, not SQL errors', async () => {
     const e1 = await trpcError(reception.call((c) => c.patients.create(form({ mobile: '12345' }))));
     expect(e1.code).toBe('BAD_REQUEST');

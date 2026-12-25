@@ -374,6 +374,58 @@ describe('registering one person twice at the same moment (#59)', () => {
   });
 });
 
+describe('duplicate check on both mobile numbers (#59)', () => {
+  const X = '9730000001';
+  const Y = '9730000002';
+  const Z = '9730000003';
+  const attempt = (f: SeededFacility, over: Partial<CreatePatientInput>) =>
+    withTx(ctx(f), (tx) =>
+      registerPatient(tx, f.facilityId, createPatientSchema.parse(form(over)), NOW),
+    );
+
+  const noMobile = { mobile: undefined, noMobileReason: 'Phone lost' };
+  it.each<[string, Partial<CreatePatientInput>, Partial<CreatePatientInput>]>([
+    ['new second = stored main', { mobile: Y }, { mobile: X, altMobile: Y }],
+    ['new second = stored second', { mobile: X, altMobile: Y }, { mobile: Z, altMobile: Y }],
+    ['new main = stored second', { mobile: X, altMobile: Y }, { mobile: Y }],
+    ['new main = stored main', { mobile: Y }, { mobile: Y, altMobile: X }],
+    ['the two numbers swapped', { mobile: X, altMobile: Y }, { mobile: Y, altMobile: X }],
+    ['no main mobile, only a second', { mobile: Y }, { ...noMobile, altMobile: Y }],
+  ])('warns and creates nothing: %s', async (_case, stored, again) => {
+    const f = await seedFacility(t.owner);
+    const first = await register(f, stored);
+    const out = await attempt(f, again);
+    expect(out).toMatchObject({ status: 'duplicates', matches: [{ id: first.id }] });
+    if (out.status === 'duplicates') expect(out.matches).toHaveLength(1);
+    const rows = await t.app.select().from(patient).where(eq(patient.facilityId, f.facilityId));
+    expect(rows).toHaveLength(1);
+    // No UHID was used up either.
+    expect((await register(f, { firstName: 'Geeta', mobile: Z })).uhid).toBe('UH-000002');
+  });
+
+  it('registers a different name or age that shares a number through either box', async () => {
+    const f = await seedFacility(t.owner);
+    await register(f, { mobile: X, altMobile: Y });
+    const others: Partial<CreatePatientInput>[] = [
+      { firstName: 'Rakesh', sex: 'M', mobile: Z, altMobile: Y },
+      { firstName: 'Pooja', mobile: Z, altMobile: X },
+      { firstName: 'Kavita', mobile: Y },
+      { age: '40', mobile: Z, altMobile: Y },
+      { age: '60', mobile: Y, altMobile: X },
+    ];
+    for (const over of others) expect((await attempt(f, over)).status).toBe('created');
+  });
+
+  it('creates one patient when two desks swap the numbers at the same moment', async () => {
+    const f = await seedFacility(t.owner);
+    const out = await Promise.all([
+      attempt(f, { mobile: X, altMobile: Y }),
+      attempt(f, { mobile: Y, altMobile: X }),
+    ]);
+    expect(out.map((o) => o.status).sort()).toEqual(['created', 'duplicates']);
+  });
+});
+
 describe('search (REG-02)', () => {
   let f: SeededFacility;
   const ids: Record<string, string> = {};
