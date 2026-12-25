@@ -10,9 +10,9 @@
 import {
   addDays,
   formatDate,
+  istDateString,
   parseIsoDate,
   reminderInstant,
-  reminderRunDate,
   toIsoDate,
 } from '@hmis/shared';
 import { and, eq, gte, lte, sql } from 'drizzle-orm';
@@ -25,6 +25,8 @@ import { readSettings } from './settings';
 import { withTx } from './tx';
 
 const plus = (date: string, days: number) => toIsoDate(addDays(parseIsoDate(date), days));
+/** The run is due at 19:00 (`REMINDER_DAILY_CRON` in the worker). */
+const RUN_DUE_MS = 19 * 60 * 60 * 1000;
 const SYSTEM_USER = '00000000-0000-0000-0000-000000000000';
 
 export interface ReminderRun {
@@ -32,33 +34,19 @@ export interface ReminderRun {
   anc: number;
   vaccine: number;
 }
-/** `other`: a whole facility that could not be processed (for example its settings not read). */
-export type ReminderFailures = ReminderRun & { other: number };
 
 /**
- * Some reminders of a run could not be queued; the rest were. Holds counts only, never the
- * original error: a database error quotes the row, and pg-boss stores what a job throws
- * (AGENTS.md rule 15).
+ * Some reminders could not be queued; the others were. Holds the count only, never the original
+ * error: a database error quotes the row, and pg-boss stores what a job throws (AGENTS.md rule 15).
  */
 export class ReminderRunError extends Error {
-  constructor(readonly failed: ReminderFailures) {
-    super(
-      `reminders not queued: follow-up ${failed.followUp}, ANC ${failed.anc}, ` +
-        `vaccine ${failed.vaccine}, other ${failed.other}`,
-    );
+  constructor(readonly failed: number) {
+    super(`${failed} reminder(s) could not be queued`);
     this.name = 'ReminderRunError';
   }
 }
 
-const NOTHING: ReminderFailures = { followUp: 0, anc: 0, vaccine: 0, other: 0 };
-const throwIfAny = (failed: ReminderFailures) => {
-  if (Object.values(failed).some((n) => n > 0)) throw new ReminderRunError(failed);
-};
-
-/**
- * One facility's run. A reminder that fails does not stop the others; when all are done the run
- * throws a `ReminderRunError`, so that the job is retried and the missing ones are queued then.
- */
+/** One facility's run. Tries every reminder, then throws if one failed, so that the job is retried. */
 export async function queueDailyReminders(
   db: Db,
   facilityId: string,
@@ -71,19 +59,10 @@ export async function queueDailyReminders(
   ]);
   const out: ReminderRun = { followUp: 0, anc: 0, vaccine: 0 };
   if (!cfg['whatsapp.enabled']) return out;
-  const failed = { ...NOTHING };
-  // A list that cannot be read counts as one failure and must not stop the other kinds.
-  const list = async <T>(kind: 'followUp' | 'anc', rows: PromiseLike<T[]>): Promise<T[]> => {
-    try {
-      return await rows;
-    } catch {
-      failed[kind] += 1;
-      return [];
-    }
-  };
+  let failed = 0;
   // The day after the latest 7 pm: today when a missed run is made up for before 7 pm. Its 10:00
   // may have passed, then the message is due at once.
-  const tomorrow = plus(reminderRunDate(now), 1);
+  const tomorrow = plus(istDateString(new Date(now.getTime() - RUN_DUE_MS)), 1);
   const sendAfter = reminderInstant(tomorrow);
   // Visits from `tomorrow` up to the normal target are in the window: a run that did not happen
   // (power cut, restart) leaves its visits to the next run. Earlier visits are not reminded.
@@ -111,7 +90,7 @@ export async function queueDailyReminders(
     return !!row;
   };
 
-  const dueNotes = db
+  const notes = await db
     .select({
       id: clinicalNote.id,
       patientId: clinicalNote.patientId,
@@ -131,7 +110,7 @@ export async function queueDailyReminders(
         lte(clinicalNote.followUpDate, followUpTarget),
       ),
     );
-  for (const n of await list('followUp', dueNotes)) {
+  for (const n of notes) {
     try {
       if (await alreadyReminded(n.patientId, 'follow_up', n.id, n.date!)) continue;
       const r = await withTx({ db, userId: null, facilityId }, (tx) =>
@@ -155,13 +134,16 @@ export async function queueDailyReminders(
       if (r.id) out.followUp += 1;
     } catch {
       // One bad row must not drop the rest of the run; the retry picks it up.
-      failed.followUp += 1;
+      failed += 1;
     }
   }
 
   const target = plus(tomorrow, cfg['whatsapp.ancLeadDays']);
-  const viewer = { facilityId, userId: SYSTEM_USER, mtp: { view: false, edit: false } };
-  const pregnancies = await list('anc', activePregnancies(db, viewer, now));
+  const pregnancies = await activePregnancies(
+    db,
+    { facilityId, userId: SYSTEM_USER, mtp: { view: false, edit: false } },
+    now,
+  );
   for (const p of pregnancies) {
     const date = p.nextVisit?.date;
     if (!date || date < tomorrow || date > target) continue;
@@ -183,44 +165,37 @@ export async function queueDailyReminders(
       );
       if (r.id) out.anc += 1;
     } catch {
-      failed.anc += 1;
+      failed += 1;
     }
   }
 
-  const vaccines = await refreshDueVaccineReminders(db, facilityId, now).catch(() => ({
-    queued: 0,
-    failed: 1,
-  }));
-  out.vaccine = vaccines.queued;
-  failed.vaccine = vaccines.failed;
-  throwIfAny(failed);
+  const vaccine = await refreshDueVaccineReminders(db, facilityId, now);
+  out.vaccine = vaccine.queued;
+  failed += vaccine.failed;
+  if (failed > 0) throw new ReminderRunError(failed);
   return out;
 }
 
 /**
- * The run for every active facility (the `reminder.daily` job). One facility's failure does not stop
- * the others. Only ever throws a `ReminderRunError`.
+ * The run for every active facility (the `reminder.daily` job). One that fails does not stop the
+ * others. Throws nothing but a `ReminderRunError`.
  */
 export async function queueDailyRemindersAll(
   db: Db,
   now: Date,
 ): Promise<Record<string, ReminderRun>> {
   const out: Record<string, ReminderRun> = {};
-  const failed = { ...NOTHING };
-  const attempt = async (step: () => Promise<void>) => {
-    try {
-      await step();
-    } catch (e) {
-      const more = e instanceof ReminderRunError ? e.failed : { ...NOTHING, other: 1 };
-      for (const k of Object.keys(failed) as (keyof ReminderFailures)[]) failed[k] += more[k];
-    }
-  };
-  await attempt(async () => {
-    for (const f of await activeFacilityIds(db))
-      await attempt(async () => {
-        out[f] = await queueDailyReminders(db, f, now);
-      });
+  let failed = 0;
+  const facilities = await activeFacilityIds(db).catch(() => {
+    throw new ReminderRunError(1);
   });
-  throwIfAny(failed);
+  for (const f of facilities) {
+    try {
+      out[f] = await queueDailyReminders(db, f, now);
+    } catch (e) {
+      failed += e instanceof ReminderRunError ? e.failed : 1;
+    }
+  }
+  if (failed > 0) throw new ReminderRunError(failed);
   return out;
 }

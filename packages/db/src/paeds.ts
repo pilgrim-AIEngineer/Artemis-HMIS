@@ -1361,34 +1361,12 @@ export async function paedsRxContext(
   return { weightKg: g?.w ? Number(g.w) : null, weightOn: g?.w ? today : null, rules };
 }
 
-/** Whether the message about this due date already left (or is leaving) the outbox. */
-async function vaccineReminderSent(
-  tx: Tx,
-  facilityId: string,
-  patientId: string,
-  dueDate: string,
-): Promise<boolean> {
-  const [row] = await tx
-    .select({ id: messageOutbox.id })
-    .from(messageOutbox)
-    .where(
-      and(
-        eq(messageOutbox.facilityId, facilityId),
-        eq(messageOutbox.patientId, patientId),
-        eq(messageOutbox.dedupeKey, `${VACCINE_REMINDER}:${patientId}:${dueDate}`),
-        inArray(messageOutbox.status, ['sending', 'sent', 'delivered', 'read']),
-      ),
-    )
-    .limit(1);
-  return !!row;
-}
-
 /**
  * The daily reminder run (MSG-01, docs/21 §3): rebuilds the queued vaccine reminder of every child
  * whose next dose falls within the lead window, so a reminder missed at the time of the last dose
- * (consent given later, setting changed) still goes out. One transaction per child, so
- * one that fails is counted and the others go on. The run can repeat (retry, catch-up): a due date
- * whose message was already sent is left alone.
+ * (consent given later, setting changed) still goes out. One transaction per child:
+ * one that fails is only counted (the error can carry patient data) and the others go on. A message
+ * already sent for the due date is not queued again when the run repeats (retry, missed run).
  */
 export async function refreshDueVaccineReminders(
   db: Db,
@@ -1403,21 +1381,34 @@ export async function refreshDueVaccineReminders(
   });
   const run = { queued: 0, failed: 0 };
   for (const d of due) {
-    try {
-      const queued = await withTx({ db, userId: null, facilityId }, async (tx) => {
-        const p = await loadPatient(tx, facilityId, d.patientId);
-        const card = await buildCard(tx, facilityId, p, now);
-        const next = nextDueDate(card.rows);
-        if (next && (await vaccineReminderSent(tx, facilityId, p.id, next))) return false;
-        const lead = card.rules.reminderLeadDays;
-        const out = await refreshVaccineReminder(tx, facilityId, p, card.rows, lead, now);
-        return out.queued !== null;
-      });
-      if (queued) run.queued += 1;
-    } catch {
-      // Counted only: the error can carry patient data.
+    await withTx({ db, userId: null, facilityId }, async (tx) => {
+      const p = await loadPatient(tx, facilityId, d.patientId);
+      const card = await buildCard(tx, facilityId, p, now);
+      const [sent] = await tx
+        .select({ id: messageOutbox.id })
+        .from(messageOutbox)
+        .where(
+          and(
+            eq(messageOutbox.facilityId, facilityId),
+            eq(messageOutbox.patientId, p.id),
+            eq(messageOutbox.dedupeKey, `${VACCINE_REMINDER}:${p.id}:${nextDueDate(card.rows)}`),
+            inArray(messageOutbox.status, ['sending', 'sent', 'delivered', 'read']),
+          ),
+        )
+        .limit(1);
+      if (sent) return;
+      const out = await refreshVaccineReminder(
+        tx,
+        facilityId,
+        p,
+        card.rows,
+        card.rules.reminderLeadDays,
+        now,
+      );
+      if (out.queued) run.queued += 1;
+    }).catch(() => {
       run.failed += 1;
-    }
+    });
   }
   return run;
 }

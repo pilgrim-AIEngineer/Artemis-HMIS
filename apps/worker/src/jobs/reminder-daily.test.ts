@@ -1,7 +1,7 @@
 import { writeSetting } from '@hmis/db';
 import { clinicalNote, messageOutbox, patient, patientConsent } from '@hmis/db/schema';
 import { IST, setupOpdFixture, type OpdFixture } from '@hmis/db/testing/opd';
-import { addDays, parseIsoDate, reminderRunDate, toIsoDate } from '@hmis/shared';
+import { addDays, istDateString, parseIsoDate, toIsoDate } from '@hmis/shared';
 import type { Logger } from '@hmis/shared/logger';
 import { eq, sql } from 'drizzle-orm';
 import type { PgBoss } from 'pg-boss';
@@ -53,21 +53,12 @@ it('a 19:00 missed while the worker was off gives one job after the start, not t
 }, 60_000);
 
 it('a run with a failure is retried after a minute or more and tells nothing about the patient', async () => {
-  const patientId = await fx.newPatient();
+  const own = { facilityId: fx.f.facilityId, patientId: await fx.newPatient() };
   const at = IST('2026-10-26T10:00:00');
-  const own = { facilityId: fx.f.facilityId, patientId };
-  await fx.run((tx) =>
-    tx.insert(patientConsent).values({
-      ...own,
-      id: uuidv7(),
-      kind: 'whatsapp',
-      granted: true,
-      at,
-      method: 'verbal_recorded',
-    }),
-  );
-  const { encounterId } = await fx.visit({ patientId }, at);
-  const followUpDate = toIsoDate(addDays(parseIsoDate(reminderRunDate(new Date())), 2));
+  const consent = { kind: 'whatsapp', granted: true, at, method: 'verbal_recorded' };
+  await fx.run((tx) => tx.insert(patientConsent).values({ ...own, id: uuidv7(), ...consent }));
+  const { encounterId } = await fx.visit({ patientId: own.patientId }, at);
+  const followUpDate = toIsoDate(addDays(parseIsoDate(istDateString(new Date())), 1));
   await fx.t.owner
     .insert(clinicalNote)
     .values({ ...own, id: uuidv7(), encounterId, followUpDate, enteredBy: fx.f.userId });
@@ -77,39 +68,20 @@ it('a run with a failure is retried after a minute or more and tells nothing abo
   const log = (...args: unknown[]) => void lines.push(args);
   const logger = { info: log, warn: log, error: log, child: () => logger } as unknown as Logger;
   await registerJobs(boss!, { logger, db: fx.t.app, filesDir: '/nonexistent' }, [reminderDailyJob]);
-  const { retryLimit, retryDelay, retryBackoff } = REMINDER_DAILY_SCHEDULE;
-  const id = (await boss!.send(
-    REMINDER_DAILY_QUEUE,
-    {},
-    { retryLimit, retryDelay, retryBackoff },
-  ))!;
-  const job = await vi.waitFor(
-    async () => {
-      const [j] = await boss!.findJobs(REMINDER_DAILY_QUEUE, { id });
-      expect(j).toMatchObject({ state: 'retry' });
-      return j!;
-    },
-    { timeout: 15_000, interval: 200 },
-  );
-  expect(job.startAfter.getTime() - Date.now()).toBeGreaterThan(50_000);
-  const [p] = await fx.t.owner.select().from(patient).where(eq(patient.id, patientId));
-  const told = JSON.stringify([job.output, lines]);
-  expect(told).toContain('follow-up 1, ANC 0, vaccine 0, other 0');
-  for (const secret of [p!.fullName, p!.mobile!, patientId, 'insert into', 'params'])
+  await boss!.send(REMINDER_DAILY_QUEUE, {}, REMINDER_DAILY_SCHEDULE);
+  const reaches = (state: string) =>
+    vi.waitFor(async () => expect(await jobs()).toMatchObject([{ state }]), { timeout: 15_000 });
+  await reaches('retry');
+  const [job] = await jobs();
+  expect(job!.startAfter.getTime() - Date.now()).toBeGreaterThan(50_000);
+  const [p] = await fx.t.owner.select().from(patient).where(eq(patient.id, own.patientId));
+  const told = JSON.stringify([job!.output, lines]);
+  expect(told).toContain('1 reminder(s) could not be queued');
+  for (const secret of [p!.fullName, p!.mobile!, own.patientId, 'insert into', 'params'])
     expect(told).not.toContain(secret);
 
   await fx.t.owner.execute(sql`alter table message_outbox drop constraint test_fault`);
-  await fx.t.owner.execute(sql`update pgboss.job set start_after = now() where id = ${id}`);
-  await vi.waitFor(
-    async () =>
-      expect(await boss!.findJobs(REMINDER_DAILY_QUEUE, { id })).toMatchObject([
-        { state: 'completed' },
-      ]),
-    { timeout: 15_000 },
-  );
-  const rows = await fx.t.owner
-    .select()
-    .from(messageOutbox)
-    .where(eq(messageOutbox.patientId, patientId));
-  expect(rows).toHaveLength(1);
+  await fx.t.owner.execute(sql`update pgboss.job set start_after = now()`);
+  await reaches('completed');
+  expect(await fx.t.owner.select().from(messageOutbox)).toHaveLength(1);
 }, 60_000);
