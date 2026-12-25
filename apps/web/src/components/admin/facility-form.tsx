@@ -12,11 +12,11 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { BackOnEsc } from '@/components/form/back-on-esc';
 import { FormStatus, TextField } from '@/components/form/text-field';
 import { Section } from '@/components/section';
 import { ShortcutHint } from '@/components/shortcut-hint';
 import { useErrorText } from '@/lib/use-error-text';
-import { useShortcut } from '@/lib/use-shortcut';
 import { useTRPC } from '@/trpc/client';
 
 /** The form edits licence numbers one per line; the API takes a list. */
@@ -45,6 +45,7 @@ export function FacilityForm() {
     defaultValues: { name: '', drugLicenceNos: '' },
   });
   const { register, handleSubmit, reset, formState } = form;
+  const { isDirty } = formState; // read while rendering: react-hook-form tracks it only then
 
   useEffect(() => {
     const f = current.data;
@@ -72,6 +73,7 @@ export function FacilityForm() {
       onSuccess: async () => {
         setError(null);
         setDone(t('saved'));
+        reset(form.getValues()); // saved: Esc has nothing to ask about
         await qc.invalidateQueries({ queryKey: trpc.admin.getFacility.queryKey() });
         router.refresh();
       },
@@ -86,12 +88,12 @@ export function FacilityForm() {
     const typed = form.getValues();
     save.mutate({ ...typed, drugLicenceNos: toLines(typed.drugLicenceNos) });
   });
-  useShortcut('Escape', () => router.push('/admin'));
   /** Message key of a field's error; `TextField` turns it into plain language. */
   const err = (name: keyof FormInput) => formState.errors[name]?.message;
 
   return (
     <form onSubmit={(e) => void onSubmit(e)} className="max-w-4xl space-y-6" noValidate>
+      <BackOnEsc href="/admin" isChanged={() => isDirty} />
       <Button asChild variant="ghost" className="-ml-3">
         <Link href="/admin">
           <ArrowLeft aria-hidden />

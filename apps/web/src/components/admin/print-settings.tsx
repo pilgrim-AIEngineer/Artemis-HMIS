@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import { BackOnEsc } from '@/components/form/back-on-esc';
 import { FormStatus, TextField } from '@/components/form/text-field';
 import { Section } from '@/components/section';
 import { ShortcutHint } from '@/components/shortcut-hint';
@@ -41,12 +42,13 @@ export function PrintSettings() {
   const router = useRouter();
   const settings = useQuery(trpc.admin.listSettings.queryOptions());
   const facility = useQuery(trpc.admin.getFacility.queryOptions());
-  useShortcut('Escape', () => router.push('/admin'));
+  const loading = settings.isPending || facility.isPending || !facility.data;
+  useShortcut('Escape', () => router.push('/admin'), loading);
 
   const header = settings.data?.items.find((i) => i.key === 'print.header')?.value;
   const accent = settings.data?.items.find((i) => i.key === 'ui.accentColor')?.value;
 
-  if (settings.isPending || facility.isPending || !facility.data) {
+  if (loading) {
     return <div className="h-64 animate-pulse rounded-lg bg-muted" aria-busy="true" />;
   }
   return (
@@ -101,6 +103,13 @@ function PrintSettingsForm({
   const text = (k: keyof PrintHeaderSettings) => String(fields[k]);
 
   const parsedHeader = printHeaderSchema.safeParse(fields);
+  /** Compared as they would be saved, with what is saved now. */
+  const isChanged = () =>
+    accent !== initialAccent ||
+    !parsedHeader.success ||
+    (Object.keys(initialHeader) as (keyof PrintHeaderSettings)[]).some(
+      (k) => parsedHeader.data[k] !== initialHeader[k],
+    );
   const accentOk = accent === null || accentColorSchema.safeParse(accent).success;
 
   const saveHeader = useMutation(trpc.admin.updateSetting.mutationOptions());
@@ -166,6 +175,7 @@ function PrintSettingsForm({
         void save();
       }}
     >
+      <BackOnEsc href="/admin" isChanged={isChanged} />
       <Button asChild variant="ghost" className="-ml-3">
         <Link href="/admin">
           <ArrowLeft aria-hidden />
