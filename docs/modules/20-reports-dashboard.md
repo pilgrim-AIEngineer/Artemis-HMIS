@@ -13,7 +13,7 @@ Feature IDs: RPT-01 (P1), RPT-02 (P1), RPT-03 (P2A).
 
 | Report | Content |
 | --- | --- |
-| Daily collection | By user, by mode (cash/UPI/card), by department, by doctor; receipts list; refunds; net |
+| Daily collection | By user, by mode (cash/UPI/card), by department, by doctor; receipts list; refunds; net. By the day the money was received; when that day's facility close holds other money (counted late, not counted yet, or carried in from an earlier day), a block shows how the two add up (D-15) |
 | Day close summary | Per user close: expected vs counted, differences and reasons |
 | UPI reconciliation | System UPI vs entered bank total per day; unmatched receipts |
 | OPD census | New vs follow-up vs ANC vs vaccination by doctor; by hour of arrival (heatmap table); average wait (token → with doctor) |

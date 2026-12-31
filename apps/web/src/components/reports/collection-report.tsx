@@ -1,6 +1,6 @@
 'use client';
 
-import { csvRupees, formatDateTime, formatINR, reportRangeSchema } from '@hmis/shared';
+import { csvRupees, formatDate, formatDateTime, formatINR, reportRangeSchema } from '@hmis/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { FormStatus } from '@/components/form/text-field';
@@ -14,11 +14,14 @@ import type { AppRouter } from '@/server/trpc/root';
 type Report = inferRouterOutputs<AppRouter>['reports']['collection'];
 type Row = Report['total'];
 type Receipt = Report['receipts'][number];
+type Reconciliation = Report['reconciliation'][number];
+type ReconRow = Reconciliation['counted'] & { key: string; label: string; detail?: string };
 
 /**
  * Daily collection (RPT-01, docs/20 §2): money by mode for each user, day, doctor and department,
- * refunds and the net, and every receipt. Counted by business day like the day close, so a day
- * here equals the facility close of that day.
+ * refunds and the net, and every receipt. Counted by the business day the money was received. When
+ * the facility close of a day holds other money (counted late, or carried in from an earlier day),
+ * a block for that day shows how the two figures add up (D-15).
  */
 export function CollectionReport() {
   const t = useTranslations('reports');
@@ -30,13 +33,7 @@ export function CollectionReport() {
   const r = q.data;
 
   const money = (p: bigint) => formatINR(p);
-  const cols = (label: string): Col<Row>[] => [
-    {
-      key: 'label',
-      header: label,
-      cell: (x) => x.label || t('collection.unlinked'),
-      csv: (x) => x.label || t('collection.unlinked'),
-    },
+  const modeCols: Col<Reconciliation['counted']>[] = [
     {
       key: 'cash',
       header: t('mode.cash'),
@@ -65,6 +62,15 @@ export function CollectionReport() {
       csv: (x) => csvRupees(x.otherPaise),
       right: true,
     },
+  ];
+  const cols = (label: string): Col<Row>[] => [
+    {
+      key: 'label',
+      header: label,
+      cell: (x) => x.label || t('collection.unlinked'),
+      csv: (x) => x.label || t('collection.unlinked'),
+    },
+    ...modeCols,
     {
       key: 'refunds',
       header: t('collection.refunds'),
@@ -147,6 +153,52 @@ export function CollectionReport() {
     },
   ];
 
+  const netCol: Col<ReconRow> = {
+    key: 'net',
+    header: t('total'),
+    cell: (x) => money(x.netPaise),
+    csv: (x) => csvRupees(x.netPaise),
+    right: true,
+  };
+  const reconCols: Col<ReconRow>[] = [
+    {
+      key: 'label',
+      header: t('collection.recon.item'),
+      cell: (x) => (
+        <div className="min-w-40 [overflow-wrap:anywhere]">
+          {x.label}
+          {x.detail && (
+            <span className="block text-sm text-muted-foreground print:text-xs">{x.detail}</span>
+          )}
+        </div>
+      ),
+      csv: (x) => (x.detail ? `${x.label}: ${x.detail}` : x.label),
+    },
+    ...modeCols,
+    netCol,
+  ];
+  const reconRows = (b: Reconciliation): ReconRow[] => [
+    { ...b.counted, key: 'counted', label: t('collection.recon.counted') },
+    ...b.lines.map((l, i) => {
+      const date = l.date ? formatDate(l.date) : '';
+      return {
+        ...l,
+        key: `${l.kind}-${i}`,
+        label: t(`collection.recon.${l.kind}`, { date }),
+        detail:
+          l.kind === 'countedLater'
+            ? t('collection.recon.countedOn', { name: l.userName, date })
+            : l.userName,
+      };
+    }),
+  ];
+  const recon = (r?.reconciliation ?? []).map((b) => ({
+    date: b.date,
+    title: t('collection.recon.title', { date: formatDate(b.date) }),
+    rows: reconRows(b),
+    footer: { label: t('collection.recon.received'), cells: footer(b.received).cells },
+  }));
+
   const sections = r
     ? ([
         ['byDay', t('collection.byDay'), r.byDay],
@@ -171,6 +223,7 @@ export function CollectionReport() {
       csv={
         r
           ? () => [
+              ...recon.flatMap((b) => csvSection(b.title, reconCols, b.rows, b.footer)),
               ...sections.flatMap(([k, title, rows]) =>
                 csvSection(title, cols(headers[k]), [...rows], footer(r.total)),
               ),
@@ -220,6 +273,18 @@ export function CollectionReport() {
               })}
             </p>
           )}
+          {recon.map((b) => (
+            <ReportTable
+              key={b.date}
+              id={`collection-recon-${b.date}`}
+              caption={b.title}
+              columns={reconCols}
+              rows={b.rows}
+              footer={b.footer}
+              rowKey={(x) => x.key}
+              empty={t('empty')}
+            />
+          ))}
           {sections.map(([k, title, rows]) => (
             <ReportTable
               key={k}

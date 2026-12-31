@@ -5,8 +5,9 @@
  * the totals reconcile with bills and payments by construction (tests check it).
  *
  * Money rules: a payment counts when it is `valid` and not a deposit adjustment (the rule of the
- * day close), on its `business_date` (the day it was counted into, see BIL-06). Restricted
- * (MTP) encounters are left out of every clinical count (AGENTS.md rule 8).
+ * day close), on its `business_date` (the day it was received, which never changes; a cashier may
+ * count it on a later day, see BIL-06 and D-15). Restricted (MTP) encounters are left out of every
+ * clinical count (AGENTS.md rule 8).
  */
 import {
   ANC_MISSED_AFTER_DAYS,
@@ -26,7 +27,8 @@ import {
   type RiskFlag,
   type VisitType,
 } from '@hmis/shared';
-import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   appUser,
   bill,
@@ -82,6 +84,33 @@ export interface ReceiptRow {
   receivedByName: string | null;
 }
 
+export interface NetTotals extends ModeTotals {
+  netPaise: bigint;
+}
+
+/**
+ * One cashier's money that the facility close and the report of the same day treat differently,
+ * signed so that adding it to the close gives the report. `carriedIn`: received on another day
+ * (`date`) but counted in this close, so negative. `countedLater`: received this day, counted in a
+ * cashier close dated `date` that this facility close did not take in. `notCounted`: received this
+ * day, in no cashier close yet.
+ */
+export interface ReconciliationLine extends NetTotals {
+  kind: 'carriedIn' | 'countedLater' | 'notCounted';
+  date: string | null;
+  userName: string;
+}
+
+/** For every mode: `counted + Σ lines = received`. */
+export interface DayReconciliation {
+  date: string;
+  /** The totals stored on the facility close. */
+  counted: NetTotals;
+  lines: ReconciliationLine[];
+  /** The report's row for the day. */
+  received: CollectionRow;
+}
+
 export interface CollectionReport {
   from: string;
   to: string;
@@ -92,6 +121,8 @@ export interface CollectionReport {
   byDepartment: CollectionRow[];
   /** Receipts that were reversed in the range: shown, never counted. */
   reversed: { count: number; paise: bigint };
+  /** Closed days whose facility close holds other money than the day received (D-15). */
+  reconciliation: DayReconciliation[];
   receipts: ReceiptRow[];
   truncated: boolean;
 }
@@ -106,22 +137,136 @@ const emptyRow = (key: string, label: string): CollectionRow => ({
   count: 0,
 });
 
-function addTo(row: CollectionRow, mode: string, signed: bigint, isRefund: boolean, n: number) {
+function addMode(row: NetTotals, mode: string, signed: bigint) {
   const m = modeTotals([{ mode, amountPaise: signed }]);
   row.cashPaise += m.cashPaise;
   row.upiPaise += m.upiPaise;
   row.cardPaise += m.cardPaise;
   row.otherPaise += m.otherPaise;
   row.netPaise += signed;
+}
+
+function addTo(row: CollectionRow, mode: string, signed: bigint, isRefund: boolean, n: number) {
+  addMode(row, mode, signed);
   if (isRefund) row.refundedPaise += -signed;
   else row.collectedPaise += signed;
   row.count += n;
 }
 
+const LINE_ORDER: ReconciliationLine['kind'][] = ['carriedIn', 'countedLater', 'notCounted'];
+
+/** The facility closes dated in the range, oldest first. */
+async function facilityCloses(
+  q: Queryable,
+  facilityId: string,
+  range: { from: string; to: string },
+) {
+  return q
+    .select({
+      id: dayClose.id,
+      date: dayClose.closeDate,
+      cashPaise: dayClose.cashExpectedPaise,
+      upiPaise: dayClose.upiExpectedPaise,
+      cardPaise: dayClose.cardExpectedPaise,
+      otherPaise: dayClose.otherExpectedPaise,
+    })
+    .from(dayClose)
+    .where(
+      and(
+        eq(dayClose.facilityId, facilityId),
+        eq(dayClose.kind, 'facility'),
+        gte(dayClose.closeDate, range.from),
+        lte(dayClose.closeDate, range.to),
+      ),
+    )
+    .orderBy(asc(dayClose.closeDate));
+}
+
+/**
+ * What separates each facility close from the money received on its day, by cashier and date.
+ * Works from the payments, not from `pending_acknowledged`: a close also takes in earlier days
+ * that were never closed, without any acknowledgement. Closes with nothing to explain are left out.
+ */
+async function closeDifferences(
+  q: Queryable,
+  facilityId: string,
+  closes: Awaited<ReturnType<typeof facilityCloses>>,
+): Promise<Omit<DayReconciliation, 'received'>[]> {
+  if (closes.length === 0) return [];
+  const facilityClose = alias(dayClose, 'facility_close');
+  const columns = {
+    receivedOn: payment.businessDate,
+    countedOn: dayClose.closeDate,
+    closedOn: facilityClose.closeDate,
+    userId: payment.receivedBy,
+    userName: appUser.fullName,
+    mode: payment.mode,
+  };
+  const takenIn = q
+    .select({ id: dayClose.id })
+    .from(dayClose)
+    .where(
+      inArray(
+        dayClose.facilityCloseId,
+        closes.map((c) => c.id),
+      ),
+    );
+  const groups = await q
+    .select({ ...columns, net: sql<string>`sum(${payment.amountPaise})::text` })
+    .from(payment)
+    .leftJoin(dayClose, eq(dayClose.id, payment.dayCloseId))
+    .leftJoin(facilityClose, eq(facilityClose.id, dayClose.facilityCloseId))
+    .leftJoin(appUser, eq(appUser.id, payment.receivedBy))
+    .where(
+      and(
+        eq(payment.facilityId, facilityId),
+        countable,
+        sql`${facilityClose.closeDate} is distinct from ${payment.businessDate}`,
+        or(
+          inArray(
+            payment.businessDate,
+            closes.map((c) => c.date),
+          ),
+          // array(): read once, so the payments are found by index and not by a full scan.
+          sql`${payment.dayCloseId} = any(array(${takenIn}))`,
+        ),
+      ),
+    )
+    .groupBy(...Object.values(columns));
+
+  return closes.flatMap(({ id: _, date, ...modes }) => {
+    const lines = new Map<string, ReconciliationLine>();
+    for (const g of groups) {
+      if (g.closedOn !== date && g.receivedOn !== date) continue;
+      const kind =
+        g.closedOn === date ? 'carriedIn' : g.countedOn === null ? 'notCounted' : 'countedLater';
+      const on = kind === 'carriedIn' ? g.receivedOn : g.countedOn;
+      const key = [LINE_ORDER.indexOf(kind), on, g.userName, g.userId].join();
+      const line = lines.get(key) ?? {
+        ...ZERO_MODE_TOTALS,
+        netPaise: 0n,
+        kind,
+        date: on,
+        userName: g.userName ?? '',
+      };
+      addMode(line, g.mode, kind === 'carriedIn' ? -BigInt(g.net) : BigInt(g.net));
+      lines.set(key, line);
+    }
+    const sorted = [...lines]
+      // Money taken and handed back in the same mode changes neither figure.
+      .filter(([, l]) => l.cashPaise || l.upiPaise || l.cardPaise || l.otherPaise)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, l]) => l);
+    const netPaise = modes.cashPaise + modes.upiPaise + modes.cardPaise + modes.otherPaise;
+    return sorted.length > 0 ? [{ date, counted: { ...modes, netPaise }, lines: sorted }] : [];
+  });
+}
+
 /**
  * Daily collection (docs/20 §2): by day, user, doctor and department, with every mode, the
- * refunds and the net, and the receipts list. Counted by business day like the day close, so
- * the figures match the facility close of the same day.
+ * refunds and the net, and the receipts list. Counted by the business day the money was received.
+ * The facility close of that day holds what was counted by then, which can differ: `reconciliation`
+ * says how the two add up.
  */
 export async function collectionReport(
   q: Queryable,
@@ -133,6 +278,8 @@ export async function collectionReport(
     gte(payment.businessDate, range.from),
     lte(payment.businessDate, range.to),
   );
+  // Read first: a closed day takes no new payments, so the figures below cannot move past it.
+  const closes = await facilityCloses(q, facilityId, range);
   const groups = await q
     .select({
       day: sql<string>`${payment.businessDate}::text`,
@@ -230,6 +377,10 @@ export async function collectionReport(
     byDoctor: [...doctor.values()].sort(byNet),
     byDepartment: [...dept.values()].sort(byNet),
     reversed: { count: rev?.n ?? 0, paise: BigInt(rev?.paise ?? '0') },
+    reconciliation: (await closeDifferences(q, facilityId, closes)).map((c) => ({
+      ...c,
+      received: day.get(c.date) ?? emptyRow(c.date, c.date),
+    })),
     receipts: receiptRows.slice(0, RECEIPT_LIST_LIMIT),
     truncated: receiptRows.length > RECEIPT_LIST_LIMIT,
   };

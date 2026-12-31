@@ -2890,6 +2890,16 @@
       "totals": "Totals",
       "netCollection": "Net collection",
       "refundNote": "Collected {collected}, refunded {refunded}.",
+      "recon": {
+        "title": "Facility close and this report: {date}",
+        "item": "Money",
+        "counted": "Counted in facility close",
+        "carriedIn": "Less: carried in from {date}",
+        "countedLater": "Received this day, counted later",
+        "countedOn": "{name}, counter close of {date}",
+        "notCounted": "Received this day, not counted yet",
+        "received": "Report total for this day"
+      },
       "reversedNote": "{count, plural, one {# receipt was reversed} other {# receipts were reversed}} ({amount}). Reversed receipts are not counted above.",
       "truncated": "Only the first {count} receipts are listed. Choose a shorter period to see all of them. The totals above include every receipt."
     },
