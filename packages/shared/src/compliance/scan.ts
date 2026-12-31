@@ -141,10 +141,25 @@ function isProbablyBinary(buf: Buffer): boolean {
   return false;
 }
 
+/** Four in five lines repeat (migration snapshots, braces), so each distinct line is matched once. */
+const lineHits: Record<ForbiddenTier, Map<string, ForbiddenHit[]>> = {
+  always: new Map(),
+  strict: new Map(),
+};
+
+function hitsInLine(line: string, tier: ForbiddenTier): ForbiddenHit[] {
+  let hits = lineHits[tier].get(line);
+  if (!hits) {
+    hits = findForbiddenTerms(line, { tier });
+    lineHits[tier].set(line, hits);
+  }
+  return hits;
+}
+
 function scanLines(file: string, text: string, scope: ForbiddenTier): ScanFinding[] {
   const findings: ScanFinding[] = [];
   text.split(/\r?\n/).forEach((line, i) => {
-    for (const hit of findForbiddenTerms(line, { tier: scope })) {
+    for (const hit of hitsInLine(line, scope)) {
       findings.push({ ...hit, file, location: String(i + 1), scope });
     }
   });
