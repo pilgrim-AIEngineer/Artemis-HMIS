@@ -28,6 +28,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch, type Resolver } from 'react-hook-form';
+import { BackOnEsc } from '@/components/form/back-on-esc';
 import { SelectField } from '@/components/form/select-field';
 import { FormStatus, TextField } from '@/components/form/text-field';
 import { Section } from '@/components/section';
@@ -35,7 +36,6 @@ import { ShortcutHint } from '@/components/shortcut-hint';
 import { useAgeText } from '@/lib/use-age-text';
 import { useDebounced } from '@/lib/use-debounced';
 import { useErrorText, useFieldError } from '@/lib/use-error-text';
-import { useShortcut } from '@/lib/use-shortcut';
 import { useTRPC } from '@/trpc/client';
 import type { AppRouter } from '@/server/trpc/root';
 import type { inferRouterOutputs } from '@trpc/server';
@@ -111,6 +111,8 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
   const [reasonError, setReasonError] = useState(false);
   const [consentError, setConsentError] = useState(false);
   const useThis = useRef<HTMLAnchorElement>(null);
+  /** The form before the user typed: blank, or what was loaded or copied into it. */
+  const prefilled = useRef<FormValues>(blank);
 
   const resolver = useMemo<Resolver<FormValues>>(
     () => (values, ctx, opts) => {
@@ -135,7 +137,7 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
   useEffect(() => {
     const p = existing.data;
     if (!p) return;
-    reset({
+    prefilled.current = {
       ...blank,
       firstName: p.firstName,
       middleName: p.middleName ?? '',
@@ -160,14 +162,15 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
       maritalStatus: p.maritalStatus ?? '',
       occupation: p.occupation ?? '',
       referredBy: p.referredBy ?? '',
-    });
+    };
+    reset(prefilled.current);
   }, [existing.data, reset]);
 
   useEffect(() => {
     const f = family.data;
     if (!f) return;
     // Family member: contact and address come from the relative (docs/10 §2); name stays blank.
-    for (const [k, v] of Object.entries({
+    const copied = {
       mobile: f.mobile ?? '',
       addressLine: f.addressLine ?? '',
       localityName: f.localityName ?? '',
@@ -175,18 +178,21 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
       state: f.state ?? '',
       pincode: f.pincode ?? '',
       lastName: f.lastName ?? '',
-    })) {
-      setValue(k, v);
-    }
-    setValue('noMobile', f.mobile ? '' : '1');
+      noMobile: f.mobile ? '' : '1',
+    };
+    for (const [k, v] of Object.entries(copied)) setValue(k, v);
+    prefilled.current = { ...blank, ...copied };
   }, [family.data, setValue]);
 
   useEffect(() => {
     const d = defaults.data;
-    if (!d || familyOf) return;
-    if (!form.getValues('district')) setValue('district', d.district ?? '');
-    if (!form.getValues('state')) setValue('state', d.state ?? '');
-  }, [defaults.data, familyOf, form, setValue]);
+    // `enabled` stops the fetch, not data cached by an earlier New patient: check `edit` here too.
+    if (!d || edit || familyOf) return;
+    const region = { district: d.district ?? '', state: d.state ?? '' };
+    if (!form.getValues('district')) setValue('district', region.district);
+    if (!form.getValues('state')) setValue('state', region.state);
+    prefilled.current = { ...blank, ...region };
+  }, [defaults.data, edit, familyOf, form, setValue]);
 
   // --- derived hints
   const [firstName, middleName, lastName, age, dob, mobile, localityName, noMobileTick, hiTouched] =
@@ -215,14 +221,15 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
     whatsapp: v.consentWhatsapp === '1' && v.noMobile !== '1',
   });
 
-  // Hindi name: suggested from the English one until the receptionist types their own.
+  // Hindi name: suggested from the English one until the receptionist types their own. Never when
+  // editing: `hiTouched` is still blank on the first render, even if the patient is already loaded.
   useEffect(() => {
-    if (hiTouched) return;
+    if (edit || hiTouched) return;
     const s = transliterateToDevanagari(
       joinName({ firstName: firstName ?? '', middleName, lastName }),
     );
     setValue('nameHi', s);
-  }, [firstName, middleName, lastName, hiTouched, setValue]);
+  }, [edit, firstName, middleName, lastName, hiTouched, setValue]);
 
   const ageHint = useMemo(() => {
     if (age) {
@@ -304,17 +311,19 @@ export function PatientForm({ patientId, familyOf }: { patientId?: string; famil
     setMatches(null);
   };
 
-  useShortcut(
-    'Escape',
-    () => router.push(patientId ? `/reception/patients/${patientId}` : '/reception'),
-    !matches,
-  );
+  const isChanged = () => {
+    const { nameHiTouched, ...now } = form.getValues();
+    // Until someone types in it, the Hindi name only follows the English one.
+    if (!nameHiTouched) delete now.nameHi;
+    return Object.keys(now).some((k) => (now[k] || '') !== (prefilled.current[k] || ''));
+  };
 
   const back = patientId ? `/reception/patients/${patientId}` : '/reception';
   const loading = (edit && existing.isPending) || (Boolean(familyOf) && family.isPending);
 
   return (
     <form onSubmit={(e) => void submit(e)} className="max-w-4xl space-y-6" noValidate>
+      <BackOnEsc href={back} isChanged={isChanged} />
       <Button asChild variant="ghost" className="-ml-3">
         <Link href={back}>
           <ArrowLeft aria-hidden />

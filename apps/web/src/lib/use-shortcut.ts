@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 /** `Esc`, `F2`, `Ctrl+P`: key names as shown on buttons (docs/05 §1.11). */
 export type ShortcutKey = string;
 
-const isTyping = (el: EventTarget | null) =>
+export const isTyping = (el: EventTarget | null): el is HTMLElement =>
   el instanceof HTMLElement &&
   (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 
@@ -32,6 +32,8 @@ export function useShortcut(combo: ShortcutKey, handler: () => void, enabled = t
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
       if (!matches(e, combo)) return;
+      // This Esc has already closed a dialog or a list: it must not leave the page as well.
+      if (combo === 'Escape' && e.defaultPrevented) return;
       const modified = combo.includes('Ctrl') || combo.includes('Alt');
       const special = combo === 'Escape' || /^F\d+$/.test(combo);
       if (isTyping(e.target) && !modified && !special) return;

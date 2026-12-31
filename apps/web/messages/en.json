@@ -13,7 +13,13 @@
     "never": "Never",
     "yes": "Yes",
     "no": "No",
-    "close": "Close"
+    "close": "Close",
+    "discard": {
+      "title": "Discard what you typed?",
+      "help": "It has not been saved yet.",
+      "keep": "Keep typing",
+      "confirm": "Discard"
+    }
   },
   "language": {
     "label": "Language",
