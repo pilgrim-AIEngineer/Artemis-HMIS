@@ -52,7 +52,7 @@ import {
 import { currentAppUserId } from '../schema/columns';
 import { readSpreadsheet } from './import-read';
 import { MasterRefError, setServiceRate } from './masters';
-import { duplicateSettings, findDuplicates, registerPatient } from './patients';
+import { duplicateNumbers, duplicateSettings, findDuplicates, registerPatient } from './patients';
 import { withTx, type Tx, type TxContext } from './tx';
 
 export type ImportContext = TxContext & { facilityId: string };
@@ -274,6 +274,7 @@ async function classifyPatients(
   }
 
   const seenOldNo = new Set<string>();
+  /** Earlier rows of the file under each of their numbers (main and second). */
   const earlier = new Map<string, { phonetic: string; dob: string }[]>();
   const out: Verdict[] = [];
   for (const res of parsed) {
@@ -310,8 +311,9 @@ async function classifyPatients(
     const dob = resolveDob(p.input, today)!.dob;
     const phonetic = nameSearchKeys(joinName(p.input)).phonetic;
     let verdict: Verdict | null = null;
-    if (p.input.mobile) {
-      const mine = earlier.get(p.input.mobile) ?? [];
+    const numbers = duplicateNumbers(p.input);
+    if (numbers.length) {
+      const mine = numbers.flatMap((n) => earlier.get(n) ?? []);
       if (
         mine.some(
           (e) =>
@@ -321,20 +323,14 @@ async function classifyPatients(
       ) {
         verdict = dup('duplicateInFile');
       } else {
-        const [match] = await findDuplicates(
-          tx,
-          facilityId,
-          { ...p.input, mobile: p.input.mobile, dob },
-          1,
-          cfg,
-        );
+        const [match] = await findDuplicates(tx, facilityId, { ...p.input, dob }, 1, cfg);
         if (match) {
           preview.matchUhid = match.uhid;
           preview.matchName = match.fullName;
           verdict = dup('duplicateExisting', match.id);
         }
       }
-      earlier.set(p.input.mobile, [...mine, { phonetic, dob }]);
+      for (const n of numbers) earlier.set(n, [...(earlier.get(n) ?? []), { phonetic, dob }]);
     }
     out.push(verdict ?? { status: 'ok', issues, preview, duplicateOfId: null });
   }

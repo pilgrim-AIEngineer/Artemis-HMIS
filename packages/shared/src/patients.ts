@@ -220,10 +220,12 @@ export const duplicateCheckSchema = z
     firstName: z.string().trim().min(1).max(60),
     middleName: z.string().trim().max(60).optional(),
     lastName: z.string().trim().max(60).optional(),
-    mobile: mobileSchema,
+    mobile: mobileSchema.optional(),
+    altMobile: mobileSchema.optional(),
     dob: dobSchema.optional(),
     age: text(8).optional(),
   })
+  .refine((v) => Boolean(v.mobile) || Boolean(v.altMobile), 'validation.required')
   .refine((v) => Boolean(v.dob) !== Boolean(v.age), 'validation.patient.ageOrDob');
 
 // ---------------------------------------------------------------- search box

@@ -225,9 +225,14 @@ export interface DuplicateQuery {
   firstName: string;
   middleName?: string | null;
   lastName?: string | null;
-  mobile: string;
+  mobile?: string | null;
+  altMobile?: string | null;
   dob: string;
 }
+
+/** The numbers the duplicate rule compares: main and second mobile count the same (#59). */
+export const duplicateNumbers = (p: Pick<DuplicateQuery, 'mobile' | 'altMobile'>): string[] =>
+  [p.mobile, p.altMobile].filter((n) => n != null);
 
 export type DuplicateSettings = Awaited<ReturnType<typeof duplicateSettings>>;
 
@@ -238,8 +243,9 @@ export const duplicateSettings = (tx: Tx, facilityId: string) =>
   ]);
 
 /**
- * docs/10 §3: same mobile (or alternate mobile) AND phonetic name similarity ≥ the configured
- * threshold (default 0.6) AND age within the configured tolerance (default ±2 years).
+ * docs/10 §3: a shared number (main or second mobile, on either side) AND phonetic name
+ * similarity ≥ the configured threshold (default 0.6) AND age within the configured tolerance
+ * (default ±2 years).
  * Cancelled and merged-away patients are ignored. Best match first.
  */
 export async function findDuplicates(
@@ -250,6 +256,8 @@ export async function findDuplicates(
   /** Preloaded settings (`duplicateSettings`), for callers checking many rows (MIG-01). */
   settings?: DuplicateSettings,
 ): Promise<PatientMatch[]> {
+  const numbers = duplicateNumbers(q);
+  if (!numbers.length) return [];
   const cfg = settings ?? (await duplicateSettings(tx, facilityId));
   const phonetic = nameSearchKeys(joinName(q)).phonetic;
   if (!phonetic) return [];
@@ -259,7 +267,7 @@ export async function findDuplicates(
     sql`select ${MATCH_COLUMNS}, similarity(p.search_name_phonetic, ${phonetic})::float8 as score
         from patient p left join locality l on l.id = p.locality_id
         where ${liveFilter(facilityId)}
-          and (p.mobile = ${q.mobile} or p.alt_mobile = ${q.mobile})
+          and (p.mobile in ${numbers} or p.alt_mobile in ${numbers})
           and similarity(p.search_name_phonetic, ${phonetic}) >= ${min}::real
           and abs(p.dob - ${q.dob}::date) <= ${days}
         order by score desc, p.created_at, p.id limit ${limit}`,
@@ -375,12 +383,21 @@ export async function registerPatient(
   const dob = resolveDob(input, istToday(now));
   if (!dob) throw new PatientInputError('patient.ageInvalid');
 
-  if (input.mobile && !input.duplicateOverride) {
+  // One registration at a time per facility, until commit: the check below then sees a patient
+  // another desk is saving right now (#59). Always taken before the UHID row, which queues
+  // registrations anyway. A lock per mobile could deadlock with an import, which keeps that row
+  // while it goes through many mobiles.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`patient_register:${facilityId}`}, 0))`,
+  );
+
+  if (!input.duplicateOverride) {
     const matches = await findDuplicates(tx, facilityId, {
       firstName: input.firstName,
       middleName: input.middleName,
       lastName: input.lastName,
       mobile: input.mobile,
+      altMobile: input.altMobile,
       dob: dob.dob,
     });
     if (matches.length) return { status: 'duplicates', matches };

@@ -125,4 +125,9 @@ describe('createPatientSchema', () => {
     expect(duplicateCheckSchema.safeParse({ ...d, age: '3' }).success).toBe(true);
     expect(duplicateCheckSchema.safeParse(d).success).toBe(false);
   });
+  it('needs at least one of the two numbers for the live duplicate check', () => {
+    const d = { firstName: 'A', age: '3' };
+    expect(duplicateCheckSchema.safeParse({ ...d, altMobile: '9876543210' }).success).toBe(true);
+    expect(duplicateCheckSchema.safeParse(d).success).toBe(false);
+  });
 });

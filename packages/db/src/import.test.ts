@@ -272,6 +272,62 @@ describe('patient import (MIG-01)', () => {
     ).toMatch(/MIG-01/);
   });
 
+  it('shows a duplicate that matches only through a second number at the check step (#59)', async () => {
+    const { f, ctx } = await facilityWithMasters();
+    const { registerPatient } = await import('./patients');
+    const { createPatientSchema } = await import('@hmis/shared');
+    await withTx(ctx, (tx) =>
+      registerPatient(
+        tx,
+        f.facilityId,
+        createPatientSchema.parse({
+          firstName: 'Rekha',
+          lastName: 'Gupta',
+          sex: 'F',
+          age: '31',
+          mobile: '9833333333',
+        }),
+        NOW,
+      ),
+    );
+    const id = await createImportBatch(
+      ctx,
+      {
+        kind: 'patients',
+        fileName: 'r.csv',
+        bytes: csvBytes(
+          [
+            'Name,Age,Sex,Mobile',
+            'Rekha Gupta,31,F,9840000001 / 9833333333', // 2: second = registered main
+            'Geeta Rani,30,F,9810000001', // 3
+            'Geeta Rani,30,F,9810000002 / 9810000001', // 4: second = main of row 3
+            'Asha Devi,40,F,9820000001 / 9820000002', // 5
+            'Asha Devi,40,F,9820000003 / 9820000002', // 6: second = second of row 5
+            'Asha Devi,40,F,9820000002', // 7: main = second of row 5
+            'Mohan Lal,42,M,9820000004 / 9820000002', // 8: another person on that number
+            'Asha Devi,60,F,9820000005 / 9820000002', // 9: same name, another age
+            '',
+          ].join('\n'),
+        ),
+      },
+      NOW,
+    );
+    const rows = await rowsOf(ctx, id);
+    expect(rows.map((r) => [r.sourceRow, r.status, codes(r)])).toEqual([
+      [2, 'duplicate', ['duplicateExisting']],
+      [3, 'ok', []],
+      [4, 'duplicate', ['duplicateInFile']],
+      [5, 'ok', []],
+      [6, 'duplicate', ['duplicateInFile']],
+      [7, 'duplicate', ['duplicateInFile']],
+      [8, 'ok', []],
+      [9, 'ok', []],
+    ]);
+    // The check and the import agree: every row shown as fine is saved.
+    await commitImportBatch(ctx, id, NOW);
+    expect((await statuses(ctx, id)).filter((s) => s === 'committed')).toHaveLength(4);
+  });
+
   it('catches a look-alike registered between the dry run and the commit', async () => {
     const { f, ctx } = await facilityWithMasters();
     const id = await createImportBatch(
