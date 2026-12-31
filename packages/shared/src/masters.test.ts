@@ -12,6 +12,8 @@ import {
   serviceRateInputSchema,
   tariffInputSchema,
   usgProcedureInputSchema,
+  WARD_KINDS,
+  wardInputSchema,
 } from './masters';
 import { isPermission } from './permissions';
 
@@ -93,6 +95,44 @@ describe('master input schemas', () => {
     });
     expect(r.followUpValidityDays).toBeNull();
     expect(r.freeFollowUpsCount).toBeNull();
+  });
+
+  it('takes a ward with only a name and a type from the fixed list', () => {
+    const w = wardInputSchema.parse({ name: ' Ward A ', kind: 'general', nameHi: ' ' });
+    expect(w).toEqual({
+      name: 'Ward A',
+      kind: 'general',
+      nameHi: null,
+      floor: null,
+      isActive: true,
+    });
+    expect(WARD_KINDS).toHaveLength(8);
+    expect(wardInputSchema.safeParse({ name: 'Ward A', kind: 'other' }).success).toBe(false);
+    expect(wardInputSchema.safeParse({ name: ' ', kind: 'general' }).success).toBe(false);
+  });
+
+  it('guards ward texts but lets ordinary ward names through', () => {
+    const banned = FORBIDDEN_TERMS.find((x) => x.tier === 'always')!.examples[0]!;
+    for (const field of ['name', 'nameHi', 'floor']) {
+      const r = wardInputSchema.safeParse({ name: 'Ward A', kind: 'general', [field]: banned });
+      expect(r.error?.issues[0], field).toMatchObject({
+        path: [field],
+        message: 'validation.forbiddenTerm',
+      });
+    }
+    for (const name of [
+      'Female Ward',
+      'Male Ward',
+      'Labour Room',
+      'Post-natal ward',
+      'Baby warmer room',
+      'महिला वार्ड',
+      'प्रसव कक्ष',
+    ]) {
+      expect(wardInputSchema.safeParse({ name, nameHi: name, kind: 'labour' }).success, name).toBe(
+        true,
+      );
+    }
   });
 
   it('requires a reason to cancel', () => {

@@ -18,6 +18,7 @@ import {
   serviceRate,
   tariff,
   usgProcedure,
+  ward,
 } from '@hmis/db/schema';
 import {
   consultationRuleInputSchema,
@@ -51,6 +52,8 @@ import {
   DRUG_FORMS,
   USG_CATEGORIES,
   uuidSchema,
+  wardInputSchema,
+  wardUpdateSchema,
 } from '@hmis/shared';
 import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
@@ -110,6 +113,18 @@ const doctors = masterCrud({
       if (!u) throw appError('BAD_REQUEST', 'errors.masters.badReference');
     }
   },
+});
+
+// --- wards ---------------------------------------------------------------------------------
+
+const wards = masterCrud({
+  table: ward,
+  permission: 'admin.masters.manage',
+  sortColumn: ward.name,
+  listSchema: emptyFilter,
+  createSchema: wardInputSchema,
+  updateSchema: wardUpdateSchema,
+  conflicts: { ward_name_key: 'errors.masters.nameTaken' },
 });
 
 // --- payers and tariffs --------------------------------------------------------------------
@@ -345,6 +360,12 @@ export const mastersRouter = router({
   updateDoctor: doctors.update,
   cancelDoctor: doctors.cancel,
   restoreDoctor: doctors.restore,
+
+  listWards: wards.list,
+  createWard: wards.create,
+  updateWard: wards.update,
+  cancelWard: wards.cancel,
+  restoreWard: wards.restore,
 
   listPayers: payers.list,
   createPayer: payers.create,

@@ -23,6 +23,7 @@ const procs = (singular: string, plural: string): ProcNames => ({
 export const MASTER_PROCS: Record<MasterKind, ProcNames> = {
   departments: procs('Department', 'Departments'),
   doctors: procs('Doctor', 'Doctors'),
+  wards: procs('Ward', 'Wards'),
   services: procs('Service', 'Services'),
   tariffs: procs('Tariff', 'Tariffs'),
   payers: procs('Payer', 'Payers'),

@@ -17,6 +17,7 @@ let admin: TestBrowser;
 let owner: TestBrowser;
 let adminB: TestBrowser;
 let reception: TestBrowser;
+let nurse: TestBrowser;
 let defaultTariffId: string;
 let selfPayerId: string;
 
@@ -38,6 +39,8 @@ beforeAll(async () => {
   await adminB.login(f.users.adminB.username);
   reception = f.browser();
   await reception.login(f.users.reception.username);
+  nurse = f.browser();
+  await nurse.login(f.users.nurse.username);
 });
 
 afterAll(async () => {
@@ -181,6 +184,40 @@ describe('departments: create, edit, soft-cancel, restore (audited)', () => {
       admin.call((c) => c.masters.cancelDepartment({ id: rows[0]!.id, reason: 'try' })),
     );
     expect(err.message).toBe('errors.masters.inUse');
+  });
+});
+
+describe('wards (IPD-01)', () => {
+  const add = (name: string) =>
+    admin.call((c) => c.masters.createWard({ name, kind: 'general', nameHi: 'वार्ड', floor: '1' }));
+
+  it('refuses reception and nurses on every ward procedure', async () => {
+    const { id } = await add('Ward Locked');
+    for (const b of [reception, nurse]) {
+      for (const call of [
+        () => b.call((c) => c.masters.listWards({})),
+        () => b.call((c) => c.masters.createWard({ name: 'Ward X', kind: 'icu' })),
+        () => b.call((c) => c.masters.updateWard({ id, name: 'Ward X', kind: 'icu' })),
+        () => b.call((c) => c.masters.cancelWard({ id, reason: 'Closed' })),
+        () => b.call((c) => c.masters.restoreWard({ id })),
+      ]) {
+        expect((await trpcError(call())).code).toBe('FORBIDDEN');
+      }
+    }
+  });
+
+  it('refuses a name already used in other capitals, on add and on edit', async () => {
+    await add('Ward One');
+    const { id } = await add('Ward Two');
+    const taken = { code: 'CONFLICT', message: 'errors.masters.nameTaken' };
+    expect(await trpcError(add('WARD one'))).toMatchObject(taken);
+    expect(
+      await trpcError(
+        admin.call((c) => c.masters.updateWard({ id, name: 'ward ONE', kind: 'general' })),
+      ),
+    ).toMatchObject(taken);
+    const { rows } = await admin.call((c) => c.masters.listWards({ search: 'ward two' }));
+    expect(rows.find((r) => r.id === id)).toMatchObject({ nameHi: 'वार्ड', floor: '1' });
   });
 });
 

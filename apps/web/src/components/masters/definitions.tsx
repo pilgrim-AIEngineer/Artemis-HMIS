@@ -1,4 +1,5 @@
 import {
+  BedDouble,
   Building2,
   FlaskConical,
   HandCoins,
@@ -31,6 +32,8 @@ import {
   USG_CATEGORIES,
   usgProcedureInputSchema,
   VISIT_TYPES,
+  WARD_KINDS,
+  wardInputSchema,
   WEEKDAYS,
   type MasterKind,
 } from '@hmis/shared';
@@ -49,6 +52,7 @@ export const ENUMS = {
   usgCategory: USG_CATEGORIES,
   reasonKind: REASON_KINDS,
   visitType: VISIT_TYPES,
+  wardKind: WARD_KINDS,
   weekday: WEEKDAYS,
 } as const satisfies Record<string, readonly string[]>;
 export type EnumGroup = keyof typeof ENUMS;
@@ -58,6 +62,8 @@ export type FieldType =
 
 export interface FieldDef {
   name: string;
+  /** `admin.masters.fields.<label>` when it is not `name`. */
+  label?: string;
   type: FieldType;
   /** Static options (labels from `enums.<group>`). */
   enum?: EnumGroup;
@@ -80,6 +86,8 @@ export interface FieldDef {
 export interface ColumnDef {
   /** Row key; also the `admin.masters.fields.<key>` header. */
   key: string;
+  /** `admin.masters.fields.<label>` header when it is not `key`. */
+  label?: string;
   /** Rendering hint; default shows the text value. */
   as?: 'enum' | 'bool' | 'lookup' | 'gst' | 'days' | 'code';
   enum?: EnumGroup;
@@ -168,6 +176,26 @@ export const MASTER_DEFS: Record<MasterKind, MasterDef> = {
       isActive: true,
       opdDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
     },
+  },
+  wards: {
+    kind: 'wards',
+    icon: BedDouble,
+    titleKey: 'name',
+    schema: wardInputSchema,
+    fields: [
+      f.text('name', { required: true }),
+      f.select('kind', { label: 'type', enum: 'wardKind', required: true }),
+      f.text('nameHi'),
+      f.text('floor', { help: 'floor' }),
+      f.check('isActive', { help: 'isActive' }),
+    ],
+    columns: [
+      { key: 'name' },
+      { key: 'kind', label: 'type', as: 'enum', enum: 'wardKind' },
+      { key: 'floor', secondary: true },
+      { key: 'nameHi', secondary: true },
+    ],
+    defaults: { kind: 'general', isActive: true },
   },
   services: {
     kind: 'services',

@@ -47,10 +47,10 @@ describe('master screens: i18n keys', () => {
     const keys = new Set<string>();
     for (const def of Object.values(MASTER_DEFS)) {
       for (const f of def.fields) {
-        keys.add(`fields.${f.name}`);
+        keys.add(`fields.${f.label ?? f.name}`);
         if (f.help) keys.add(`help.${f.help}`);
       }
-      for (const c of def.columns) keys.add(`fields.${c.key}`);
+      for (const c of def.columns) keys.add(`fields.${c.label ?? c.key}`);
       for (const f of def.filters ?? []) keys.add(`fields.${f.name}`);
     }
     expect(missing(keys)).toEqual([]);
