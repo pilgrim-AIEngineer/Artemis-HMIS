@@ -1,11 +1,18 @@
-import { addDays, createPregnancySchema, parseIsoDate, toIsoDate } from '@hmis/shared';
-import { eq } from 'drizzle-orm';
+import {
+  addDays,
+  createPregnancySchema,
+  parseIsoDate,
+  recordDoseSchema,
+  toIsoDate,
+} from '@hmis/shared';
+import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from 'uuidv7';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { clinicalNote, messageOutbox, patientConsent } from '../schema';
+import { clinicalNote, messageOutbox, patient, patientConsent, pregnancy } from '../schema';
 import { IST, setupOpdFixture, type OpdFixture } from '../testing/opd';
 import { activePregnancies, createPregnancy } from './anc';
-import { queueDailyReminders } from './reminders';
+import { recordDose } from './paeds';
+import { queueDailyReminders, queueDailyRemindersAll, ReminderRunError } from './reminders';
 import { writeSetting } from './settings';
 
 let fx: OpdFixture;
@@ -134,5 +141,143 @@ describe('reminder.daily run (MSG-01)', () => {
     const run = await queueDailyReminders(fx.t.app, fx.f.facilityId, at7pm('2026-11-03'));
     expect(run).toEqual({ followUp: 0, anc: 0, vaccine: 0 });
     await fx.run((tx) => writeSetting(tx, fx.f.facilityId, 'whatsapp.enabled', true));
+  });
+});
+
+describe('a missed or failed run (#82)', () => {
+  const followUp = async (date: string) => {
+    const patientId = await fx.newPatient();
+    await agree(patientId);
+    const v = await fx.visit({ patientId }, BOOKED);
+    await fx.t.owner.insert(clinicalNote).values({
+      id: uuidv7(),
+      facilityId: fx.f.facilityId,
+      encounterId: v.encounterId,
+      patientId,
+      followUpDate: date,
+      enteredBy: fx.f.userId,
+    });
+    return patientId;
+  };
+  const actor = () => ({ ...fx.actor(), mtp: { view: false, edit: false } });
+  /** A pregnancy booked 4 weeks (the first interval) before the wanted visit date. */
+  const ancVisit = async (date: string) => {
+    const patientId = await fx.newPatient();
+    await agree(patientId);
+    const [lmp, booked] = [plus(date, -98), at7pm(plus(date, -28))];
+    const input = createPregnancySchema.parse({ patientId, idempotencyKey: uuidv7(), lmp });
+    await fx.run((tx) => createPregnancy(tx, actor(), input, booked));
+    return patientId;
+  };
+  /** A child whose 6-week doses are due on `dob` + 42 days. */
+  const child = async (dob: string) => {
+    const patientId = await fx.newPatient();
+    await fx.t.owner.update(patient).set({ dob }).where(eq(patient.id, patientId));
+    for (const itemCode of ['BCG-1', 'OPV-1', 'HEPB-1']) {
+      const dose = { idempotencyKey: uuidv7(), patientId, itemCode, vaccineName: itemCode };
+      const given = { batchNo: 'B-1', expiry: '2029-12-31', site: 'left_thigh', route: 'im' };
+      const input = recordDoseSchema.parse({ ...dose, ...given, givenOn: dob });
+      await fx.run((tx) => recordDose(tx, fx.actor(), input, at7pm(dob)));
+    }
+    await agree(patientId);
+    return patientId;
+  };
+  const run = (at: string) => queueDailyReminders(fx.t.app, fx.f.facilityId, IST(at));
+  const lead = (kind: 'followUp' | 'anc', days: number) =>
+    fx.run((tx) => writeSetting(tx, fx.f.facilityId, `whatsapp.${kind}LeadDays`, days));
+  const markSent = (patientId: string) =>
+    fx.t.owner
+      .update(messageOutbox)
+      .set({ status: 'sent' })
+      .where(eq(messageOutbox.patientId, patientId));
+  /** Saving an outbox row of this patient fails until the returned function is called. */
+  const breakSaving = async (patientId: string) => {
+    const change = (what: string) =>
+      fx.t.owner.execute(sql.raw(`alter table message_outbox ${what}`));
+    await change(`add constraint test_fault check (patient_id <> '${patientId}') not valid`);
+    return () => change('drop constraint test_fault');
+  };
+
+  it('made up for in the morning, still reminds of a visit that day at 10 am, once', async () => {
+    const p = await followUp('2027-04-05');
+    expect((await run('2027-04-05T07:00:00')).followUp).toBe(1);
+    expect((await run('2027-04-05T07:05:00')).followUp).toBe(0);
+    expect((await outbox(p)).map((m) => m.sendAfter)).toEqual([IST('2027-04-05T10:00:00')]);
+  });
+
+  it('with lead time 0, made up for after 10 am, is due at once; from 7 pm it is too late', async () => {
+    await lead('followUp', 0);
+    await lead('anc', 0);
+    const patients = [await followUp('2027-05-05'), await ancVisit('2027-05-05')];
+    expect(await run('2027-05-05T19:00:00')).toMatchObject({ followUp: 0, anc: 0 });
+    expect(await run('2027-05-05T14:00:00')).toMatchObject({ followUp: 1, anc: 1 });
+    for (const p of patients)
+      expect((await outbox(p)).map((m) => m.sendAfter)).toEqual([IST('2027-05-05T10:00:00')]);
+  });
+
+  it('reminds once per visit date, however long ago the reminder was sent', async () => {
+    // Far ahead of the database clock, so that these rows (created today) are old at every run.
+    await lead('followUp', 7);
+    const [f, a] = [await followUp('2060-06-10'), await ancVisit('2060-06-10')];
+    expect((await run('2060-06-02T19:00:00')).followUp).toBe(1);
+    await markSent(f);
+    expect(await run('2060-06-10T07:00:00')).toMatchObject({ followUp: 0, anc: 1 });
+    await markSent(a);
+    expect((await run('2060-06-10T07:05:00')).anc).toBe(0);
+    // The next visit of the same pregnancy gets its own reminder.
+    await fx.t.owner.update(pregnancy).set({ bookingDate: '2060-05-20' });
+    expect((await run('2060-06-16T19:00:00')).anc).toBe(1);
+    await lead('followUp', 1);
+  });
+
+  it('one follow-up that cannot be saved: the others are queued, the retry adds only that one', async () => {
+    const date = '2027-07-05';
+    const all = [await followUp(date), await followUp(date), await followUp(date)] as const;
+    const repair = await breakSaving(all[0]);
+    await expect(run('2027-07-03T19:00:00')).rejects.toMatchObject({ failed: 1 });
+    expect((await Promise.all(all.map(outbox))).map((r) => r.length)).toEqual([0, 1, 1]);
+    await repair();
+    expect((await run('2027-07-03T19:02:00')).followUp).toBe(1);
+    expect((await Promise.all(all.map(outbox))).map((r) => r.length)).toEqual([1, 1, 1]);
+  });
+
+  it('one vaccine reminder that cannot be saved: same, and a sent one is not repeated', async () => {
+    const [bad, good] = [await child('2027-07-20'), await child('2027-07-20')];
+    const repair = await breakSaving(bad);
+    // Due on 31 Aug, 2 days ahead: the 30 Aug run is late, so the message leaves at once.
+    await expect(run('2027-08-30T08:30:00')).rejects.toMatchObject({ failed: 1 });
+    expect(await outbox(good)).toHaveLength(1);
+    await markSent(good);
+    await repair();
+    expect((await run('2027-08-30T08:32:00')).vaccine).toBe(1);
+    for (const p of [bad, good]) expect(await outbox(p)).toHaveLength(1);
+  });
+
+  it.each([
+    { days: 2, queuedAt: '2027-10-19T19:00:00', sendAt: '2027-10-20T10:00:00' },
+    { days: 0, queuedAt: '2027-10-21T18:00:00', sendAt: '2027-10-22T10:00:00' },
+  ])('keeps a vaccine reminder still waiting on the due date, lead time $days', async (c) => {
+    const setLead = (days: number) =>
+      fx.run((tx) => writeSetting(tx, fx.f.facilityId, 'immunisation.reminderLeadDays', days));
+    await setLead(c.days);
+    const p = await child('2027-09-10'); // due on 22 Oct
+    // Queued, then the server is off. Back late the evening before, or in the morning of the day.
+    await run(c.queuedAt);
+    for (const back of ['2027-10-21T22:00:00', '2027-10-22T07:00:00', '2027-10-22T18:59:00']) {
+      await run(back);
+      expect(await outbox(p)).toMatchObject([{ status: 'queued', sendAfter: IST(c.sendAt) }]);
+    }
+    await run('2027-10-22T19:00:00');
+    expect(await outbox(p)).toMatchObject([{ status: 'cancelled', cancelReason: 'too_late' }]);
+    await setLead(2);
+  });
+
+  it('a facility whose visits cannot be read fails too, without the query in the error', async () => {
+    await fx.t.owner.execute(sql`alter table clinical_note rename to clinical_note_gone`);
+    const run = queueDailyRemindersAll(fx.t.app, at7pm('2027-09-01'));
+    const err: unknown = await run.catch((e: unknown) => e);
+    await fx.t.owner.execute(sql`alter table clinical_note_gone rename to clinical_note`);
+    expect(err).toEqual(new ReminderRunError(1));
+    expect(err).not.toHaveProperty('cause');
   });
 });
