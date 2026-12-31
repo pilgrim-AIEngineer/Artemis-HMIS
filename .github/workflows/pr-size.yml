@@ -1,0 +1,37 @@
+name: PR size
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-size-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  size:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Warns (does not fail) when a PR is too big to check in a couple of minutes.
+      # The lockfile, images (e2e snapshots) and migration snapshots are not counted.
+      - name: Count changed lines
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          LIMIT: '400'
+        run: |
+          total=$(git diff --numstat "$BASE...$HEAD" -- . \
+            ':(exclude)pnpm-lock.yaml' ':(exclude)**/*.png' ':(exclude)packages/db/migrations/meta/**' \
+            | awk '$1 != "-" { s += $1 + $2 } END { print s + 0 }')
+          echo "Changed lines (without the lockfile, images and migration snapshots): $total (limit $LIMIT)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$total" -gt "$LIMIT" ]; then
+            echo "::warning title=Big PR::$total changed lines, limit $LIMIT. Split it into smaller PRs that each ship on their own."
+          fi
