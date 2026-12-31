@@ -14,6 +14,7 @@ import {
   serviceRate,
   tariff,
   usgProcedure,
+  ward,
 } from '../schema';
 import { seedDemoData } from '../seed/demo';
 import { createRng } from '../seed/demo/rng';
@@ -253,6 +254,47 @@ describe('soft cancel and audit (AGENTS.md rules 4–5)', () => {
         ),
       ),
     ).toMatch(/service_exempt_no_gst/);
+  });
+});
+
+describe('wards (IPD-01)', () => {
+  const add = (name: string, over: object = {}) => {
+    const id = uuidv7();
+    const row = { id, facilityId: f.facilityId, name, kind: 'general', ...over };
+    return withTx(ctx(), (tx) => tx.insert(ward).values(row)).then(() => id);
+  };
+
+  it('audits add, edit and remove, and the app login cannot delete', async () => {
+    const id = await add('Ward Audit');
+    await withTx(ctx(), (tx) => tx.update(ward).set({ kind: 'private' }).where(eq(ward.id, id)));
+    await withTx(ctx(), (tx) =>
+      tx
+        .update(ward)
+        .set({ status: 'cancelled', cancelReason: 'Closed', cancelledAt: sql`now()` })
+        .where(eq(ward.id, id)),
+    );
+    const rows = await t.app
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.tableName, 'ward'), eq(auditLog.rowId, id)))
+      .orderBy(auditLog.changedAt, auditLog.id);
+    expect(rows.map((r) => r.action)).toEqual(['I', 'U', 'U']);
+    expect(rows.every((r) => r.changedBy === f.userId && r.facilityId === f.facilityId)).toBe(true);
+    expect(rows[1]).toMatchObject({ before: { kind: 'general' }, after: { kind: 'private' } });
+    expect(rows[2]?.after).toMatchObject({ status: 'cancelled', cancel_reason: 'Closed' });
+
+    expect(await dbError(withTx(ctx(), (tx) => tx.delete(ward).where(eq(ward.id, id))))).toMatch(
+      /permission denied/,
+    );
+  });
+
+  it('needs a facility, a known type and a name that is new in that facility', async () => {
+    await add('Ward Rules');
+    expect(await dbError(add('WARD RULES'))).toMatch(/ward_name_key/);
+    expect(await dbError(add('Ward Other', { kind: 'other' }))).toMatch(/ward_kind/);
+    expect(await dbError(add('Ward Nowhere', { facilityId: null }))).toMatch(/facility_id/);
+    const other = await seedFacility(t.owner, 'Third Hospital');
+    await add('Ward Rules', { facilityId: other.facilityId });
   });
 });
 

@@ -101,7 +101,7 @@ to `admin.audit.view`). MTP-01 adds a restricted audit sink before the first res
 ## Masters, seeds and rates (FND-07)
 
 - Tables (`schema/masters.ts`, docs/04 §2): `department`, `doctor_profile`, `consultation_rule`,
-  `payer`, `tariff`, `service`, `service_rate`, `drug`, `lab_test`, `usg_procedure`, `locality`,
+  `ward`, `payer`, `tariff`, `service`, `service_rate`, `drug`, `lab_test`, `usg_procedure`, `locality`,
   `reason_code`. All carry `facility_id`, the audit columns, audit/touch triggers and the soft-cancel
   fields (`status`, `cancel_reason`, `cancelled_by/at`; `hmis_app` has no DELETE). `is_active` is the
   reversible "switched off" flag; `status = 'cancelled'` is the removal with a reason.

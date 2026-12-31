@@ -68,7 +68,7 @@ export function MasterList({ kind }: { kind: MasterKind }) {
       ...def.columns.map((c, i) =>
         helper.accessor((r) => r[c.key], {
           id: c.key,
-          header: t(`fields.${c.key}`),
+          header: t(`fields.${c.label ?? c.key}`),
           cell: ({ row, cell }) => {
             const text = renderValue(c, cell.getValue(), t, names);
             if (i === 0) {

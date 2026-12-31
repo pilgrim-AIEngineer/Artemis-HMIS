@@ -136,7 +136,7 @@ Relational core in PostgreSQL. Every table below implicitly has: `id uuid pk (UU
 
 | Table | Key columns |
 | --- | --- |
-| `ward` | name, kind (`general`, `private`, `semi_private`, `labour`, `nicu`, `icu`, `ccu`, `daycare`), floor |
+| `ward` | name (unique per facility, any case), name_hi, kind (`general`, `private`, `semi_private`, `labour`, `nicu`, `icu`, `ccu`, `daycare`), floor, is_active |
 | `room_category` | name, gst_applicable_above_paise (500000), is_icu bool, sort |
 | `bed` | ward_id, room_category_id, code, status (`free`, `occupied`, `cleaning`, `blocked`, `reserved`), current_admission_id |
 | `admission` | encounter_id (type ipd), admitted_at, admitting_doctor_id, consultant_doctor_ids, bed_id, room_category_id, provisional_diagnosis, admission_type (`planned`, `emergency`, `labour`, `daycare`, `transfer_in`), attendant_name, attendant_relation, attendant_mobile, mlc bool, mlc_no, expected_discharge_at, discharged_at, discharge_type (`normal`, `lama`, `dama`, `referred`, `death`, `absconded`), status |

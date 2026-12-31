@@ -220,7 +220,7 @@ function FieldInput({ fld, control, register, editing, error }: FieldProps) {
   const t = useMastersT();
   const id = useId();
   const options = useOptions(fld);
-  const label = t(`fields.${fld.name}`);
+  const label = t(`fields.${fld.label ?? fld.name}`);
   const help = fld.help ? t(`help.${fld.help}`) : undefined;
   const describedBy = [error && `${id}-error`, help && `${id}-help`].filter(Boolean).join(' ');
   const wrap = cn('space-y-2', fld.wide && 'sm:col-span-2');

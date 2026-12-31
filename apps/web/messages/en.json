@@ -715,6 +715,7 @@
       "help": {
         "hub": "Names, prices and lists that the whole hospital uses. Nothing here is ever deleted: removed items stay in the history.",
         "isActive": "Switch off to hide it from pick lists without removing it.",
+        "floor": "Optional. For example Ground floor.",
         "deptCode": "Short capital code, for example GYN. Cannot be changed later.",
         "doctorUser": "Link to a login if this doctor signs in. Leave blank for visiting doctors.",
         "serviceCode": "Unique code used in imports and reports. Cannot be changed later.",
@@ -749,6 +750,13 @@
           "help": "Doctors who see patients. Open a doctor to set consultation services and follow-up rules.",
           "new": "New doctor",
           "empty": "No doctors yet."
+        },
+        "wards": {
+          "title": "Wards",
+          "hint": "General, private, labour and other wards",
+          "help": "The wards of the hospital. A name and a type are enough.",
+          "new": "New ward",
+          "empty": "No wards yet."
         },
         "services": {
           "title": "Services",
@@ -818,6 +826,7 @@
         "registrationNo": "Registration number",
         "opdDays": "OPD days",
         "isVisiting": "Visiting doctor",
+        "floor": "Floor",
         "type": "Type",
         "contact": "Contact",
         "creditDays": "Credit days",
@@ -941,6 +950,16 @@
           "refund": "Refund",
           "stock_adjust": "Stock adjustment",
           "no_show": "No-show"
+        },
+        "wardKind": {
+          "general": "General",
+          "private": "Private",
+          "semi_private": "Semi-private",
+          "labour": "Labour",
+          "nicu": "NICU / baby warmer",
+          "daycare": "Daycare",
+          "icu": "ICU",
+          "ccu": "CCU"
         },
         "visitType": {
           "new": "New visit",

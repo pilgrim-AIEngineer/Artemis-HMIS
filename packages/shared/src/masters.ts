@@ -94,6 +94,18 @@ export type UsgCategory = (typeof USG_CATEGORIES)[number];
 export const REASON_KINDS = ['discount', 'cancel', 'refund', 'stock_adjust', 'no_show'] as const;
 export type ReasonKind = (typeof REASON_KINDS)[number];
 
+export const WARD_KINDS = [
+  'general',
+  'private',
+  'semi_private',
+  'labour',
+  'nicu',
+  'daycare',
+  'icu',
+  'ccu',
+] as const;
+export type WardKind = (typeof WARD_KINDS)[number];
+
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 
 /** Departments with fixed codes in docs/04 §2; others may be added. */
@@ -103,6 +115,7 @@ export const DEPARTMENT_CODES = ['GYN', 'PAED', 'CARD', 'PATH', 'RAD', 'PHARM', 
 export const MASTER_KINDS = [
   'departments',
   'doctors',
+  'wards',
   'services',
   'tariffs',
   'payers',
@@ -117,6 +130,7 @@ export type MasterKind = (typeof MASTER_KINDS)[number];
 export const MASTER_KIND_PERMISSION = {
   departments: 'admin.masters.manage',
   doctors: 'admin.masters.manage',
+  wards: 'admin.masters.manage',
   services: 'admin.masters.manage',
   tariffs: 'admin.tariff.manage',
   payers: 'admin.tariff.manage',
@@ -220,6 +234,15 @@ export const doctorInputSchema = z.object({
   isActive: z.boolean().default(true),
 });
 export const doctorUpdateSchema = doctorInputSchema.extend({ id: uuidSchema });
+
+export const wardInputSchema = z.object({
+  name: text(80),
+  nameHi: optText(80),
+  kind: z.enum(WARD_KINDS),
+  floor: optText(40),
+  isActive: z.boolean().default(true),
+});
+export const wardUpdateSchema = wardInputSchema.extend({ id: uuidSchema });
 
 /** Fee, validity and free follow-ups for one visit type of one doctor (docs/04 §2, docs/10 §4). */
 export const consultationRuleInputSchema = z.object({

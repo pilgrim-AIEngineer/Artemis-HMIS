@@ -19,6 +19,7 @@ test('hub lists the master lists; reception cannot open them', async ({ page, br
   for (const name of [
     'Departments',
     'Doctors',
+    'Wards',
     'Services',
     'Tariffs and rates',
     'Payers',
@@ -33,6 +34,8 @@ test('hub lists the master lists; reception cannot open them', async ({ page, br
   expect((await rx.goto('/admin/masters'))?.status()).toBe(404);
   expect((await rx.goto('/admin/masters/services'))?.status()).toBe(404);
   expect((await rx.request.get('/api/trpc/masters.listServices')).status()).toBe(403);
+  expect((await rx.goto('/admin/masters/wards'))?.status()).toBe(404);
+  expect((await rx.request.get('/api/trpc/masters.listWards')).status()).toBe(403);
   await other.close();
 });
 
@@ -85,6 +88,64 @@ test('departments: add, remove with a reason, undo', async ({ page }, info) => {
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('row', { name: new RegExp(name) })).toBeVisible();
+});
+
+test('wards: add, edit, duplicate name, remove, undo, restore', async ({ page }, info) => {
+  const name = `Ward ${info.project.name}`;
+  const row = page.getByRole('row', { name: new RegExp(name) });
+  const dialog = page.getByRole('dialog');
+  const save = dialog.getByRole('button', { name: 'Save' });
+  await signInReady(page, E2E_USERS.admin);
+  await page.goto('/admin/masters/wards');
+  await page.getByRole('button', { name: 'New ward' }).click();
+  await expect(dialog.getByLabel('Type').getByRole('option')).toHaveText([
+    'General',
+    'Private',
+    'Semi-private',
+    'Labour',
+    'NICU / baby warmer',
+    'Daycare',
+    'ICU',
+    'CCU',
+  ]);
+  await dialog.getByLabel('Name', { exact: true }).fill(name);
+  await dialog.getByLabel('Type').selectOption('nicu');
+  await save.click();
+  await expect(row).toContainText('NICU / baby warmer');
+
+  await page.getByRole('button', { name, exact: true }).click();
+  await dialog.getByLabel('Type').selectOption('semi_private');
+  await dialog.getByLabel('Name in Hindi').fill('वार्ड');
+  await dialog.getByLabel('Floor').fill('First floor');
+  await save.click();
+  await expect(row).toContainText('Semi-private');
+  await page.getByRole('button', { name, exact: true }).click();
+  await expect(dialog.getByLabel('Name in Hindi')).toHaveValue('वार्ड');
+  await expect(dialog.getByLabel('Floor')).toHaveValue('First floor');
+  await dialog.getByRole('button', { name: 'Close' }).last().click();
+
+  await page.getByRole('button', { name: 'New ward' }).click();
+  await dialog.getByLabel('Name', { exact: true }).fill(name.toUpperCase());
+  await save.click();
+  await expect(dialog.getByRole('alert')).toContainText('This name is already used');
+  await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue(name.toUpperCase());
+  await dialog.getByRole('button', { name: 'Close' }).last().click();
+
+  const remove = async () => {
+    await page.getByRole('button', { name, exact: true }).click();
+    await dialog.getByRole('button', { name: 'Remove…' }).click();
+    await dialog.getByLabel('Reason for removing').fill('Closed for repair');
+    await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(row).toHaveCount(0);
+  };
+  await remove();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(row).toBeVisible();
+  await remove();
+  await page.getByLabel('Show removed').check();
+  await row.getByRole('button', { name }).click();
+  await dialog.getByRole('button', { name: 'Restore' }).click();
+  await expect(row).toContainText('Active');
 });
 
 test('rates: set a price in rupees, see it, correct it, history keeps the old one', async ({

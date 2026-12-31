@@ -15,6 +15,7 @@ import {
   SERVICE_UNITS,
   USG_CATEGORIES,
   VISIT_TYPES,
+  WARD_KINDS,
 } from '@hmis/shared';
 import { sql } from 'drizzle-orm';
 import {
@@ -99,6 +100,29 @@ export const doctorProfile = pgTable(
     trgm('doctor_profile_search_trgm', t),
     check('doctor_profile_opd_days_array', sql`jsonb_typeof(${t.opdDays}) = 'array'`),
     ...cancelChecks('doctor_profile', t),
+  ],
+);
+
+/** Wards of the hospital (IPD-01, docs/04 §10). Beds point at these. */
+export const ward = pgTable(
+  'ward',
+  {
+    id: idColumn(),
+    facilityId: facilityRef(),
+    name: text().notNull(),
+    nameHi: text(),
+    kind: text().notNull(),
+    floor: text(),
+    isActive: boolean().notNull().default(true),
+    searchText: searchText('name, name_hi, floor, null'),
+    ...cancelColumns(),
+    ...auditColumns(),
+  },
+  (t) => [
+    uniqueIndex('ward_name_key').on(t.facilityId, sql`lower(${t.name})`),
+    trgm('ward_search_trgm', t),
+    check('ward_kind', sqlIn(t.kind, WARD_KINDS)),
+    ...cancelChecks('ward', t),
   ],
 );
 
